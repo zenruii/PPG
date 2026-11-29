@@ -16,7 +16,7 @@ Runs entirely in the browser. No build step needed to play.
 | Grab and throw | Left-drag |
 | Use held item (fire, toggle blade, pull pin) | `Space` / `F` (hold for automatic weapons) |
 | Use item under the cursor / inspect a dummy | Right-click |
-| Rotate held item | `Q` `E` or mouse wheel |
+| Rotate held item or item being placed | `Q` `E` |
 | Pan / zoom | Right-drag or drag empty space, `WASD` / wheel, pinch on touch |
 | Flip / rotate before placing | `F` / `Q` `E` |
 | Place several copies | `Shift` + click |

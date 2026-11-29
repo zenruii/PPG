@@ -65,7 +65,8 @@ const Input = {
     const m = this.connectedMass(b);
     const j = G.world.createJoint(new PL.MouseJoint({ maxForce: m * 60 + 50, frequencyHz: 6, dampingRatio: 0.9 }, G.ground, b, v2(p.x, p.y)));
     const holdable = hit.ent.kind !== 'dummy';
-    this.drag = { j, body: b, ent: hit.ent, hold: holdable, holdAngle: b.getAngle(), m };
+    this.drag = { j, body: b, ent: hit.ent, hold: holdable, holdAngle: b.getAngle(), m, wasBullet: b.isBullet() };
+    b.setBullet(true);
     b.setAwake(true);
     if (hit.ent.kind !== 'dummy' && hit.ent.activatable) this.lastEnt = hit.ent;
     Sound.play('spawn', 0.3);
@@ -73,6 +74,7 @@ const Input = {
   endDrag() {
     if (!this.drag) return;
     killJoint(this.drag.j);
+    if (!this.drag.body._dead) this.drag.body.setBullet(this.drag.wasBullet);
     if (this.holdEnt && this.holdEnt === this.drag.ent) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
     this.drag = null;
   },
@@ -82,7 +84,12 @@ const Input = {
     const d = this.drag;
     if (!d) return;
     if (d.body._dead || d.j._dead || d.ent.dead) { this.drag = null; return; }
-    d.j.setTarget(v2(this.wx, this.wy));
+    // never pull the held object into the ground: keep its lowest point above the surface
+    const anchor = d.j.getAnchorB();
+    let minY = 1e9;
+    for (let fx = d.body.getFixtureList(); fx; fx = fx.getNext()) minY = Math.min(minY, fx.getAABB(0).lowerBound.y);
+    const floorY = anchor.y - minY + 0.02;
+    d.j.setTarget(v2(this.wx, Math.max(this.wy, floorY)));
     // re-measure what is attached (an impaled dummy adds its weight) so a held blade can be pushed through
     d.mt = (d.mt || 0) - dt;
     if (d.mt <= 0) { d.mt = 0.2; d.m = this.connectedMass(d.body); d.j.setMaxForce(d.m * 60 + 50); }
@@ -266,8 +273,6 @@ const Input = {
   onWheel(e) {
     e.preventDefault();
     const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
-    if (this.drag && this.drag.hold) { this.drag.holdAngle -= Math.sign(dy) * 0.22; return; }
-    if (this.placing) { this.placeAng -= Math.sign(dy) * 0.2; return; }
     const p = this.localXY(e);
     const before = { x: (p.x - R.W / 2) / Cam.tz + Cam.tx, y: (R.H / 2 - p.y) / Cam.tz + Cam.ty };
     Cam.tz = clamp(Cam.tz * Math.exp(-dy * 0.0016), 12, 260);
@@ -565,7 +570,7 @@ const UI = {
     else if (Input.placing) h = `<b>${Input.placing.name}</b> ${k('Click')} place · ${k('Shift')}+click place several · ${k('F')} flip · ${k('Q')}${k('E')} rotate · ${k('Esc')} cancel`;
     else if (Input.drag) {
       const e = Input.drag.ent;
-      h = e.kind === 'dummy' ? `<b>${e.name}</b> release to throw` : `<b>${e.name}</b> ${e.activatable ? k('Space') + ' use · ' : ''}${k('Q')}${k('E')} or wheel to rotate · release to throw`;
+      h = e.kind === 'dummy' ? `<b>${e.name}</b> release to throw` : `<b>${e.name}</b> ${e.activatable ? k('Space') + ' use · ' : ''}${k('Q')}${k('E')} rotate · release to throw`;
     } else if (Input.ropeStart) h = `Click a second point to tie the rope · ${k('Esc')} cancel`;
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;

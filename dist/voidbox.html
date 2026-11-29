@@ -180,7 +180,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
           <div class="row"><span>Grab &amp; throw</span><span>Left-drag</span></div>
           <div class="row"><span>Use held item (fire, toggle, pull pin)</span><span><kbd>Space</kbd> / <kbd>F</kbd></span></div>
           <div class="row"><span>Use item under cursor</span><span>Right-click</span></div>
-          <div class="row"><span>Rotate held item</span><span><kbd>Q</kbd> <kbd>E</kbd> / wheel</span></div>
+          <div class="row"><span>Rotate held or placed item</span><span><kbd>Q</kbd> <kbd>E</kbd></span></div>
           <div class="row"><span>Pan camera</span><span>Right-drag, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
           <div class="row"><span>Zoom</span><span>Wheel / pinch</span></div>
           <div class="row"><span>Flip before placing</span><span><kbd>F</kbd></span></div>
@@ -685,6 +685,22 @@ function simStep() {
     const dvx = v.x - pv.x, dvy = v.y - pv.y + 9.8 * dt;
     const dv = Math.hypot(dvx, dvy);
     Combat.onImpact(b, r.other, dv, r.J, r.contact);
+  }
+
+  // anything buried in the ground (squeezed in by a hard shove) is lifted back onto the surface
+  if (G.steps % 10 === 0) {
+    for (let b = G.world.getBodyList(); b; b = b.getNext()) {
+      if (!b.isDynamic() || b._dead) continue;
+      const p = b.getPosition();
+      if (p.y > 3 || p.y < -3.5 || Math.abs(p.x) > 595) continue;
+      let minY = 1e9, maxY = -1e9;
+      for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) { const ab = fx.getAABB(0); minY = Math.min(minY, ab.lowerBound.y); maxY = Math.max(maxY, ab.upperBound.y); }
+      if (minY < -0.12 && maxY < 2.5) {
+        b.setTransform(v2(p.x, p.y - minY + 0.01), b.getAngle());
+        const v = b.getLinearVelocity();
+        if (v.y < 0) b.setLinearVelocity(v2(v.x, 0));
+      }
+    }
   }
 
   // cleanup bodies falling into the void
@@ -6786,7 +6802,8 @@ const Input = {
     const m = this.connectedMass(b);
     const j = G.world.createJoint(new PL.MouseJoint({ maxForce: m * 60 + 50, frequencyHz: 6, dampingRatio: 0.9 }, G.ground, b, v2(p.x, p.y)));
     const holdable = hit.ent.kind !== 'dummy';
-    this.drag = { j, body: b, ent: hit.ent, hold: holdable, holdAngle: b.getAngle(), m };
+    this.drag = { j, body: b, ent: hit.ent, hold: holdable, holdAngle: b.getAngle(), m, wasBullet: b.isBullet() };
+    b.setBullet(true);
     b.setAwake(true);
     if (hit.ent.kind !== 'dummy' && hit.ent.activatable) this.lastEnt = hit.ent;
     Sound.play('spawn', 0.3);
@@ -6794,6 +6811,7 @@ const Input = {
   endDrag() {
     if (!this.drag) return;
     killJoint(this.drag.j);
+    if (!this.drag.body._dead) this.drag.body.setBullet(this.drag.wasBullet);
     if (this.holdEnt && this.holdEnt === this.drag.ent) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
     this.drag = null;
   },
@@ -6803,7 +6821,12 @@ const Input = {
     const d = this.drag;
     if (!d) return;
     if (d.body._dead || d.j._dead || d.ent.dead) { this.drag = null; return; }
-    d.j.setTarget(v2(this.wx, this.wy));
+    // never pull the held object into the ground: keep its lowest point above the surface
+    const anchor = d.j.getAnchorB();
+    let minY = 1e9;
+    for (let fx = d.body.getFixtureList(); fx; fx = fx.getNext()) minY = Math.min(minY, fx.getAABB(0).lowerBound.y);
+    const floorY = anchor.y - minY + 0.02;
+    d.j.setTarget(v2(this.wx, Math.max(this.wy, floorY)));
     // re-measure what is attached (an impaled dummy adds its weight) so a held blade can be pushed through
     d.mt = (d.mt || 0) - dt;
     if (d.mt <= 0) { d.mt = 0.2; d.m = this.connectedMass(d.body); d.j.setMaxForce(d.m * 60 + 50); }
@@ -6987,8 +7010,6 @@ const Input = {
   onWheel(e) {
     e.preventDefault();
     const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
-    if (this.drag && this.drag.hold) { this.drag.holdAngle -= Math.sign(dy) * 0.22; return; }
-    if (this.placing) { this.placeAng -= Math.sign(dy) * 0.2; return; }
     const p = this.localXY(e);
     const before = { x: (p.x - R.W / 2) / Cam.tz + Cam.tx, y: (R.H / 2 - p.y) / Cam.tz + Cam.ty };
     Cam.tz = clamp(Cam.tz * Math.exp(-dy * 0.0016), 12, 260);
@@ -7286,7 +7307,7 @@ const UI = {
     else if (Input.placing) h = `<b>${Input.placing.name}</b> ${k('Click')} place · ${k('Shift')}+click place several · ${k('F')} flip · ${k('Q')}${k('E')} rotate · ${k('Esc')} cancel`;
     else if (Input.drag) {
       const e = Input.drag.ent;
-      h = e.kind === 'dummy' ? `<b>${e.name}</b> release to throw` : `<b>${e.name}</b> ${e.activatable ? k('Space') + ' use · ' : ''}${k('Q')}${k('E')} or wheel to rotate · release to throw`;
+      h = e.kind === 'dummy' ? `<b>${e.name}</b> release to throw` : `<b>${e.name}</b> ${e.activatable ? k('Space') + ' use · ' : ''}${k('Q')}${k('E')} rotate · release to throw`;
     } else if (Input.ropeStart) h = `Click a second point to tie the rope · ${k('Esc')} cancel`;
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;

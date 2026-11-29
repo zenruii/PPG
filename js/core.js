@@ -457,6 +457,22 @@ function simStep() {
     Combat.onImpact(b, r.other, dv, r.J, r.contact);
   }
 
+  // anything buried in the ground (squeezed in by a hard shove) is lifted back onto the surface
+  if (G.steps % 10 === 0) {
+    for (let b = G.world.getBodyList(); b; b = b.getNext()) {
+      if (!b.isDynamic() || b._dead) continue;
+      const p = b.getPosition();
+      if (p.y > 3 || p.y < -3.5 || Math.abs(p.x) > 595) continue;
+      let minY = 1e9, maxY = -1e9;
+      for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) { const ab = fx.getAABB(0); minY = Math.min(minY, ab.lowerBound.y); maxY = Math.max(maxY, ab.upperBound.y); }
+      if (minY < -0.12 && maxY < 2.5) {
+        b.setTransform(v2(p.x, p.y - minY + 0.01), b.getAngle());
+        const v = b.getLinearVelocity();
+        if (v.y < 0) b.setLinearVelocity(v2(v.x, 0));
+      }
+    }
+  }
+
   // cleanup bodies falling into the void
   for (const e of G.entities.slice()) {
     if (e.dead || e === G.groundEnt) continue;
