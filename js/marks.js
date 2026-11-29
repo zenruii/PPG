@@ -2,11 +2,10 @@
 /* ============================================================
    Detailed damage marks on dummies
    - bruises placed where the hit landed, uneven, aging red → purple → blue → yellow-green
-   - scrapes from skidding along the ground or walls
    - fractures: swelling, a crease and sometimes bone breaking the skin
    - bleeding wounds: blood trickles downward and soaks the skin around them
    - burns by degree: reddening, blisters, then charred and cracked (glowing while alight)
-   - soot and peppering from blasts, black eyes, pallor from blood loss
+   - soot and peppering from blasts
    All positions are stored in the body part's local coordinates.
    ============================================================ */
 const MarkSprites = {};
@@ -74,24 +73,6 @@ Object.assign(Dummy.prototype, {
     return b;
   },
 
-  addScrape(p, wp, worldAng, sev) {
-    if (p.body._dead) return;
-    p.scrapes = p.scrapes || [];
-    const [lx, ly] = this.localOn(p, wp);
-    const ang = worldAng - p.body.getAngle();
-    for (const s of p.scrapes) {
-      if (Math.hypot(s.lx - lx, s.ly - ly) < 0.05 && Math.abs(Math.sin(s.ang - ang)) < 0.5) {
-        s.len = Math.min(s.len + 0.012, 0.22); s.sev = Math.min(1, s.sev + sev * 0.2); s.t = G.time;
-        return;
-      }
-    }
-    p.scrapes.push({ lx, ly, ang, len: 0.07 + sev * 0.09, w: 0.03 + sev * 0.025, sev, t: G.time, seed: Math.random() * 100 });
-    if (p.scrapes.length > 6) p.scrapes.shift();
-    p.hp -= sev * 2;
-    if (this.alive) this.pain += sev * 5;
-    this.log('Abrasion · ' + p.label);
-  },
-
   addSoot(p, wp, sev) {
     p.soot = p.soot || [];
     const [lx, ly] = this.localOn(p, wp);
@@ -153,33 +134,9 @@ Object.assign(Dummy.prototype, {
     }
   },
 
-  /* skin dragged across the ground or a wall at speed */
-  scrapeCheck(dt) {
-    this.scrT = (this.scrT || 0) - dt;
-    if (this.scrT > 0) return;
-    this.scrT = 0.05;
-    for (const p of this.partList) {
-      const b = p.body;
-      if (b._dead) continue;
-      for (let ce = b.getContactList(); ce; ce = ce.next) {
-        if (!ce.contact.isTouching()) continue;
-        const o = ce.other, ou = o.getUserData();
-        if (!ou || ou.part || ou.mat === 'glass') continue;
-        if (!o.isStatic() && o.getMass() < 20) continue;
-        const wm = ce.contact.getWorldManifold(null);
-        if (!wm || !wm.points || !wm.points.length) continue;
-        const pt = wm.points[0];
-        const va = b.getLinearVelocityFromWorldPoint(pt), vb = o.getLinearVelocityFromWorldPoint(pt);
-        const rx = va.x - vb.x, ry = va.y - vb.y, n = wm.normal;
-        const tang = Math.abs(rx * -n.y + ry * n.x);
-        if (tang > 3.2) { this.addScrape(p, pt, Math.atan2(ry, rx), clamp((tang - 3) / 6, 0.15, 1)); break; }
-      }
-    }
-  },
-
   clearMarks() {
     for (const p of this.partList) {
-      p.bruises = []; p.scrapes = []; p.burns = []; p.soot = []; p.fracture = null; p.blackEye = 0;
+      p.bruises = []; p.burns = []; p.soot = []; p.fracture = null;
     }
   },
 
@@ -210,20 +167,6 @@ Object.assign(Dummy.prototype, {
       ctx.beginPath(); ctx.moveTo(-d.hw, fr.ly + 0.008);
       for (let i = 1; i <= 4; i++) ctx.lineTo(-d.hw + i * d.hw * 0.5, fr.ly + (i % 2 ? -0.012 : 0.01));
       ctx.stroke(); ctx.lineJoin = 'miter';
-    }
-    if (p.scrapes) for (const s of p.scrapes) {
-      const age = G.time - s.t, fresh = Math.max(0, 1 - age / 25);
-      ctx.save(); ctx.translate(s.lx, s.ly); ctx.rotate(s.ang);
-      blob(ctx, 0, 0, s.len * 0.62, s.w * 0.85, fresh > 0 ? '200,96,102' : '150,82,76', 0.35 + s.sev * 0.25);
-      ctx.lineCap = 'round'; ctx.lineWidth = 0.006;
-      for (let i = 0; i < 5; i++) {
-        const yy = (i - 2) * s.w * 0.2;
-        const x0 = -s.len * (0.3 + hash(s.seed, i) * 0.2), x1 = s.len * (0.25 + hash(s.seed, i + 5) * 0.25);
-        ctx.strokeStyle = `rgba(${Math.round(lerp(110, 165, fresh))},${Math.round(lerp(42, 34, fresh))},${Math.round(lerp(40, 58, fresh))},0.7)`;
-        ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy + (hash(s.seed, i + 2) - 0.5) * 0.004); ctx.stroke();
-      }
-      ctx.lineCap = 'butt';
-      ctx.restore();
     }
     if (p.soot) for (const s of p.soot) {
       blob(ctx, s.lx, s.ly, s.r, s.r * 0.8, '26,25,26', s.sev * 0.7, s.seed);
@@ -256,11 +199,6 @@ Object.assign(Dummy.prototype, {
           ctx.stroke();
         }
       }
-    }
-    if (p.n === 'head' && p.blackEye > 0.05) {
-      const ex = f * 0.058, ey = 0.025;
-      blob(ctx, ex, ey, 0.045, 0.036, '74,40,108', p.blackEye * 0.9);
-      blob(ctx, ex + f * 0.01, ey - 0.012, 0.03, 0.02, '150,52,80', p.blackEye * 0.5);
     }
     if (p.n === 'head' && p.broken) blob(ctx, -f * 0.03, 0.05, 0.05, 0.04, '40,36,48', 0.45);
     // blood soaking around wounds and running downward

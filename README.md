@@ -38,7 +38,7 @@ On touch screens a round **Use** button activates the item you are holding.
 Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a whole tracks blood volume, brain health, pain and consciousness:
 
 - **Gunshots.** Entry and exit wounds, penetration through several bodies, chance of fractures, headshots. Chest hits can reach the heart (death in seconds) or a lung (blood loss and fading consciousness); bigger rounds hit something vital more often.
-- **Visible damage.** Bruises land where the hit did and age from red to purple, blue and yellow-green. Skidding leaves scrapes, bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, blasts leave soot, and face hits cause black eyes.
+- **Visible damage.** Bruises land where the hit did and age from red to purple, blue and yellow-green. Bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, and blasts leave soot.
 - **Blades.** Lacerations, stab wounds, impalement (weapons stay stuck and can be pulled out) and dismemberment.
 - **Blunt trauma.** Concussions and knockouts, skull fractures, broken necks, fractured limbs and ribs.
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
@@ -55,7 +55,7 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Sci-fi.** Energy sword, laser sword, plasma grenade (sticky), singularity grenade (black hole), railgun, plasma rifle, gravity gun.
 
-**Gadgets.** Life syringe (heals and revives), adrenaline, sedative, sentry turret, hanging lamp.
+**Gadgets.** Life syringe (heals and revives), adrenaline, sedative, hanging lamp, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
 
 **Tanks.** M4 Sherman, Tiger I and Leopard 2, each spawned with a crew of four. Hulls are bolted together from separate armour plates on a frame with sprung road wheels and treads, so plates dent, get holed and fall off. Every plate has a real thickness (Sherman 63 mm sloped glacis, Tiger 100 mm flat front, Leopard 600 mm composite), and shells compare their penetration against the plate's thickness and impact angle. A penetrating shell explodes inside, can set the crew on fire and sometimes cooks off the ammunition and throws the turret off. Shallow hits ricochet. A tank needs its driver to move and a gunner to fire.
 
@@ -74,7 +74,7 @@ js/items.js         every spawnable item, the turret, house and tower
 js/tanks.js         plate-built tanks, crews, armour penetration and driving
 js/arsenal.js       newer weapons and the extra model detail
 js/town.js          townhouse, gas station, barn, bunker, street props
-js/marks.js         bruises, scrapes, fractures, burns and other visible damage
+js/marks.js         bruises, fractures, burns and other visible damage
 js/render.js        camera and canvas rendering
 js/ui.js            input, tools, catalog, inspector
 js/audio.js         synthesized sound effects (WebAudio, no assets)

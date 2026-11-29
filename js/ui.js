@@ -618,7 +618,7 @@ const UI = {
     const stats = [
       ['Gunshot wounds', c.gunshot], ['Stab wounds', c.stab], ['Cuts', c.cut], ['Shrapnel', c.shrapnel], ['Heavy blows', c.blunt],
       ['Fractures', broken ? broken + (open ? ` (${open} open)` : '') : 0], ['Severed limbs', P.filter((p) => p.detached && p.joint === null).length],
-      ['Bruises', sum((p) => (p.bruises ? p.bruises.length : 0))], ['Scrapes', sum((p) => (p.scrapes ? p.scrapes.length : 0))],
+      ['Bruises', sum((p) => (p.bruises ? p.bruises.length : 0))],
       ['Burns', burnDeg ? ['', '1st degree', '2nd degree', '3rd degree'][Math.min(3, burnDeg)] : 0],
     ].filter(([, v]) => v);
     const sh = stats.length ? stats.map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('') : '<div class="none">No injuries</div>';
@@ -637,7 +637,6 @@ const UI = {
     if (d.lungHit) conds.push(['Lung hit', 'bad']);
     if (d.neckBroken) conds.push(['Broken neck', 'bad']); else if (d.spineBroken) conds.push(['Spinal fracture', 'bad']);
     if (d.parts.head.broken) conds.push(['Skull fracture', 'bad']);
-    if ((d.parts.head.blackEye || 0) > 0.5) conds.push(['Black eye', 'warn']);
     if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
     if (d.tased > 0) conds.push(['Being tased', 'warn']);
     const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';

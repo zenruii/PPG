@@ -176,7 +176,6 @@ class Dummy extends Entity {
   /* ---------------- update ---------------- */
   update(dt) {
     this.decelTrauma(dt);
-    this.scrapeCheck(dt);
     this.physiology(dt);
     this.control(dt);
   }
@@ -761,13 +760,6 @@ class Dummy extends Entity {
   impact(p, eff, dv, J, other, pt) {
     if (p.detached && p.kind !== 'head') return;
     if (eff > 4.5) this.addBruise(p, pt, clamp((eff - 4.5) / 9, 0.08, 1));
-    if (p.n === 'head' && eff > 6 && pt) {
-      const l = p.body.getLocalPoint(v2(pt.x, pt.y));
-      if (l.x * this.f > 0.02 && l.y > -0.07) {
-        p.blackEye = Math.min(1, (p.blackEye || 0) + (eff - 5) / 8);
-        if (p.blackEye > 0.5 && !p.beLogged) { p.beLogged = true; this.log('Black eye'); }
-      }
-    }
     if (p.n === 'head') {
       if (eff > 6) {
         const d = (eff - 6) * 6.5;
@@ -1019,7 +1011,6 @@ class Dummy extends Entity {
   partColor(p) {
     let base = p.d.layer === 0 || p.d.layer === 1 ? SKIN.back : p.d.layer === 2 ? SKIN.mid : p.n === 'head' ? SKIN.head : SKIN.front;
     if (!this.alive) base = mixColor(base, SKIN.dead, clamp(this.deadT / 30, 0, 0.6));
-    else if (this.blood < 85) base = mixColor(base, '#c3cbd6', clamp((85 - this.blood) / 50, 0, 1) * 0.55);
     if (p.char > 0) base = mixColor(base, SKIN.char, p.char * 0.55);
     return base;
   }
@@ -1088,11 +1079,7 @@ class Dummy extends Entity {
     const ex = f * 0.058, ey = 0.025;
     ctx.strokeStyle = '#121316'; ctx.fillStyle = '#121316';
     ctx.lineWidth = 0.012; ctx.lineCap = 'round';
-    if (this.alive && this.cons >= 0.35 && (p.blackEye || 0) > 0.7) {
-      // eye swollen shut
-      ctx.beginPath(); ctx.moveTo(ex - 0.016, ey - 0.002); ctx.quadraticCurveTo(ex, ey + 0.006, ex + 0.016, ey - 0.002); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(f * 0.055, -0.055); ctx.lineTo(f * 0.09, -0.05); ctx.stroke();
-    } else if (!this.alive) {
+    if (!this.alive) {
       const s = 0.017;
       ctx.beginPath(); ctx.moveTo(ex - s, ey - s); ctx.lineTo(ex + s, ey + s); ctx.moveTo(ex - s, ey + s); ctx.lineTo(ex + s, ey - s); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(f * 0.05, -0.055); ctx.lineTo(f * 0.09, -0.05); ctx.stroke();
