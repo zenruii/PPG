@@ -58,6 +58,20 @@ function buildSimple(it, x, y, a, sy) {
   return b;
 }
 
+/* soft top-light / bottom-shadow over an item so it reads as a solid object */
+function itemSheen(ctx, b, sy) {
+  const path = bodyPath(b);
+  const [x0, y0, x1, y1] = b.getUserData()._bounds;
+  ctx.save();
+  if (sy === -1) ctx.scale(1, -1);
+  ctx.clip(path);
+  const g = ctx.createLinearGradient(0, sy > 0 ? y1 : y0, 0, sy > 0 ? y0 : y1);
+  g.addColorStop(0, 'rgba(255,255,255,0.16)'); g.addColorStop(0.3, 'rgba(255,255,255,0.03)');
+  g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.24)');
+  ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+}
+
 class Item extends Entity {
   constructor(def, x, y, flip, ang = 0) {
     super('item');
@@ -85,7 +99,10 @@ class Item extends Entity {
     const b = this.body;
     if (!b || b._dead) return;
     if (this.def.drawWorld) { this.def.drawWorld(ctx, this); return; }
-    withBody(ctx, b, this.sy, () => this.def.draw(ctx, this));
+    withBody(ctx, b, this.sy, () => {
+      this.def.draw(ctx, this);
+      if (!this.def.noSheen) itemSheen(ctx, b, this.sy);
+    });
     const ud = b.getUserData();
     if (ud.stains.length || ud.char) {
       const p = b.getPosition();
@@ -1413,7 +1430,8 @@ class Structure extends Entity {
       const path = bodyPath(b);
       const [bx0, by0, bx1, by1] = ud._bounds;
       ctx.save(); ctx.clip(path);
-      switch (pc.style) {
+      if (pc.draw) pc.draw(ctx, bx0, by0, bx1, by1, path, pc);
+      else switch (pc.style) {
         case 'brick': brickTex(ctx, bx0, by0, bx1, by1, '#4b4440', '#2c2724'); break;
         case 'concrete': ctx.fillStyle = '#55585d'; ctx.fill(path); for (let y = by0; y < by1; y += 0.5) line(ctx, bx0, y, bx1, y, 'rgba(0,0,0,0.2)', 0.01); break;
         case 'wood': ctx.fillStyle = '#5e4630'; ctx.fill(path); for (let y = by0 + 0.05; y < by1; y += 0.07) line(ctx, bx0, y, bx1, y, 'rgba(0,0,0,0.25)', 0.008); break;
@@ -1421,6 +1439,7 @@ class Structure extends Entity {
         case 'metal': ctx.fillStyle = '#3e444c'; ctx.fill(path); for (let y = by0; y < by1; y += 0.4) line(ctx, bx0, y, bx1, y + 0.3, 'rgba(0,0,0,0.3)', 0.02); break;
         case 'glass': ctx.fillStyle = 'rgba(140,190,225,0.22)'; ctx.fill(path); line(ctx, bx0 * 0.5, by1 * 0.6, bx1 * 0.5, by1 * 0.2, 'rgba(255,255,255,0.5)', 0.012); break;
       }
+      if (pc.maxHp && pc.hp < pc.maxHp * 0.75 && typeof drawCracks === 'function') drawCracks(ctx, bx0, by0, bx1, by1, 1 - pc.hp / pc.maxHp, pc.seed || 1);
       if (ud.char) { ctx.fillStyle = `rgba(10,8,6,${ud.char * 0.7})`; ctx.fill(path); }
       drawStains(ctx, b);
       ctx.restore();

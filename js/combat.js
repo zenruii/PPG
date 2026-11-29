@@ -337,7 +337,7 @@ const Combat = (() => {
     if (ud.part) { ud.ent.ignitePart(ud.part, dur); return; }
     const m = MAT[ud.mat];
     if ((m && m.flammable) || ud.flammable) {
-      ud.burning = Math.max(ud.burning || 0, dur * 1.6);
+      ud.burning = Math.max(ud.burning || 0, dur * (ud.piece ? 4 : 1.6));
       burning.add(body);
     }
     if (ud.onIgnite) ud.onIgnite(body);
@@ -351,6 +351,7 @@ const Combat = (() => {
       ud.burning -= dt;
       ud.char = Math.min(1, (ud.char || 0) + dt * 0.04);
       if (ud.hp !== undefined && ud.hp !== Infinity) { ud.hp -= dt * 4; if (ud.hp <= 0 && ud.onBreak) { ud.onBreak(b); burning.delete(b); continue; } }
+      if (ud.piece && !ud.piece.loose) { ud.piece.hp -= dt * 7; if (ud.piece.hp <= 0 && ud.onBreak) ud.onBreak(b); }
       if (Math.random() < dt * 25) {
         const fx = b.getFixtureList();
         if (fx) {
@@ -360,8 +361,17 @@ const Combat = (() => {
         }
       }
       if (Math.random() < dt * 2) {
-        const p = b.getPosition();
-        for (const ob of queryBodies(p.x, p.y, 0.6)) if (ob !== b && Math.random() < 0.25) ignite(ob, 6);
+        // spread to anything touching this body's outline (long walls and roofs included)
+        const fx0 = b.getFixtureList();
+        if (fx0) {
+          const ab = fx0.getAABB(0);
+          const seen = new Set();
+          G.world.queryAABB(new PL.AABB(v2(ab.lowerBound.x - 0.3, ab.lowerBound.y - 0.3), v2(ab.upperBound.x + 0.3, ab.upperBound.y + 0.3)), (fx) => {
+            const ob = fx.getBody();
+            if (ob !== b && !seen.has(ob)) { seen.add(ob); if (Math.random() < 0.3) ignite(ob, 6); }
+            return true;
+          });
+        }
       }
       if (ud.burning <= 0) burning.delete(b);
     }

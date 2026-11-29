@@ -37,7 +37,8 @@ On touch screens a round **Use** button activates the item you are holding.
 
 Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a whole tracks blood volume, brain health, pain and consciousness:
 
-- **Gunshots.** Entry and exit wounds, penetration through several bodies, chance of fractures, headshots.
+- **Gunshots.** Entry and exit wounds, penetration through several bodies, chance of fractures, headshots. Chest hits can reach the heart (death in seconds) or a lung (blood loss and fading consciousness); bigger rounds hit something vital more often.
+- **Visible damage.** Bruises land where the hit did and age from red to purple, blue and yellow-green. Skidding leaves scrapes, bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, blasts leave soot, and face hits cause black eyes.
 - **Blades.** Lacerations, stab wounds, impalement (weapons stay stuck and can be pulled out) and dismemberment.
 - **Blunt trauma.** Concussions and knockouts, skull fractures, broken necks, fractured limbs and ribs.
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
@@ -46,11 +47,11 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 
 Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy to open its stats: vitals, a body map, injury counts and current conditions.
 
-**Melee.** Combat knife, longsword, katana, fire axe, spear, jousting lance, sledgehammer, baseball bat, crowbar, chainsaw.
+**Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, baseball bat, crowbar, chainsaw.
 
-**Firearms.** Pistol, .44 revolver, SMG, assault rifle, pump shotgun, .50 cal sniper, minigun (spin-up), crossbow (pins targets), flamethrower.
+**Firearms.** Pistol, .44 revolver, SMG, assault rifle, lever-action rifle, pump shotgun, double-barrel shotgun, .50 cal sniper, minigun (spin-up), crossbow (pins targets), harpoon gun (tethered; hold Use to reel in), taser (makes the target convulse), flamethrower.
 
-**Explosives.** Frag grenade (shrapnel), C4 (sticky, timed), landmine, RPG, explosive barrel (chain reactions), Molotov.
+**Explosives.** Frag grenade (shrapnel), C4 (sticky, timed), landmine, claymore (directional, tripped by anyone in front), RPG, explosive barrel and fuel pump (chain reactions), Molotov.
 
 **Sci-fi.** Energy sword, laser sword, plasma grenade (sticky), singularity grenade (black hole), railgun, plasma rifle, gravity gun.
 
@@ -58,7 +59,9 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Tanks.** M4 Sherman, Tiger I and Leopard 2, each spawned with a crew of four. Hulls are bolted together from separate armour plates on a frame with sprung road wheels and treads, so plates dent, get holed and fall off. Every plate has a real thickness (Sherman 63 mm sloped glacis, Tiger 100 mm flat front, Leopard 600 mm composite), and shells compare their penetration against the plate's thickness and impact angle. A penetrating shell explodes inside, can set the crew on fire and sometimes cooks off the ammunition and throws the turret off. Shallow hits ricochet. A tank needs its driver to move and a gunner to fire.
 
-**Props and buildings.** Crates (breakable, flammable), steel crate, plank, brick, concrete block, steel ball, tyre, table, chair, glass pane (shatters into sharp shards), ramp, fixed platform, wall, spike strip, a destructible house and a 12 m watchtower.
+**Props.** Crates (breakable, flammable), steel crate, plank, brick, concrete block, steel ball, tyre, table, chair, sofa, bed, hay bale, sandbags, park bench, street lamp, glass pane (shatters into sharp shards), ramp, fixed platform, wall, spike strip.
+
+**Buildings.** All destructible: walls crack, windows shatter, pieces come loose and bring down whatever they hold up, and wooden ones burn down. House, two-storey townhouse with a balcony, gas station with explosive pumps and a mini mart, barn with a hayloft, concrete bunker with a firing slit, 12 m watchtower, and a Town Street preset that lays out a whole street with locals.
 
 ## Project layout
 
@@ -69,6 +72,9 @@ js/ragdoll.js       dummy anatomy, balance controller, physiology and injuries
 js/combat.js        bullets, beams, blades, impalement, explosions, fire
 js/items.js         every spawnable item, the turret, house and tower
 js/tanks.js         plate-built tanks, crews, armour penetration and driving
+js/arsenal.js       newer weapons and the extra model detail
+js/town.js          townhouse, gas station, barn, bunker, street props
+js/marks.js         bruises, scrapes, fractures, burns and other visible damage
 js/render.js        camera and canvas rendering
 js/ui.js            input, tools, catalog, inspector
 js/audio.js         synthesized sound effects (WebAudio, no assets)

@@ -639,6 +639,7 @@ const UI = {
     if (d.parts.head.broken) conds.push(['Skull fracture', 'bad']);
     if ((d.parts.head.blackEye || 0) > 0.5) conds.push(['Black eye', 'warn']);
     if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
+    if (d.tased > 0) conds.push(['Being tased', 'warn']);
     const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
     const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;
     drawBodyMap(el.querySelector('#i-body'), d);

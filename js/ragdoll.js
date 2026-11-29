@@ -393,6 +393,7 @@ class Dummy extends Entity {
       if (this.deadT < 1.6) this.spasm(dt); else this.limp(this.deadT < 3 ? 3 : 1.4);
       return;
     }
+    if (this.tased > 0) { this.tased -= dt; this.state = this.seat ? 'seated' : 'fallen'; this.fallenT = 0; this.convulse(dt); return; }
     if (this.cons < 0.35) { this.state = this.seat ? 'seated' : 'fallen'; this.fallenT = 0; this.limp(2.6); return; }
     if (this.seat && this.seat._dead) { this.seat = null; if (typeof setCrewLayer === 'function') setCrewLayer(this, false); }
     if (this.seat) { this.state = 'seated'; const s0 = this.strength(); this.sit(s0); this.clutch(s0); return; }
@@ -590,6 +591,29 @@ class Dummy extends Entity {
     for (const sd of ['F', 'B']) {
       this.drive(P['thigh' + sd], f * 0.5, 400 * s * 0.4);
       this.drive(P['shin' + sd], f * -0.6, 350 * s * 0.4);
+    }
+  }
+
+  /* electrocution: every muscle locks and jerks */
+  tase(sec, pt) {
+    if (!this.alive) return;
+    if (!(this.tased > 0)) this.log('Tased');
+    this.tased = Math.max(this.tased || 0, sec);
+    this.pain += 20;
+    this.stun = Math.max(this.stun, sec + 0.5);
+  }
+  convulse(dt) {
+    if (this.alive) this.pain += dt * 14;
+    this.convT = (this.convT || 0) - dt;
+    if (this.convT > 0) return;
+    this.convT = rand(0.04, 0.09);
+    for (const p of this.partList) {
+      const j = p.joint;
+      if (!j || j._dead || p.detached) continue;
+      const lo = j.getLowerLimit(), hi = j.getUpperLimit();
+      const t = Math.random() < 0.6 ? (p.kind === 'arm' ? lerp(lo, hi, 0.75) : lerp(lo, hi, rand(0.35, 0.65))) : rand(lo, hi);
+      j.setMotorSpeed(clamp((t - j.getJointAngle()) * 25, -18, 18));
+      j.setMaxMotorTorque((p.kind === 'leg' ? 260 : p.kind === 'torso' ? 320 : 50) * rand(0.6, 1));
     }
   }
 
@@ -972,7 +996,7 @@ class Dummy extends Entity {
   heal() {
     const revivable = !this.parts.head.detached && !this.parts.abdomen.detached;
     this.blood = 100; this.brain = 100; this.pain = 0; this.koTimer = 0; this.stun = 0; this.sedated = 0;
-    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false;
+    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false; this.tased = 0;
     this.counts = { gunshot: 0, stab: 0, cut: 0, shrapnel: 0, blunt: 0 };
     this.clearMarks();
     for (const p of this.partList) {
