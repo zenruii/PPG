@@ -20,7 +20,7 @@ Runs entirely in the browser. No build step needed to play.
 | Pan / zoom | Right-drag or drag empty space, `WASD` / wheel, pinch on touch |
 | Flip / rotate before placing | `F` / `Q` `E` |
 | Place several copies | `Shift` + click |
-| Tools: Grab, Pin, Rope, Explode, Ignite, Heal, Delete | `1` to `7` |
+| Tools: Grab, Pin, Rope, Explode, Ignite, Heal, Delete, Weld | `1` to `8` |
 | Pause, slow motion, health overlay | `P`, `T`, `L` |
 | Light or dark background (remembered between visits) | `B` |
 | Spawn a dummy at the cursor | `G` |
@@ -38,7 +38,7 @@ On touch screens a round **Use** button activates the item you are holding.
 Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a whole tracks blood volume, brain health, pain and consciousness:
 
 - **Gunshots.** Entry and exit wounds, penetration through several bodies, chance of fractures, headshots. Chest hits can reach the heart (death in seconds) or a lung (blood loss and fading consciousness); bigger rounds hit something vital more often.
-- **Visible damage.** Bruises land where the hit did and age from red to purple, blue and yellow-green. Bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, and blasts leave soot.
+- **Visible damage.** Bruises land where the hit did and stay purple, deepening as they age. Bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, and blasts leave soot.
 - **Blades.** Lacerations, stab wounds, impalement (weapons stay stuck and can be pulled out) and dismemberment.
 - **Blunt trauma.** Concussions and knockouts, skull fractures, broken necks, fractured limbs and ribs.
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
@@ -61,7 +61,9 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Props.** Crates (breakable, flammable), steel crate, plank, brick, concrete block, steel ball, tyre, table, chair, sofa, bed, hay bale, sandbags, park bench, street lamp, glass pane (shatters into sharp shards), ramp, fixed platform, wall, spike strip.
 
-**Buildings.** All destructible: walls crack, windows shatter, pieces come loose and bring down whatever they hold up, and wooden ones burn down. House, two-storey townhouse with a balcony, gas station with explosive pumps and a mini mart, barn with a hayloft, concrete bunker with a firing slit, 12 m watchtower, and a Town Street preset that lays out a whole street with locals.
+**Building parts.** A sandbox kit in its own tab: brick, concrete and wooden walls, windows, doors, barn doors, concrete slabs, wooden floors, roof panels, steel beams and columns, stairs, sign boards, glass, sandbags and hay. Parts snap onto whatever is under the cursor and weld themselves to the parts they touch. The Weld tool (`8`) joins any two objects; click a weld marker to cut it. Welds snap under heavy load or a hard jolt, and parts crack and break into bricks, rubble, splinters or bent steel, so buildings come apart piece by piece.
+
+**Buildings.** Presets assembled from the same parts, with no fixed backgrounds: house, two-storey townhouse with a balcony, gas station with explosive pumps and a mini mart, barn with a hayloft, concrete bunker with a firing slit, 12 m watchtower, and a Town Street preset that lays out a whole street with locals.
 
 ## Project layout
 
@@ -70,10 +72,11 @@ index.html          page shell, UI markup and styles
 js/core.js          world, materials, entities, contact handling, particles, sim step
 js/ragdoll.js       dummy anatomy, balance controller, physiology and injuries
 js/combat.js        bullets, beams, blades, impalement, explosions, fire
-js/items.js         every spawnable item, the turret, house and tower
+js/items.js         every spawnable item
 js/tanks.js         plate-built tanks, crews, armour penetration and driving
 js/arsenal.js       newer weapons and the extra model detail
-js/town.js          townhouse, gas station, barn, bunker, street props
+js/town.js          furniture and street props
+js/build.js         building parts, welds, snap placement, building presets
 js/marks.js         bruises, fractures, burns and other visible damage
 js/render.js        camera and canvas rendering
 js/ui.js            input, tools, catalog, inspector

@@ -323,7 +323,7 @@ const Combat = (() => {
       b.applyLinearImpulse(v2(nx * imp, ny * imp), c, true);
       b.applyAngularImpulse(rand(-1, 1) * imp * 0.02, true);
       if (ud.part) { ud.ent.blastHit(ud.part, dmg * k, k, o); hitDummies.add(ud.ent); }
-      if (ud.onBlast) ud.onBlast(b, k);
+      if (ud.onBlast) ud.onBlast(b, k, { x, y, R, power, fall, occl });
       if (o.fire && k > 0.25 && Math.random() < 0.5) ignite(b, rand(5, 9));
     }
     for (const dm of hitDummies) if (dm.alive) dm.koTimer = Math.max(dm.koTimer, 1.5);

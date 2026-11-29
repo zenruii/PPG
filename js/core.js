@@ -162,7 +162,7 @@ function resetWorld() {
   G.ground.getUserData().stains.length = 0;
   for (const b of G.stainBodies) if (!b._dead) b.getUserData().stains.length = 0;
   G.stainBodies.clear();
-  G.ropes.length = 0; G.pins.length = 0; G.vehicle = null;
+  G.ropes.length = 0; G.pins.length = 0; G.vehicle = null; if (G.welds) G.welds.length = 0;
   Combat.reset();
   G.selected = null;
 }
@@ -441,6 +441,7 @@ function simStep() {
   G.world.step(dt, 8, 3);
   G.time += dt;
   G.steps++;
+  if (G.welds && G.welds.length) updateWelds();
 
   // contact events (sharp, sticky, triggers)
   const evs = G.contactEvents; G.contactEvents = [];

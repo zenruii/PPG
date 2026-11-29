@@ -10,12 +10,13 @@ const TOOLS = [
   { id: 'ignite', name: 'Ignite', key: '5', hint: 'Click a dummy or anything wooden to set it on fire.' },
   { id: 'heal', name: 'Heal', key: '6', hint: 'Click a dummy to fully heal and revive it.' },
   { id: 'delete', name: 'Delete', key: '7', hint: 'Click anything to delete it.' },
+  { id: 'weld', name: 'Weld', key: '8', hint: 'Click two objects to weld them together. Click a weld to cut it. Building parts weld themselves when placed.' },
 ];
 
 const Input = {
   sx: 0, sy: 0, wx: 0, wy: 0, over: false,
   drag: null, tool: 'drag', placing: null, placeFlip: false, placeAng: 0,
-  ropeStart: null, pan: null, rmb: null, keys: new Set(), holdEnt: null,
+  ropeStart: null, weldStart: null, pan: null, rmb: null, keys: new Set(), holdEnt: null,
   pointers: new Map(), pinch: null, hoverEnt: null,
 
   isHeld(b) { return !!(this.drag && this.drag.body === b); },
@@ -118,15 +119,23 @@ const Input = {
   spawnArmed() {
     const d = UI.armed;
     if (!d) return;
-    spawnItem(d.id, this.wx, d.ground ? 0 : this.wy, this.placeFlip, this.placeAng);
-    Sound.play('spawn', 0.5);
+    this.placeDef(d, this.wx, this.wy);
   },
 
-  spawnPlacing(x, y) {
-    const d = this.placing;
-    const e = spawnItem(d.id, x, d.ground ? 0 : y, this.placeFlip, this.placeAng);
-    Sound.play('spawn', 0.5);
+  /* where a placed item goes: buildings sit on the ground, parts rest on what is below the cursor */
+  placeAt(d, x, y) {
+    if (d.ground) return { x, y: 0 };
+    if (d.snap && typeof snapPlace === 'function') return snapPlace(d, x, y, this.placeFlip, this.placeAng);
+    return { x, y };
   },
+  placeDef(d, x, y) {
+    const q = this.placeAt(d, x, y);
+    const e = spawnItem(d.id, q.x, q.y, this.placeFlip, this.placeAng);
+    if (e && e.body && d.part && typeof autoWeld === 'function') autoWeld(e.body);
+    Sound.play('spawn', 0.5);
+    return e;
+  },
+  spawnPlacing(x, y) { this.placeDef(this.placing, x, y); },
 
   toolClick(x, y) {
     const p = v2(x, y);
@@ -171,6 +180,24 @@ const Input = {
       case 'heal': {
         const hit = this.pick(x, y);
         if (hit && hit.ent.kind === 'dummy') hit.ent.heal();
+        break;
+      }
+      case 'weld': {
+        for (let i = 0; i < G.welds.length; i++) {
+          const w = G.welds[i];
+          if (w.j._dead) continue;
+          const a = w.j.getAnchorA();
+          if (Math.hypot(a.x - x, a.y - y) < 10 / Cam.z) { killJoint(w.j); G.welds.splice(i, 1); this.weldStart = null; Sound.play('click', 0.5); return; }
+        }
+        const hit = this.pick(x, y);
+        if (!hit) { this.weldStart = null; return; }
+        if (!this.weldStart) { this.weldStart = { body: hit.body, p }; Sound.play('click', 0.4); return; }
+        const s = this.weldStart;
+        this.weldStart = null;
+        if (s.body === hit.body || s.body._dead) return;
+        weldBodies(s.body, hit.body, v2((s.p.x + x) / 2, (s.p.y + y) / 2), s.body.isStatic() || hit.body.isStatic() ? 40000 : null);
+        Sound.play('metal', 0.5);
+        sparks(x, y, 0, 1, 8);
         break;
       }
       case 'delete': {
@@ -219,6 +246,7 @@ const Input = {
     if (e.button === 2) {
       if (this.placing) { UI.setPlacing(null); return; }
       if (this.ropeStart) { this.ropeStart = null; return; }
+      if (this.weldStart) { this.weldStart = null; return; }
       const hit = this.pick(this.wx, this.wy);
       this.rmb = { x: p.x, y: p.y, moved: false, cx: Cam.tx, cy: Cam.ty, hit };
       if (hit) this.activateEnt(hit.ent);
@@ -302,7 +330,7 @@ const Input = {
       case 'KeyR': this.spawnArmed(); break;
       case 'KeyQ': if (this.placing) this.placeAng += 0.26; break;
       case 'KeyE': if (this.placing) this.placeAng -= 0.26; break;
-      case 'Escape': if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else G.selected = null; break;
+      case 'Escape': if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
       case 'KeyP': UI.togglePause(); break;
       case 'KeyT': UI.toggleSlow(); break;
       case 'KeyG': {
@@ -368,12 +396,23 @@ const Input = {
       ctx.strokeStyle = 'rgba(184,154,106,0.8)'; ctx.lineWidth = 0.02; ctx.setLineDash([0.08, 0.06]);
       ctx.beginPath(); ctx.moveTo(this.ropeStart.p.x, this.ropeStart.p.y); ctx.lineTo(this.wx, this.wy); ctx.stroke(); ctx.setLineDash([]);
     }
+    if (this.tool === 'weld' || (this.placing && this.placing.part)) {
+      for (const w of G.welds) {
+        if (w.j._dead) continue;
+        const a = w.j.getAnchorA();
+        fillCircle(ctx, a.x, a.y, 3.2 / Cam.z, 'rgba(255,150,40,0.85)');
+      }
+    }
+    if (this.weldStart && !this.weldStart.body._dead) {
+      ctx.strokeStyle = 'rgba(255,150,40,0.8)'; ctx.lineWidth = 1.5 / Cam.z; ctx.setLineDash([6 / Cam.z, 4 / Cam.z]);
+      ctx.beginPath(); ctx.moveTo(this.weldStart.p.x, this.weldStart.p.y); ctx.lineTo(this.wx, this.wy); ctx.stroke(); ctx.setLineDash([]);
+    }
     if (this.placing && this.over) {
       const d = this.placing;
       ctx.save();
       ctx.globalAlpha = 0.55;
-      const y = d.ground ? 0 : this.wy;
-      ctx.translate(this.wx, y);
+      const q = this.placeAt(d, this.wx, this.wy);
+      ctx.translate(q.x, q.y);
       if (d.spawn) { ctx.rotate(0); if (d.ghost) d.ghost(ctx, this.placeFlip); }
       else {
         ctx.rotate((this.placeFlip ? Math.PI : 0) + this.placeAng);
@@ -408,6 +447,7 @@ const ICONS = {
   explode: '<path d="M12 2l2 5 5-3-2 5 5 1-5 3 3 4-5-1-1 5-2-4-3 4 0-5-5 1 3-4-4-3 5-1-2-5 5 3z"/>',
   ignite: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
   heal: '<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
+  weld: '<path d="M4 20l7-7M9 11l4 4M13 15l7-7-4-4-7 7M17 3l4 4"/><path d="M5 15l-2 1M7 17l-1 2M3 13h2"/>',
   delete: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="M7 4l12 8-12 8z"/>',
@@ -522,7 +562,7 @@ const UI = {
     }
   },
   setTool(id) {
-    Input.tool = id; Input.ropeStart = null;
+    Input.tool = id; Input.ropeStart = null; Input.weldStart = null;
     this.setPlacing(null);
     for (const b of this.el.tools.children) b.classList.toggle('on', b.dataset.tool === id);
   },
@@ -572,6 +612,7 @@ const UI = {
       const e = Input.drag.ent;
       h = e.kind === 'dummy' ? `<b>${e.name}</b> release to throw` : `<b>${e.name}</b> ${e.activatable ? k('Space') + ' use · ' : ''}${k('Q')}${k('E')} rotate · release to throw`;
     } else if (Input.ropeStart) h = `Click a second point to tie the rope · ${k('Esc')} cancel`;
+    else if (Input.weldStart) h = `Click a second object to weld it on · ${k('Esc')} cancel`;
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;
       h = e.kind === 'tank' ? `<b>${e.name}</b> · ${e.statusText} · right-click to drive` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText} · right-click to inspect` : `<b>${e.name}</b>${e.activatable ? ' · right-click or ' + k('Space') + ' to use' : ''}`;

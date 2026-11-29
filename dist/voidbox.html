@@ -392,7 +392,7 @@ function resetWorld() {
   G.ground.getUserData().stains.length = 0;
   for (const b of G.stainBodies) if (!b._dead) b.getUserData().stains.length = 0;
   G.stainBodies.clear();
-  G.ropes.length = 0; G.pins.length = 0; G.vehicle = null;
+  G.ropes.length = 0; G.pins.length = 0; G.vehicle = null; if (G.welds) G.welds.length = 0;
   Combat.reset();
   G.selected = null;
 }
@@ -671,6 +671,7 @@ function simStep() {
   G.world.step(dt, 8, 3);
   G.time += dt;
   G.steps++;
+  if (G.welds && G.welds.length) updateWelds();
 
   // contact events (sharp, sticky, triggers)
   const evs = G.contactEvents; G.contactEvents = [];
@@ -2402,7 +2403,7 @@ function mixColor(a, b, t) {
 'use strict';
 /* ============================================================
    Detailed damage marks on dummies
-   - bruises placed where the hit landed, uneven, aging red → purple → blue → yellow-green
+   - bruises placed where the hit landed, uneven, always purple: bright violet when fresh, deepening with age
    - fractures: swelling, a crease and sometimes bone breaking the skin
    - bleeding wounds: blood trickles downward and soaks the skin around them
    - burns by degree: reddening, blisters, then charred and cracked (glowing while alight)
@@ -2431,7 +2432,7 @@ function blob(ctx, x, y, rx, ry, rgb, a, ang = 0) {
   ctx.restore();
 }
 /* bruise colour by age in seconds (sped up from days to keep it visible in play) */
-const BRUISE_STAGES = [[0, '178,60,76'], [4, '118,46,132'], [18, '72,60,142'], [50, '124,136,72'], [110, '150,148,108']];
+const BRUISE_STAGES = [[0, '150,64,170'], [6, '120,48,150'], [25, '96,44,128'], [80, '84,48,112']];
 function bruiseColors(age) {
   for (let i = BRUISE_STAGES.length - 1; i >= 0; i--) {
     if (age < BRUISE_STAGES[i][0]) continue;
@@ -2557,7 +2558,7 @@ Object.assign(Dummy.prototype, {
         if (c2) blob(ctx, b.lx + ox, b.ly + oy, rr, rr * 0.72, c2, a * w * ka, b.ang + k * 1.1);
       }
       if (b.sev > 0.5 && age < 40) {
-        ctx.fillStyle = `rgba(105,18,40,${0.55 * (1 - age / 40)})`;
+        ctx.fillStyle = `rgba(88,26,110,${0.55 * (1 - age / 40)})`;
         for (let i = 0; i < 6; i++) ctx.fillRect(b.lx + (hash(b.seed, i) - 0.5) * b.r * 1.2, b.ly + (hash(b.seed, i + 9) - 0.5) * b.r, 0.005, 0.005);
       }
     }
@@ -2971,7 +2972,7 @@ const Combat = (() => {
       b.applyLinearImpulse(v2(nx * imp, ny * imp), c, true);
       b.applyAngularImpulse(rand(-1, 1) * imp * 0.02, true);
       if (ud.part) { ud.ent.blastHit(ud.part, dmg * k, k, o); hitDummies.add(ud.ent); }
-      if (ud.onBlast) ud.onBlast(b, k);
+      if (ud.onBlast) ud.onBlast(b, k, { x, y, R, power, fall, occl });
       if (o.fire && k > 0.25 && Math.random() < 0.5) ignite(b, rand(5, 9));
     }
     for (const dm of hitDummies) if (dm.alive) dm.koTimer = Math.max(dm.koTimer, 1.5);
@@ -3108,6 +3109,7 @@ const CATS = [
   { id: 'misc', name: 'Gadgets' },
   { id: 'props', name: 'Props' },
   { id: 'vehicles', name: 'Vehicles' },
+  { id: 'parts', name: 'Building Parts' },
   { id: 'structures', name: 'Buildings' },
 ];
 function defItem(d) { ITEMS.push(d); ITEM[d.id] = d; return d; }
@@ -4453,42 +4455,6 @@ class Backdrop extends Entity {
   draw(ctx) { this.drawFn(ctx); }
 }
 
-function buildHouse(x, y, flip) {
-  const s = new Structure('House');
-  const X = x - 3.5, top = 3.0;
-  const floor = s.addPiece({ x: X + 3.5, y: 0.09, mat: 'stone', w: 3.6, h: 0.09 }, [{ shape: Sh.box(3.6, 0.09) }], 'concrete');
-  const lintel = s.addPiece({ x: X + 0.125, y: 2.65, mat: 'stone', w: 0.125, h: 0.35 }, [{ shape: Sh.box(0.125, 0.35) }], 'brick');
-  const rLow = s.addPiece({ x: X + 6.875, y: 0.6, mat: 'stone', w: 0.125, h: 0.42 }, [{ shape: Sh.box(0.125, 0.42) }], 'brick', [floor]);
-  const glass = s.addPiece({ x: X + 6.875, y: 1.5, mat: 'glass', w: 0.03, h: 0.48 }, [{ shape: Sh.box(0.03, 0.48), mat: 'glass' }], 'glass', [rLow]);
-  const rUp = s.addPiece({ x: X + 6.875, y: 2.5, mat: 'stone', w: 0.125, h: 0.5 }, [{ shape: Sh.box(0.125, 0.5) }], 'brick', [rLow]);
-  const ceil = s.addPiece({ x: X + 3.5, y: 3.11, mat: 'wood', w: 3.7, h: 0.11 }, [{ shape: Sh.box(3.7, 0.11), mat: 'wood' }], 'wood', [lintel, rUp]);
-  lintel.supports = [ceil];
-  const roofL = s.addPiece({ x: 0, y: 0, mat: 'wood' }, [{ shape: Sh.poly([[X - 0.45, 3.22], [X - 0.1, 3.22], [X + 3.5, 4.75], [X + 3.5, 5.0]]), mat: 'wood' }], 'roof', [ceil]);
-  const roofR = s.addPiece({ x: 0, y: 0, mat: 'wood' }, [{ shape: Sh.poly([[X + 7.45, 3.22], [X + 7.1, 3.22], [X + 3.5, 4.75], [X + 3.5, 5.0]]), mat: 'wood' }], 'roof', [ceil]);
-  s.addPiece({ x: X + 5.3, y: 4.55, mat: 'stone', w: 0.2, h: 0.7 }, [{ shape: Sh.box(0.2, 0.7) }], 'brick', [roofR]);
-  // hinged door
-  const door = new Item(ITEM.door, X + 0.125, 1.24, false, 0);
-  const dj = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 4, motorSpeed: 0 }, lintel.b, door.body, v2(X + 0.125, 2.29)));
-  door.joints.push(dj);
-  // furniture
-  new Item(ITEM.table, X + 3.9, 0.19, false);
-  new Item(ITEM.chair, X + 2.9, 0.19, false);
-  new Item(ITEM.crate_s, X + 6.2, 0.45, false);
-  const lamp = new Item(ITEM.lampc, X + 3.9, 2.25, false);
-  makeRope(ceil.b, lamp.body, v2(X + 3.9, 3.0), lamp.body.getWorldPoint(v2(0, 0.08)), 0.78, false);
-  new Backdrop((ctx) => {
-    ctx.fillStyle = '#16151a'; ctx.fillRect(X + 0.25, 0.18, 6.5, 2.82);
-    ctx.fillStyle = 'rgba(255,255,255,0.025)'; for (let xx = X + 0.4; xx < X + 6.7; xx += 0.3) ctx.fillRect(xx, 0.18, 0.12, 2.82);
-    ctx.fillStyle = '#211d1a'; ctx.fillRect(X + 0.25, 0.18, 6.5, 0.14);
-    fillRR(ctx, X + 1.6, 1.45, 0.9, 0.65, 0.01, '#2b2620', '#6b5332', 0.04);
-    ctx.fillStyle = '#3a4a5a'; ctx.fillRect(X + 1.68, 1.53, 0.74, 0.49);
-    fillPoly(ctx, [X + 1.68, 1.53, X + 1.95, 1.85, X + 2.15, 1.65, X + 2.42, 1.95, X + 2.42, 1.53], '#2c3a2c');
-    fillRR(ctx, X + 4.8, 1.7, 1.2, 0.05, 0.01, '#4a3524');
-    fillRR(ctx, X + 4.9, 1.75, 0.12, 0.25, 0.02, '#3b6e5c'); fillRR(ctx, X + 5.1, 1.75, 0.1, 0.18, 0.02, '#7a3b3b'); fillRR(ctx, X + 5.3, 1.75, 0.2, 0.14, 0.01, '#5a5a3a');
-    fillPoly(ctx, [X - 0.1, 3.22, X + 7.1, 3.22, X + 3.5, 4.75], '#121115');
-  });
-  return s;
-}
 defItem({ id: 'door', name: 'Door', hidden: true, cat: 'structures', mat: 'wood', mass: 20, z: 6,
   fix: [{ box: [0.05, 1.05, 0, 0] }],
   init(it) { breakable(it, 70, 4); },
@@ -4496,34 +4462,6 @@ defItem({ id: 'door', name: 'Door', hidden: true, cat: 'structures', mat: 'wood'
 defItem({ id: 'lampc', name: 'Ceiling Lamp', hidden: true, cat: 'misc', mat: 'glass', mass: 1.2, z: 31, ld: 0.2,
   fix: ITEM.lamp.fix, init(it) { it.st.on = true; const ud = it.body.getUserData(); ud.onShot = () => { if (it.st.on) { it.st.on = false; Sound.play('glass', 0.7); } }; ud.onBlast = ud.onShot; ud.onImpact = (b, dv) => { if (dv > 7) ud.onShot(); }; },
   lightFx: ITEM.lamp.lightFx, draw: ITEM.lamp.draw });
-
-defItem({ id: 'house', name: 'House', desc: 'A small brick house with a door, window and furniture. Destructible.', cat: 'structures',
-  spawn: (x, y, f) => buildHouse(x, 0, f), bb: [-3.9, 0, 3.9, 5.2], ground: true,
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.04; ctx.strokeRect(-3.5, 0, 7, 3.2); ctx.beginPath(); ctx.moveTo(-3.9, 3.2); ctx.lineTo(0, 5); ctx.lineTo(3.9, 3.2); ctx.stroke(); },
-  icon(ctx) { fillRR(ctx, -3.5, 0, 7, 3.2, 0.05, '#4b4440'); fillPoly(ctx, [-3.95, 3.1, 0, 5.0, 3.95, 3.1], '#383c44'); fillRR(ctx, -3.5, 0, 0.6, 2.3, 0.05, '#6b4a2e'); fillRR(ctx, 2.2, 1.0, 1.2, 1.0, 0.05, '#6c93ad'); fillRR(ctx, 1.6, 3.6, 0.45, 1.2, 0.02, '#4b4440'); } });
-
-function buildTower(x, y, flip) {
-  const s = new Structure('Watchtower');
-  const H = 12;
-  const pL = s.addPiece({ x: x - 1.25, y: H / 2, mat: 'metal', w: 0.08, h: H / 2 }, [{ shape: Sh.box(0.08, H / 2), mat: 'metal' }], 'metal');
-  const pR = s.addPiece({ x: x + 1.25, y: H / 2, mat: 'metal', w: 0.08, h: H / 2 }, [{ shape: Sh.box(0.08, H / 2), mat: 'metal' }], 'metal');
-  for (const h of [4, 8, 12]) {
-    s.addPiece({ x, y: h, mat: 'wood', w: 1.6, h: 0.07 }, [{ shape: Sh.box(1.6, 0.07), mat: 'wood' }], 'wood', [pL, pR]);
-    s.addPiece({ x: x + 1.55, y: h + 0.5, mat: 'metal', w: 0.03, h: 0.45 }, [{ shape: Sh.box(0.03, 0.45), mat: 'metal' }], 'metal', [pR]);
-  }
-  new Backdrop((ctx) => {
-    ctx.strokeStyle = '#2a2d33'; ctx.lineWidth = 0.05;
-    for (let h = 0; h < H; h += 4) { ctx.beginPath(); ctx.moveTo(x - 1.2, h); ctx.lineTo(x + 1.2, h + 4); ctx.moveTo(x + 1.2, h); ctx.lineTo(x - 1.2, h + 4); ctx.stroke(); }
-    ctx.strokeStyle = '#4a4e56'; ctx.lineWidth = 0.035;
-    ctx.beginPath(); ctx.moveTo(x - 1.45, 0); ctx.lineTo(x - 1.45, H); ctx.moveTo(x - 1.8, 0); ctx.lineTo(x - 1.8, H); ctx.stroke();
-    for (let h = 0.3; h < H; h += 0.35) line(ctx, x - 1.8, h, x - 1.45, h, '#4a4e56', 0.03);
-  });
-  return s;
-}
-defItem({ id: 'tower', name: 'Watchtower', desc: 'Twelve metres of scaffold. Perfect for fall testing.', cat: 'structures',
-  spawn: (x, y, f) => buildTower(x, 0, f), bb: [-1.9, 0, 1.7, 13], ground: true,
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.04; ctx.strokeRect(-1.33, 0, 2.66, 12.1); for (const h of [4, 8, 12]) { ctx.beginPath(); ctx.moveTo(-1.6, h); ctx.lineTo(1.6, h); ctx.stroke(); } },
-  icon(ctx) { fillRR(ctx, -1.33, 0, 0.16, 12, 0.02, '#3e444c'); fillRR(ctx, 1.17, 0, 0.16, 12, 0.02, '#3e444c'); for (const h of [4, 8, 12]) fillRR(ctx, -1.6, h - 0.07, 3.2, 0.3, 0.02, '#5e4630'); ctx.strokeStyle = '#2a2d33'; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(-1.2, 0); ctx.lineTo(1.2, 4); ctx.lineTo(-1.2, 8); ctx.lineTo(1.2, 12); ctx.stroke(); } });
 
 /* ------------------------------------------------------------ spawning */
 function spawnItem(id, x, y, flip = false, ang = 0) {
@@ -5392,37 +5330,6 @@ function drawCracks(ctx, x0, y0, x1, y1, k, seed) {
   }
 }
 
-/* ---------- building helper: local x is mirrored when flipped ---------- */
-function Builder(s, x, f) {
-  const MAT = { brick: 'stone', concrete: 'stone', plaster: 'stone', wood: 'wood', barn: 'wood', roof: 'wood', metal: 'metal', glass: 'glass' };
-  const self = {
-    X: (lx) => x + lx * f,
-    box(x0, x1, y0, y1, style, o = {}) {
-      const a = x + Math.min(x0 * f, x1 * f), b = x + Math.max(x0 * f, x1 * f);
-      const hw = (b - a) / 2, hh = (y1 - y0) / 2;
-      const mat = o.mat || MAT[style] || 'stone';
-      const pc = s.addPiece({ x: (a + b) / 2, y: (y0 + y1) / 2, mat, hp: o.hp, draw: o.draw }, [{ shape: Sh.box(hw, hh), mat }], style, o.sup || []);
-      pc.maxHp = pc.hp; pc.seed = Math.random() * 100;
-      if (style === 'barn') pc.b.getUserData().flammable = true;
-      return pc;
-    },
-    poly(pts, style, o = {}) {
-      const mat = o.mat || MAT[style] || 'stone';
-      const pc = s.addPiece({ x: 0, y: 0, mat, hp: o.hp, draw: o.draw }, [{ shape: Sh.poly(pts.map(([px, py]) => [x + px * f, py])), mat }], style, o.sup || []);
-      pc.maxHp = pc.hp; pc.seed = Math.random() * 100;
-      if (style === 'barn' || style === 'roof') pc.b.getUserData().flammable = true;
-      return pc;
-    },
-    hingeDoor(itemId, lx, yTop, lintel, h) {
-      const door = new Item(ITEM[itemId], self.X(lx), yTop - h / 2, false, 0);
-      const j = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 4, motorSpeed: 0 }, lintel.b, door.body, v2(self.X(lx), yTop - 0.01)));
-      door.joints.push(j);
-      return door;
-    },
-  };
-  return self;
-}
-
 /* ---------- props ---------- */
 defItem({ id: 'sofa', name: 'Sofa', desc: 'A worn three-seater.', cat: 'props', mat: 'rubber', mass: 45, z: 11, minY: 0,
   fix: [{ box: [0.85, 0.12, 0, 0.3] }, { box: [0.85, 0.2, 0, 0.72, 0], density: 30 }, { box: [0.12, 0.17, -0.8, 0.45] }, { box: [0.12, 0.17, 0.8, 0.45] }],
@@ -5538,199 +5445,6 @@ defItem({ id: 'acunit', name: 'AC Unit', hidden: true, cat: 'props', mat: 'metal
   fix: [{ box: [0.45, 0.3, 0, 0] }],
   draw(ctx) { fillRR(ctx, -0.45, -0.3, 0.9, 0.6, 0.03, '#c9ccc9', C.rim); fillCircle(ctx, 0.12, 0, 0.22, '#7c8288', 'rgba(0,0,0,0.4)', 0.01); for (let i = 0; i < 4; i++) { const a = G.time * 6 + i * TAU / 4; line(ctx, 0.12, 0, 0.12 + Math.cos(a) * 0.2, Math.sin(a) * 0.2, '#3a3e43', 0.02); } for (let y = -0.24; y < 0.25; y += 0.06) line(ctx, -0.4, y, -0.15, y, 'rgba(0,0,0,0.3)', 0.008); } });
 
-/* ---------- buildings ---------- */
-function buildTownhouse(x, y, flip) {
-  const f = flip ? -1 : 1;
-  const s = new Structure('Townhouse');
-  const B = Builder(s, x, f);
-  const wallA = Paint.plaster('#b6a289', 'rgba(255,255,255,0.18)'), wallB = Paint.plaster('#8f9ea9', 'rgba(255,255,255,0.18)');
-  const found = B.box(-3.3, 3.3, 0, 0.2, 'concrete', { hp: 600 });
-  const lint = B.box(-3.2, -2.95, 2.3, 3.0, 'brick', { draw: wallA, hp: 200 });
-  const rLow = B.box(2.95, 3.2, 0.2, 1.0, 'brick', { draw: wallA, sup: [found], hp: 200 });
-  B.box(3.045, 3.105, 1.0, 2.1, 'glass', { sup: [rLow] });
-  const rUp = B.box(2.95, 3.2, 2.1, 3.0, 'brick', { draw: wallA, sup: [rLow], hp: 200 });
-  const slab = B.box(-3.3, 3.3, 3.0, 3.22, 'concrete', { hp: 320, sup: [lint, rUp] });
-  lint.supports = [slab];
-  const ul = B.box(-3.2, -2.95, 3.22, 4.1, 'brick', { draw: wallB, sup: [slab], hp: 200 });
-  B.box(-3.105, -3.045, 4.1, 5.1, 'glass', { sup: [ul] });
-  const uu = B.box(-3.2, -2.95, 5.1, 6.0, 'brick', { draw: wallB, sup: [ul], hp: 200 });
-  const ru = B.box(2.95, 3.2, 5.3, 6.0, 'brick', { draw: wallB, hp: 200 });
-  const roof = B.box(-3.3, 3.3, 6.0, 6.22, 'concrete', { hp: 320, sup: [uu, ru] });
-  ru.supports = [roof];
-  const trim = Paint.plaster('#7d6c58');
-  B.box(-3.3, -3.1, 6.22, 6.6, 'brick', { draw: trim, sup: [roof] });
-  B.box(3.1, 3.3, 6.22, 6.6, 'brick', { draw: trim, sup: [roof] });
-  const bal = B.box(3.3, 4.6, 3.0, 3.12, 'concrete', { sup: [slab] });
-  B.box(4.52, 4.6, 3.12, 3.98, 'metal', { sup: [bal] });
-  B.box(3.3, 4.6, 3.92, 3.98, 'metal', { sup: [bal] });
-  B.hingeDoor('door', -3.075, 2.29, lint, 2.1);
-  B.hingeDoor('door', 3.075, 5.29, ru, 2.1);
-  // furniture
-  new Item(ITEM.sofa, B.X(-1.2), 0.2, flip);
-  new Item(ITEM.table, B.X(1.2), 0.2, flip);
-  new Item(ITEM.chair, B.X(2.2), 0.2, !flip);
-  new Item(ITEM.bed, B.X(-1.3), 3.22, flip);
-  new Item(ITEM.crate_s, B.X(2.4), 3.47, false);
-  new Item(ITEM.acunit, B.X(1.5), 6.52, flip);
-  const lamp = new Item(ITEM.lampc, B.X(1.2), 5.2, false);
-  makeRope(roof.b, lamp.body, v2(B.X(1.2), 6.0), lamp.body.getWorldPoint(v2(0, 0.08)), 0.7, false);
-  const X = B.X, xa = Math.min(X(-2.95), X(2.95)), xb = Math.max(X(-2.95), X(2.95));
-  new Backdrop((ctx) => {
-    // ground floor: warm wallpaper, kitchen, stairs
-    ctx.fillStyle = '#3b2f2a'; ctx.fillRect(xa, 0.2, xb - xa, 2.8);
-    ctx.fillStyle = 'rgba(255,220,170,0.05)'; for (let xx = xa; xx < xb; xx += 0.28) ctx.fillRect(xx, 0.2, 0.1, 2.8);
-    fillRR(ctx, Math.min(X(0.6), X(2.7)), 0.2, 2.1, 0.85, 0.02, '#5a4b40', 'rgba(0,0,0,0.4)', 0.02);
-    ctx.fillStyle = '#c9c4bb'; ctx.fillRect(Math.min(X(0.6), X(2.7)), 1.0, 2.1, 0.05);
-    fillRR(ctx, Math.min(X(0.7), X(2.6)), 1.7, 1.9, 0.6, 0.02, '#4e4038', 'rgba(0,0,0,0.4)', 0.02);
-    ctx.strokeStyle = '#2a201a'; ctx.lineWidth = 0.06;
-    ctx.beginPath(); ctx.moveTo(X(-2.8), 0.25); ctx.lineTo(X(-0.4), 2.95); ctx.stroke();
-    for (let i = 0; i < 9; i++) { const t = i / 9; fillRR(ctx, X(-2.8 + t * 2.4) - 0.14, 0.25 + t * 2.7, 0.28, 0.05, 0.01, '#5d4634'); }
-    fillRR(ctx, Math.min(X(-2.4), X(-1.4)), 1.5, 1.0, 0.7, 0.01, '#2b2620', '#8a6a3a', 0.04);
-    ctx.fillStyle = '#5d7a8c'; ctx.fillRect(Math.min(X(-2.33), X(-1.47)), 1.57, 0.86, 0.56);
-    // upper floor: blue wallpaper, wardrobe, picture
-    ctx.fillStyle = '#2c3440'; ctx.fillRect(xa, 3.22, xb - xa, 2.78);
-    ctx.fillStyle = 'rgba(200,220,255,0.05)'; for (let yy = 3.3; yy < 6; yy += 0.3) ctx.fillRect(xa, yy, xb - xa, 0.08);
-    fillRR(ctx, Math.min(X(1.6), X(2.7)), 3.22, 1.1, 2.0, 0.02, '#4a3a2c', 'rgba(0,0,0,0.5)', 0.02);
-    line(ctx, X(2.15), 3.3, X(2.15), 5.15, 'rgba(0,0,0,0.5)', 0.02);
-    fillRR(ctx, Math.min(X(-1.9), X(-0.7)), 4.3, 1.2, 0.8, 0.01, '#2b2620', '#c9a14a', 0.04);
-    ctx.fillStyle = '#c96a4a'; ctx.beginPath(); ctx.arc(X(-1.3), 4.7, 0.22, 0, TAU); ctx.fill();
-    // outside: rooftop antenna
-    line(ctx, X(-2.2), 6.22, X(-2.2), 7.4, '#3a3e43', 0.04);
-    for (let i = 0; i < 4; i++) line(ctx, X(-2.2) - 0.3 + i * 0.05, 7.0 + i * 0.1, X(-2.2) + 0.3 - i * 0.05, 7.0 + i * 0.1, '#3a3e43', 0.025);
-  });
-  return s;
-}
-
-function buildGasStation(x, y, flip) {
-  const f = flip ? -1 : 1;
-  const s = new Structure('Gas Station');
-  const B = Builder(s, x, f);
-  const shopWall = Paint.plaster('#d6d2c8', 'rgba(196,43,40,0.9)');
-  // shop
-  const floor = B.box(0.9, 6.1, 0, 0.15, 'concrete', { hp: 500 });
-  B.box(0.98, 1.04, 0.15, 1.4, 'glass', { sup: [floor] });
-  B.box(0.98, 1.04, 1.4, 2.6, 'glass', { sup: [floor] });
-  const frame = B.box(0.9, 1.12, 2.6, 3.0, 'brick', { draw: shopWall });
-  const back = B.box(5.85, 6.1, 0.15, 3.0, 'brick', { draw: shopWall, sup: [floor], hp: 220 });
-  const roof = B.box(0.8, 6.2, 3.0, 3.22, 'concrete', { hp: 300, sup: [back] });
-  frame.supports = [roof];
-  B.box(1.5, 5.5, 3.22, 3.9, 'metal', { draw: Paint.sign(['MINI MART'], '#1f4e8c', '#ffffff'), sup: [roof] });
-  // canopy and pumps
-  const p1 = B.box(-6.2, -6.0, 0, 4.3, 'metal', { hp: 260 });
-  const p2 = B.box(-1.8, -1.6, 0, 4.3, 'metal', { hp: 260 });
-  B.box(-7.3, -0.5, 4.3, 4.75, 'metal', { draw: Paint.canopy, sup: [p1, p2], hp: 260 });
-  B.box(-5.3, -2.5, 0, 0.16, 'concrete', { hp: 400 });
-  new Item(ITEM.fuelpump, B.X(-4.6), 0.16, flip);
-  new Item(ITEM.fuelpump, B.X(-3.2), 0.16, flip);
-  // price board
-  const pole = B.box(-9.25, -9.05, 0, 5.0, 'metal', { hp: 220 });
-  B.box(-9.9, -8.4, 5.0, 6.5, 'metal', { draw: Paint.sign(['FUEL', 'REG 3.49', 'DSL 3.89'], '#c42b28', '#ffffff'), sup: [pole] });
-  // props around the forecourt
-  for (let i = 0; i < 3; i++) new Item(ITEM.tire, B.X(7.0), 0.36 + i * 0.5, false);
-  spawnItem('barrel', B.X(7.9), 0.45);
-  new Item(ITEM.crate_s, B.X(5.2), 0.4, false);
-  const X = B.X;
-  new Backdrop((ctx) => {
-    const xa = Math.min(X(1.04), X(5.85)), xb = Math.max(X(1.04), X(5.85));
-    ctx.fillStyle = '#2d3436'; ctx.fillRect(xa, 0.15, xb - xa, 2.85);
-    ctx.fillStyle = 'rgba(255,255,255,0.06)'; for (let xx = xa; xx < xb; xx += 0.3) ctx.fillRect(xx, 0.15, 0.02, 0.3);
-    // shelves with goods
-    const cols = ['#d94a3d', '#f2c230', '#3d8ed9', '#5fd38a', '#f08a3c', '#e7e2d6'];
-    for (const sx of [2.0, 3.3]) {
-      const a = Math.min(X(sx), X(sx + 1.0));
-      fillRR(ctx, a, 0.15, 1.0, 1.9, 0.01, '#4a4f55', 'rgba(0,0,0,0.5)', 0.015);
-      for (let r = 0; r < 4; r++) { ctx.fillStyle = '#6b7078'; ctx.fillRect(a, 0.3 + r * 0.45, 1.0, 0.03); for (let k = 0; k < 7; k++) { ctx.fillStyle = cols[(k + r * 2 + sx * 3) % cols.length]; ctx.fillRect(a + 0.05 + k * 0.135, 0.33 + r * 0.45, 0.09, 0.12 + (k % 3) * 0.05); } }
-    }
-    // drinks fridge with glow
-    const fa = Math.min(X(4.6), X(5.75));
-    fillRR(ctx, fa, 0.15, 1.15, 2.3, 0.02, '#20262b', 'rgba(255,255,255,0.15)', 0.02);
-    ctx.fillStyle = 'rgba(160,220,255,0.18)'; ctx.fillRect(fa + 0.06, 0.25, 1.03, 2.1);
-    for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) { ctx.fillStyle = cols[(k * 2 + r) % cols.length]; ctx.fillRect(fa + 0.12 + k * 0.16, 0.35 + r * 0.4, 0.08, 0.2); }
-    addLight(fa + 0.57, 1.3, 1.6, '170,220,255', 0.12);
-    // counter + neon sign in the window
-    fillRR(ctx, Math.min(X(1.2), X(1.9)), 0.15, 0.7, 1.0, 0.02, '#6b4a2e', 'rgba(0,0,0,0.4)', 0.015);
-    ctx.save(); ctx.translate(X(1.6), 2.2); ctx.scale(1, -1); ctx.fillStyle = '#ff5a8a'; ctx.font = 'bold 0.28px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('OPEN', 0, 0); ctx.restore();
-    addLight(X(1.6), 2.3, 1.0, '255,90,140', 0.3);
-    // canopy downlights
-    for (const lx of [-6.6, -5.2, -3.9, -2.6, -1.1]) { fillRR(ctx, X(lx) - 0.2, 4.24, 0.4, 0.06, 0.02, '#fffbe8'); addLight(X(lx), 3.6, 2.2, '255,246,220', 0.12); }
-    // forecourt markings
-    ctx.fillStyle = 'rgba(242,194,48,0.6)'; ctx.fillRect(Math.min(X(-7.2), X(-0.6)), 0.0, 6.6, 0.02);
-  });
-  return s;
-}
-
-function buildBarn(x, y, flip) {
-  const f = flip ? -1 : 1;
-  const s = new Structure('Barn');
-  const B = Builder(s, x, f);
-  const found = B.box(-4.1, 4.1, 0, 0.15, 'concrete', { hp: 500 });
-  const header = B.box(-4.0, -3.75, 3.0, 3.6, 'barn', { draw: Paint.barn, hp: 160 });
-  const rLow = B.box(3.75, 4.0, 0.15, 1.8, 'barn', { draw: Paint.barn, sup: [found], hp: 160 });
-  B.box(3.845, 3.905, 1.8, 2.6, 'glass', { sup: [rLow] });
-  const rUp = B.box(3.75, 4.0, 2.6, 3.6, 'barn', { draw: Paint.barn, sup: [rLow], hp: 160 });
-  const loft = B.box(-0.8, 3.75, 3.6, 3.75, 'wood', { sup: [rUp], hp: 160 });
-  const post = B.box(-0.9, -0.75, 0.15, 3.6, 'wood', { sup: [found], hp: 140 });
-  loft.supports = [rUp, post];
-  const shingle = Paint.shingle('#4b3f3a');
-  const rl1 = B.poly([[-4.35, 3.55], [-4.1, 3.55], [-3.05, 5.45], [-3.3, 5.6]], 'roof', { draw: shingle, sup: [header], hp: 150 });
-  const rl2 = B.poly([[-3.3, 5.6], [-3.05, 5.45], [0, 6.3], [0, 6.55]], 'roof', { draw: shingle, sup: [rl1], hp: 150 });
-  const rr1 = B.poly([[4.35, 3.55], [4.1, 3.55], [3.05, 5.45], [3.3, 5.6]], 'roof', { draw: shingle, sup: [rUp], hp: 150 });
-  B.poly([[3.3, 5.6], [3.05, 5.45], [0, 6.3], [0, 6.55]], 'roof', { draw: shingle, sup: [rr1], hp: 150 });
-  header.supports = [rl1];
-  B.hingeDoor('barndoor', -3.875, 2.99, header, 2.76);
-  for (const [lx, ly] of [[0.6, 4.05], [1.7, 4.05], [1.15, 4.65], [2.9, 4.05]]) new Item(ITEM.haybale, B.X(lx), ly, false);
-  new Item(ITEM.haybale, B.X(2.6), 0.45, false); new Item(ITEM.haybale, B.X(2.6), 1.06, false);
-  spawnItem('pitchfork', B.X(1.4), 0.2, flip, Math.PI / 2 - 0.25);
-  const lantern = new Item(ITEM.lampc, B.X(-2.2), 2.4, false);
-  makeRope(header.b, lantern.body, v2(B.X(-2.2), 3.55), lantern.body.getWorldPoint(v2(0, 0.08)), 1.05, false);
-  const X = B.X;
-  new Backdrop((ctx) => {
-    const xa = Math.min(X(-3.75), X(3.75)), xb = Math.max(X(-3.75), X(3.75));
-    ctx.fillStyle = '#3a221b'; ctx.fillRect(xa, 0.15, xb - xa, 3.45);
-    for (let xx = xa; xx < xb; xx += 0.17) line(ctx, xx, 0.15, xx, 3.6, 'rgba(0,0,0,0.35)', 0.01);
-    ctx.fillStyle = '#2e1b16'; polyPath(ctx, [X(-4.1), 3.6, X(-3.1), 5.5, X(0), 6.35, X(3.1), 5.5, X(4.1), 3.6]); ctx.fill();
-    ctx.strokeStyle = '#4a2e24'; ctx.lineWidth = 0.08;
-    ctx.beginPath(); ctx.moveTo(X(-3.1), 3.65); ctx.lineTo(X(3.1), 5.4); ctx.moveTo(X(3.1), 3.65); ctx.lineTo(X(-3.1), 5.4); ctx.stroke();
-    ctx.fillStyle = '#1b1210'; ctx.beginPath(); ctx.arc(X(0), 5.0, 0.35, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#6b6058'; ctx.lineWidth = 0.03;
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(X(-1.6 + i * 0.25), 2.6); ctx.lineTo(X(-1.6 + i * 0.25), 1.9); ctx.stroke(); }
-    line(ctx, X(-1.75), 2.62, X(-0.75), 2.62, '#5a4636', 0.06);
-    ctx.fillStyle = 'rgba(215,180,92,0.6)'; for (let i = 0; i < 40; i++) ctx.fillRect(X(-3.6 + hash(i, 9) * 7), 0.15, 0.08, 0.02);
-    // outside: gable trim and a weathervane
-    line(ctx, X(0), 6.55, X(0), 7.3, '#2a2a2a', 0.04);
-    fillPoly(ctx, [X(-0.3), 7.2, X(0.35), 7.2, X(0.25), 7.32, X(-0.3), 7.32], '#2a2a2a');
-  });
-  return s;
-}
-
-function buildBunker(x, y, flip) {
-  const f = flip ? -1 : 1;
-  const s = new Structure('Bunker');
-  const B = Builder(s, x, f);
-  const floor = B.box(-3.0, 3.0, 0, 0.3, 'concrete', { draw: Paint.bunker, hp: 900 });
-  const lint = B.box(-3.0, -2.4, 2.2, 2.6, 'concrete', { draw: Paint.bunker, hp: 700 });
-  const fl = B.box(2.4, 3.0, 0.3, 1.45, 'concrete', { draw: Paint.bunker, sup: [floor], hp: 900 });
-  const fu = B.box(2.4, 3.0, 1.7, 2.6, 'concrete', { draw: Paint.bunker, hp: 900 });
-  const roof = B.box(-3.3, 3.3, 2.6, 3.3, 'concrete', { draw: Paint.bunker, sup: [lint, fu], hp: 1100 });
-  lint.supports = [roof]; fu.supports = [roof];
-  B.hingeDoor('steeldoor', -2.7, 2.19, lint, 1.9);
-  for (const [lx, ly] of [[3.6, 0.12], [4.35, 0.12], [3.95, 0.36], [3.6, 0.6], [4.35, 0.6], [3.95, 0.84]]) new Item(ITEM.sandbag, B.X(lx), ly, false);
-  new Item(ITEM.mcrate, B.X(-1.6), 0.66, false);
-  const lamp = new Item(ITEM.lampc, B.X(0.2), 1.75, false);
-  makeRope(roof.b, lamp.body, v2(B.X(0.2), 2.6), lamp.body.getWorldPoint(v2(0, 0.08)), 0.6, false);
-  const X = B.X;
-  new Backdrop((ctx) => {
-    // earth mound piled over the roof and sides
-    ctx.fillStyle = '#2e2a20';
-    ctx.beginPath(); ctx.moveTo(X(-6), 0); ctx.quadraticCurveTo(X(-4.5), 3.6, X(-1), 3.9); ctx.lineTo(X(1.5), 3.9); ctx.quadraticCurveTo(X(4.2), 3.6, X(5.5), 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#3a4a2a'; for (let i = 0; i < 26; i++) { const t = hash(i, 4); ctx.fillRect(X(-5 + t * 10) - 0.05, 3.2 + hash(i, 6) * 0.6, 0.04, 0.18); }
-    ctx.fillStyle = '#2b2d2e'; ctx.fillRect(Math.min(X(-2.4), X(2.4)), 0.3, 4.8, 1.9);
-    for (let i = 0; i < 4; i++) fillRR(ctx, Math.min(X(-2.2 + i * 0.5), X(-1.9 + i * 0.5)), 0.3, 0.3, 0.5, 0.02, '#556048');
-    ctx.save(); ctx.translate(X(0), 1.6); ctx.scale(1, -1); ctx.fillStyle = 'rgba(230,220,190,0.55)'; ctx.font = 'bold 0.22px monospace'; ctx.textAlign = 'center'; ctx.fillText('B-07', 0, 0); ctx.restore();
-  });
-  return s;
-}
-
 /* pitchfork: three tines that all impale */
 defItem({
   id: 'pitchfork', name: 'Pitchfork', desc: 'Three long tines. Skewers on a thrust.', cat: 'melee', mat: 'wood', mass: 2.0, bullet: true,
@@ -5744,42 +5458,477 @@ defItem({
   },
 });
 
-/* the street preset */
-function buildTownStreet(x, y, flip) {
-  const f = flip ? -1 : 1;
-  const parts = [];
-  parts.push(buildTownhouse(x - 16 * f, 0, flip));
-  new Item(ITEM.streetlamp, x - 10.8 * f, 0, flip);
-  new Item(ITEM.bench, x - 9.4 * f, 0.02, flip);
-  parts.push(buildHouse(x - 3 * f, 0, flip));
-  new Item(ITEM.streetlamp, x + 2.4 * f, 0, !flip);
-  parts.push(buildGasStation(x + 13 * f, 0, flip));
-  for (const lx of [-12.5, -8, 1, 4.6]) new Dummy(x + lx * f, 0, Math.random() < 0.5 ? 1 : -1);
-  return parts[0];
+
+/* ---- js/build.js ---- */
+'use strict';
+/* ============================================================
+   Sandbox building
+   - Building parts (walls, slabs, beams, windows, doors, roofs, stairs)
+     are ordinary physics props that crack and break into chunks.
+   - Parts weld to whatever they touch when placed; the Weld tool joins
+     anything to anything. Welds snap under stress, so blasts and impacts
+     tear buildings apart piece by piece.
+   - Placement snaps parts onto the surface below the cursor.
+   - The preset buildings are assembled from these same parts.
+   ============================================================ */
+
+/* ---------- welds ---------- */
+if (!G.welds) G.welds = [];
+const WELD_F = { stone: 42000, metal: 90000, wood: 16000, glass: 5000, rubber: 8000, plastic: 8000, flesh: 5000 };
+function weldStrength(b) {
+  const ud = b.getUserData();
+  if (!ud || ud.isGround || b.isStatic()) return 1e9;
+  return (ud.ent && ud.ent.def && ud.ent.def.weldF) || WELD_F[ud.mat] || 12000;
+}
+function weldBodies(a, b, p, breakF) {
+  if (!a || !b || a === b || a._dead || b._dead) return null;
+  for (const w of G.welds) if (!w.j._dead && ((w.a === a && w.b === b) || (w.a === b && w.b === a))) return w;
+  const j = G.world.createJoint(new PL.WeldJoint({ frequencyHz: 0, dampingRatio: 0 }, a, b, v2(p.x, p.y)));
+  const w = { j, a, b, breakF: breakF || Math.min(weldStrength(a), weldStrength(b)), t0: G.time, f: 0 };
+  G.welds.push(w);
+  return w;
+}
+function updateWelds() {
+  for (let i = G.welds.length - 1; i >= 0; i--) {
+    const w = G.welds[i];
+    if (w.j._dead || w.a._dead || w.b._dead) { G.welds.splice(i, 1); continue; }
+    if (!w.a.isAwake() && !w.b.isAwake()) continue;
+    // a weld fails under sustained load or a violent jolt; the first half second lets a new build settle
+    const F = w.j.getReactionForce(1 / DT), f = Math.hypot(F.x, F.y);
+    w.f += (f - w.f) * 0.12;
+    if (G.time - w.t0 < 0.5) continue;
+    if (w.f > w.breakF || f > w.breakF * 3) {
+      const p = w.j.getAnchorA();
+      killJoint(w.j);
+      G.welds.splice(i, 1);
+      debrisBurst(p.x, p.y, 0, 1, 5, '#77736c', 2, 0.03);
+      smoke(p.x, p.y, 2, 0.12, 'rgba(120,116,110,', 1.2);
+      Sound.play('stone', 0.5, 0.05);
+    }
+  }
 }
 
-/* ---------- catalog entries ---------- */
-const bldIcon = (fn) => (ctx) => fn(ctx);
-defItem({ id: 'townhouse', name: 'Townhouse', desc: 'Two storeys, balcony, furnished rooms, breakable windows.', cat: 'structures', ground: true,
-  spawn: (x, y, f) => buildTownhouse(x, 0, f), bb: [-3.4, 0, 4.7, 7.5],
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.04; ctx.strokeRect(-3.3, 0, 6.6, 6.6); ctx.strokeRect(3.3, 3.0, 1.3, 1.0); },
-  icon: bldIcon((ctx) => { fillRR(ctx, -3.3, 0, 6.6, 3.1, 0.05, '#b6a289'); fillRR(ctx, -3.3, 3.1, 6.6, 3.1, 0.05, '#8f9ea9'); fillRR(ctx, -3.3, 6.0, 6.6, 0.6, 0.05, '#7d6c58'); fillRR(ctx, 3.3, 3.0, 1.3, 0.9, 0.05, '#555'); for (const [x, y] of [[-2, 1.2], [1.2, 1.2], [-2, 4.3], [1.2, 4.3]]) fillRR(ctx, x, y, 1.0, 1.0, 0.05, '#6c93ad'); fillRR(ctx, -0.4, 0, 0.9, 2.1, 0.05, '#6b4a2e'); }) });
-defItem({ id: 'gasstation', name: 'Gas Station', desc: 'Canopy, explosive fuel pumps, a mini mart with a glass front and a price sign.', cat: 'structures', ground: true,
-  spawn: (x, y, f) => buildGasStation(x, 0, f), bb: [-10, 0, 8.4, 6.6],
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.05; ctx.strokeRect(0.9, 0, 5.2, 3.9); ctx.strokeRect(-7.3, 4.3, 6.8, 0.45); ctx.strokeRect(-9.9, 5, 1.5, 1.5); },
-  icon: bldIcon((ctx) => { fillRR(ctx, 0.9, 0, 5.2, 3.2, 0.05, '#d6d2c8'); fillRR(ctx, 1.5, 3.2, 4, 0.7, 0.05, '#1f4e8c'); fillRR(ctx, 1.0, 0.2, 0.1, 2.4, 0.02, '#8fc3e0'); fillRR(ctx, -7.3, 4.3, 6.8, 0.45, 0.05, '#e8e8e4'); fillRR(ctx, -7.3, 4.45, 6.8, 0.16, 0.02, '#c42b28'); fillRR(ctx, -6.2, 0, 0.2, 4.3, 0.02, '#888'); fillRR(ctx, -1.8, 0, 0.2, 4.3, 0.02, '#888'); for (const x of [-4.9, -3.5]) fillRR(ctx, x, 0, 0.56, 1.6, 0.05, '#e9e7e2'); fillRR(ctx, -9.25, 0, 0.2, 5, 0.02, '#888'); fillRR(ctx, -9.9, 5, 1.5, 1.5, 0.05, '#c42b28'); }) });
-defItem({ id: 'barn', name: 'Barn', desc: 'Red wooden barn with a hayloft. Burns down if you light it.', cat: 'structures', ground: true,
-  spawn: (x, y, f) => buildBarn(x, 0, f), bb: [-4.4, 0, 4.4, 7.4],
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.04; ctx.strokeRect(-4, 0, 8, 3.6); ctx.beginPath(); ctx.moveTo(-4.3, 3.6); ctx.lineTo(-3.1, 5.5); ctx.lineTo(0, 6.4); ctx.lineTo(3.1, 5.5); ctx.lineTo(4.3, 3.6); ctx.stroke(); },
-  icon: bldIcon((ctx) => { fillRR(ctx, -4, 0, 8, 3.7, 0.05, '#8a2f24'); fillPoly(ctx, [-4.35, 3.55, -3.1, 5.5, 0, 6.45, 3.1, 5.5, 4.35, 3.55], '#4b3f3a'); fillPoly(ctx, [-3.6, 3.6, -3.1, 5.0, 0, 5.8, 3.1, 5.0, 3.6, 3.6], '#8a2f24'); fillRR(ctx, -3.9, 0.1, 1.3, 2.8, 0.03, '#8a2f24', '#f1ece2', 0.12); fillRR(ctx, -0.6, 4.2, 1.2, 1.0, 0.03, '#2e1b16'); }) });
-defItem({ id: 'bunker', name: 'Bunker', desc: 'Reinforced concrete pillbox with a firing slit, steel door and sandbags.', cat: 'structures', ground: true,
-  spawn: (x, y, f) => buildBunker(x, 0, f), bb: [-6, 0, 5.6, 4],
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.05; ctx.strokeRect(-3.3, 0, 6.6, 3.3); },
-  icon: bldIcon((ctx) => { ctx.fillStyle = '#3a3324'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.quadraticCurveTo(-4.5, 3.6, -1, 3.9); ctx.lineTo(1.5, 3.9); ctx.quadraticCurveTo(4.2, 3.6, 5.5, 0); ctx.fill(); fillRR(ctx, -3.3, 0, 6.6, 3.3, 0.05, '#6b6e70'); fillRR(ctx, 2.3, 1.45, 0.8, 0.25, 0.02, '#111'); fillRR(ctx, -2.9, 0.3, 0.4, 1.9, 0.02, '#4f5a4a'); for (const [x, yy] of [[3.6, 0.12], [4.35, 0.12], [3.95, 0.36]]) fillRR(ctx, x - 0.38, yy - 0.12, 0.76, 0.24, 0.1, '#a2915f'); }) });
-defItem({ id: 'townstreet', name: 'Town Street', desc: 'A whole street: townhouse, house, gas station, lamps, a bench and some locals.', cat: 'structures', ground: true,
-  spawn: (x, y, f) => buildTownStreet(x, 0, f), bb: [-19.5, 0, 22, 7.5],
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.08; ctx.strokeRect(-19.3, 0, 6.6, 6.6); ctx.strokeRect(-6.5, 0, 7, 3.2); ctx.strokeRect(3.9, 0, 15.2, 6.5); },
-  icon: bldIcon((ctx) => { fillRR(ctx, -19.3, 0, 6.6, 6.6, 0.1, '#b6a289'); fillRR(ctx, -6.5, 0, 7, 3.2, 0.1, '#4b4440'); fillPoly(ctx, [-6.9, 3.1, -3, 5, 0.9, 3.1], '#383c44'); fillRR(ctx, 13.9, 0, 5.2, 3.9, 0.1, '#d6d2c8'); fillRR(ctx, 5.7, 4.3, 6.8, 0.45, 0.1, '#e8e8e4'); fillRR(ctx, 6.8, 0, 0.2, 4.3, 0.05, '#888'); fillRR(ctx, 11.2, 0, 0.2, 4.3, 0.05, '#888'); for (const x of [-10.8, 2.4]) fillRR(ctx, x - 0.06, 0, 0.12, 4.4, 0.02, '#3a3e43'); }) });
+function unweld(b) {
+  for (let i = G.welds.length - 1; i >= 0; i--) {
+    const w = G.welds[i];
+    if (w.a === b || w.b === b) { killJoint(w.j); G.welds.splice(i, 1); }
+  }
+}
+/* world corners of every polygon fixture on a body */
+function bodyPolys(b) {
+  const out = [];
+  for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) {
+    const s = fx.getShape();
+    if (s.getType() !== 'polygon') continue;
+    const pts = [];
+    for (let i = 0; i < s.m_count; i++) pts.push(b.getWorldPoint(s.m_vertices[i]));
+    out.push(pts);
+  }
+  return out;
+}
+/* point where two bodies touch (sampled along b's outline, pushed slightly outward) */
+function touchPoint(b, o, tol = 0.045) {
+  let sx = 0, sy = 0, n = 0;
+  const ofx = [];
+  for (let fx = o.getFixtureList(); fx; fx = fx.getNext()) if (!fx.isSensor()) ofx.push(fx);
+  for (const poly of bodyPolys(b)) {
+    let cx = 0, cy = 0; for (const p of poly) { cx += p.x; cy += p.y; } cx /= poly.length; cy /= poly.length;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], c = poly[(i + 1) % poly.length];
+      let nx = -(c.y - a.y), ny = c.x - a.x; const L = Math.hypot(nx, ny) || 1; nx /= L; ny /= L;
+      const mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2;
+      if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
+      for (let t = 0.08; t < 0.95; t += 0.14) {
+        const px = lerp(a.x, c.x, t) + nx * tol, py = lerp(a.y, c.y, t) + ny * tol;
+        if (ofx.some((f) => f.testPoint(v2(px, py)))) { sx += px - nx * tol; sy += py - ny * tol; n++; }
+      }
+    }
+  }
+  return n ? v2(sx / n, sy / n) : null;
+}
+/* weld a freshly placed part to the parts it touches */
+function autoWeld(b, max = 5) {
+  if (!b || b._dead) return 0;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) { const ab = fx.getAABB(0); x0 = Math.min(x0, ab.lowerBound.x); y0 = Math.min(y0, ab.lowerBound.y); x1 = Math.max(x1, ab.upperBound.x); y1 = Math.max(y1, ab.upperBound.y); }
+  const cand = new Set();
+  G.world.queryAABB(new PL.AABB(v2(x0 - 0.06, y0 - 0.06), v2(x1 + 0.06, y1 + 0.06)), (fx) => { cand.add(fx.getBody()); return true; });
+  let n = 0;
+  for (const o of cand) {
+    if (o === b || n >= max) continue;
+    const ou = o.getUserData();
+    if (!ou || ou.isGround || !ou.bpart) continue;
+    const p = touchPoint(b, o) || touchPoint(o, b);
+    if (p) { weldBodies(b, o, p); n++; }
+  }
+  return n;
+}
+
+/* ---------- breaking parts into chunks ---------- */
+function partBreaks(it, hp, frags, o = {}) {
+  const ud = it.body.getUserData();
+  ud.hp = hp; ud.maxHp = hp; ud.bpart = true;
+  ud.onShot = (b, p, dmg) => { ud.hp -= dmg * (o.shotMul != null ? o.shotMul : 0.35); if (ud.hp <= 0) ud.onBreak(b); };
+  ud.onBlast = (b, k, ex) => {
+    let dmg;
+    if (ex) {
+      // measured from the nearest point of the part, so long beams and walls feel a blast at their foot
+      const bb = it.def.bb || fixBounds(it.def.fix), lp = b.getLocalPoint(v2(ex.x, ex.y));
+      const qx = clamp(lp.x, bb[0], bb[2]), qy = clamp(lp.y * it.sy, bb[1], bb[3]);
+      const dn = Math.hypot(lp.x - qx, lp.y * it.sy - qy), fn = Math.max(0, 1 - dn / ex.R);
+      dmg = fn * fn * ex.occl * ex.power * (o.blastMul != null ? o.blastMul : 4);
+    } else dmg = k * 300;
+    ud.hp -= dmg;
+    if (ud.hp <= 0) ud.onBreak(b);
+    else if (dmg > ud.maxHp * 0.45) unweld(b);
+  };
+  ud.onImpact = (b, dv) => { if (dv > 8) { ud.hp -= (dv - 8) * (o.impactMul != null ? o.impactMul : 14); if (ud.hp <= 0) ud.onBreak(b); } };
+  ud.onBreak = () => {
+    if (it.st.broken) return;
+    it.st.broken = true;
+    defer(() => {
+      if (it.dead) return;
+      const b = it.body, p = b.getPosition(), a = b.getAngle(), v = b.getLinearVelocity(), w = b.getAngularVelocity();
+      const burning = ud.burning > 0;
+      it.remove();
+      Sound.play(MAT[ud.mat] ? MAT[ud.mat].sound : 'stone', 1);
+      debrisBurst(p.x, p.y, 0, 1, 16, o.dust || '#7a7670', 4, 0.05);
+      smoke(p.x, p.y, 6, 0.25, o.smoke || 'rgba(120,116,110,', 2.2);
+      const c = Math.cos(a), s = Math.sin(a);
+      for (const [id, lx, ly, la] of frags) {
+        const fr = new Item(ITEM[id], p.x + lx * c - ly * s, p.y + lx * s + ly * c, false, a + (la || 0));
+        fr.body.setLinearVelocity(v2(v.x + rand(-1.2, 1.2) - w * (lx * s + ly * c), v.y + rand(-0.5, 1.5) + w * (lx * c - ly * s)));
+        fr.body.setAngularVelocity(w + rand(-2, 2));
+        if (burning) Combat.ignite(fr.body, 4);
+      }
+      capDebris();
+    });
+  };
+}
+function capDebris() {
+  const list = G.entities.filter((e) => e.def && e.def.debris);
+  for (let i = 0; i < list.length - 90; i++) list[i].remove();
+}
+function partCracks(ctx, it, x0, y0, x1, y1) {
+  const ud = it.body && it.body.getUserData();
+  if (!ud || !ud.maxHp || ud.hp >= ud.maxHp * 0.8) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+  drawCracks(ctx, x0, y0, x1, y1, 1 - ud.hp / ud.maxHp, (it.id % 50) + 1);
+  ctx.restore();
+}
+
+/* ---------- chunks ---------- */
+defItem({ id: 'rubble', name: 'Rubble', hidden: true, debris: true, cat: 'props', mat: 'stone', mass: 22, z: 12, life: 90, blunt: 1.4,
+  fix: [{ poly: [[-0.16, -0.1], [0.14, -0.12], [0.17, 0.06], [0.0, 0.13], [-0.15, 0.07]] }],
+  draw(ctx) { fillPoly(ctx, [-0.16, -0.1, 0.14, -0.12, 0.17, 0.06, 0.0, 0.13, -0.15, 0.07], '#6d7074', C.rim); line(ctx, -0.1, 0.0, 0.08, 0.04, 'rgba(0,0,0,0.25)', 0.008); line(ctx, 0.05, -0.09, 0.12, 0.05, '#7a4b30', 0.012); } });
+defItem({ id: 'beamhalf', name: 'Bent Beam', hidden: true, debris: true, cat: 'props', mat: 'metal', mass: 60, z: 12, life: 120,
+  fix: [{ box: [0.6, 0.08, 0, 0] }],
+  draw(ctx) { fillRR(ctx, -0.6, -0.08, 1.2, 0.16, 0.01, '#6b5a4a', C.rim); fillRR(ctx, -0.6, -0.03, 1.2, 0.06, 0, '#55483c'); fillPoly(ctx, [0.55, -0.08, 0.6, -0.08, 0.62, 0.0, 0.6, 0.08, 0.55, 0.08, 0.58, 0], '#2b2420'); } });
+defItem(Object.assign({}, ITEM.brick, { id: 'brickbit', hidden: true, debris: true, life: 90, bullet: false }));
+ITEM.plankbit.debris = true;
+ITEM.shard.debris = true;
+
+/* ---------- building parts ---------- */
+const PART = (d) => defItem(Object.assign({ cat: 'parts', part: true, snap: true, z: 9, bullet: false, ad: 0.2, ld: 0.05 }, d));
+const conc = (ctx, x0, y0, x1, y1, col = '#7a7d80') => {
+  ctx.fillStyle = col; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  for (let y = y0 + 0.25; y < y1 - 0.01; y += 0.25) line(ctx, x0, y, x1, y, 'rgba(0,0,0,0.14)', 0.008);
+  for (let x = x0 + 0.12; x < x1; x += 0.5) for (let y = y0 + 0.12; y < y1; y += 0.5) fillCircle(ctx, x, y, 0.014, 'rgba(0,0,0,0.25)');
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 0.01; ctx.strokeRect(x0 + 0.01, y0 + 0.01, x1 - x0 - 0.02, y1 - y0 - 0.02);
+};
+const boards = (ctx, x0, y0, x1, y1, col, vertical) => {
+  ctx.fillStyle = col; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  if (vertical) for (let x = x0 + 0.07; x < x1; x += 0.07) line(ctx, x, y0, x, y1, 'rgba(30,15,8,0.45)', 0.008);
+  else for (let y = y0 + 0.06; y < y1; y += 0.06) line(ctx, x0, y, x1, y, 'rgba(30,15,8,0.45)', 0.008);
+  grainPoly(ctx, rectPts(x0, y0, x1 - x0, y1 - y0), 'rgba(40,20,8,0.25)', 0.03);
+  for (const x of [x0 + 0.03, x1 - 0.03]) for (const y of [y0 + 0.03, y1 - 0.03]) fillCircle(ctx, x, y, 0.008, 'rgba(20,20,20,0.6)');
+};
+const frame = (ctx, x0, y0, x1, y1) => { ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 0.014; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); };
+
+PART({ id: 'wall_brick', name: 'Brick Wall', desc: '1 m brick wall section. Breaks into loose bricks.', mat: 'stone', mass: 110,
+  fix: [{ box: [0.13, 0.5, 0, 0] }], init(it) { partBreaks(it, 150, [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ['brickbit', (i % 2 ? 0.01 : -0.01), -0.44 + i * 0.125, 0]), { dust: '#8a4a36', blastMul: 4 }); },
+  draw(ctx, it) { brickTex(ctx, -0.13, -0.5, 0.13, 0.5, '#8f4a35', '#3b2a24'); frame(ctx, -0.13, -0.5, 0.13, 0.5); partCracks(ctx, it, -0.13, -0.5, 0.13, 0.5); } });
+PART({ id: 'window', name: 'Window', desc: '1 m framed window. Shoot it and the glass shatters.', mat: 'glass', mass: 30, weldF: 30000,
+  fix: [{ box: [0.08, 0.5, 0, 0] }],
+  init(it) { const ud = it.body.getUserData(); ud.bpart = true; ud.onShot = () => shatterGlass(it, it.body, 6); ud.onBlast = ud.onShot; ud.onImpact = (b, dv) => { if (dv > 4) shatterGlass(it, b, 6); }; },
+  draw(ctx) {
+    fillRR(ctx, -0.08, -0.5, 0.16, 1.0, 0.01, '#d9d2c4', C.rim);
+    ctx.fillStyle = 'rgba(150,200,235,0.45)'; ctx.fillRect(-0.04, -0.44, 0.08, 0.88);
+    line(ctx, -0.08, 0, 0.08, 0, '#d9d2c4', 0.03);
+    line(ctx, -0.02, 0.35, 0.02, 0.15, 'rgba(255,255,255,0.7)', 0.008); line(ctx, -0.02, -0.12, 0.02, -0.25, 'rgba(255,255,255,0.5)', 0.008);
+  } });
+PART({ id: 'door2', name: 'Door', desc: '2 m wooden door. Pin its top edge to hang it, or weld it shut.', mat: 'wood', mass: 25, part: false, snap: true, z: 8,
+  fix: [{ box: [0.05, 1.0, 0, 0] }], init(it) { it.body.getUserData().flammable = true; breakable(it, 70, 3); },
+  draw(ctx) { fillRR(ctx, -0.05, -1.0, 0.1, 2.0, 0.01, '#7a5232', C.rim); fillRR(ctx, -0.035, 0.08, 0.07, 0.8, 0.01, '#664328'); fillRR(ctx, -0.035, -0.9, 0.07, 0.8, 0.01, '#664328'); fillCircle(ctx, 0.0, -0.05, 0.022, C.brass); } });
+PART({ id: 'wall_concrete', name: 'Concrete Wall', desc: '1.5 m reinforced concrete wall. Tough; breaks into rubble.', mat: 'stone', mass: 240,
+  fix: [{ box: [0.14, 0.75, 0, 0] }], init(it) { partBreaks(it, 340, [['rubble', 0, 0.5], ['rubble', 0, 0.15], ['rubble', 0, -0.2], ['rubble', 0, -0.55]], { blastMul: 3.5 }); },
+  draw(ctx, it) { conc(ctx, -0.14, -0.75, 0.14, 0.75); frame(ctx, -0.14, -0.75, 0.14, 0.75); partCracks(ctx, it, -0.14, -0.75, 0.14, 0.75); } });
+PART({ id: 'block_concrete', name: 'Concrete Block', desc: '0.5 m concrete cap block.', mat: 'stone', mass: 80,
+  fix: [{ box: [0.14, 0.25, 0, 0] }], init(it) { partBreaks(it, 200, [['rubble', 0, 0.1], ['rubble', 0, -0.12]], { blastMul: 3.5 }); },
+  draw(ctx, it) { conc(ctx, -0.14, -0.25, 0.14, 0.25); frame(ctx, -0.14, -0.25, 0.14, 0.25); partCracks(ctx, it, -0.14, -0.25, 0.14, 0.25); } });
+PART({ id: 'wall_wood', name: 'Wooden Wall', desc: '1.2 m board wall. Burns.', mat: 'wood', mass: 30,
+  fix: [{ box: [0.07, 0.6, 0, 0] }], init(it) { it.body.getUserData().flammable = true; partBreaks(it, 80, [['plankbit', 0, 0.3, 1.57], ['plankbit', 0, -0.3, 1.57]], { dust: '#8a6440', smoke: 'rgba(150,130,100,', blastMul: 5 }); },
+  draw(ctx, it) { boards(ctx, -0.07, -0.6, 0.07, 0.6, '#8a3a2a', false); frame(ctx, -0.07, -0.6, 0.07, 0.6); partCracks(ctx, it, -0.07, -0.6, 0.07, 0.6); } });
+PART({ id: 'barndoor2', name: 'Barn Door', desc: '2.4 m barn door. Pin its top edge to hang it.', mat: 'wood', mass: 50, part: false, z: 8,
+  fix: [{ box: [0.06, 1.2, 0, 0] }], init(it) { it.body.getUserData().flammable = true; breakable(it, 110, 4); },
+  draw(ctx) { fillRR(ctx, -0.06, -1.2, 0.12, 2.4, 0.01, '#8a2f24', C.rim); line(ctx, -0.05, -1.12, 0.05, 1.12, '#f1ece2', 0.02); line(ctx, -0.05, 1.12, 0.05, -1.12, '#f1ece2', 0.02); fillRR(ctx, -0.06, -1.2, 0.12, 0.05, 0, '#f1ece2'); fillRR(ctx, -0.06, 1.15, 0.12, 0.05, 0, '#f1ece2'); } });
+PART({ id: 'slab', name: 'Concrete Slab', desc: '2 m floor or roof slab.', mat: 'stone', mass: 200,
+  fix: [{ box: [1.0, 0.1, 0, 0] }], init(it) { partBreaks(it, 300, [['rubble', -0.7, 0], ['rubble', -0.23, 0], ['rubble', 0.23, 0], ['rubble', 0.7, 0]], { blastMul: 3.5 }); },
+  draw(ctx, it) { conc(ctx, -1.0, -0.1, 1.0, 0.1, '#73767a'); frame(ctx, -1.0, -0.1, 1.0, 0.1); partCracks(ctx, it, -1.0, -0.1, 1.0, 0.1); } });
+PART({ id: 'floor_wood', name: 'Wooden Floor', desc: '2 m plank floor. Burns.', mat: 'wood', mass: 32,
+  fix: [{ box: [1.0, 0.06, 0, 0] }], init(it) { it.body.getUserData().flammable = true; partBreaks(it, 90, [['plankbit', -0.6, 0], ['plankbit', 0, 0], ['plankbit', 0.6, 0]], { dust: '#8a6440', smoke: 'rgba(150,130,100,', blastMul: 5 }); },
+  draw(ctx, it) { boards(ctx, -1.0, -0.06, 1.0, 0.06, '#8d6440', true); frame(ctx, -1.0, -0.06, 1.0, 0.06); partCracks(ctx, it, -1.0, -0.06, 1.0, 0.06); } });
+PART({ id: 'roofpanel', name: 'Roof Panel', desc: '2.4 m shingled roof panel. Rotate with Q/E. Burns.', mat: 'wood', mass: 36,
+  fix: [{ box: [1.2, 0.06, 0, 0] }], init(it) { it.body.getUserData().flammable = true; partBreaks(it, 90, [['plankbit', -0.7, 0], ['plankbit', 0, 0], ['plankbit', 0.7, 0]], { dust: '#4b3f3a', blastMul: 5 }); },
+  draw(ctx, it) {
+    fillRR(ctx, -1.2, -0.06, 2.4, 0.12, 0.01, '#3f4148', C.rim);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.008;
+    for (let x = -1.2; x < 1.2; x += 0.16) { ctx.beginPath(); ctx.arc(x + 0.08, 0.06, 0.08, Math.PI, 0); ctx.stroke(); }
+    fillRR(ctx, -1.2, -0.06, 2.4, 0.03, 0, '#5a3f2c'); partCracks(ctx, it, -1.2, -0.06, 1.2, 0.06);
+  } });
+PART({ id: 'girder', name: 'Steel Beam', desc: '2.5 m I-beam. Very strong welds.', mat: 'metal', mass: 140,
+  fix: [{ box: [1.25, 0.08, 0, 0] }], init(it) { partBreaks(it, 450, [['beamhalf', -0.62, 0], ['beamhalf', 0.62, 0]], { shotMul: 0.08, blastMul: 3.5, dust: '#666' }); },
+  draw(ctx, it) {
+    fillRR(ctx, -1.25, -0.08, 2.5, 0.16, 0.005, '#7a6452', C.rim);
+    fillRR(ctx, -1.25, -0.045, 2.5, 0.09, 0, '#5f4d3f');
+    for (let x = -1.0; x < 1.1; x += 0.5) fillCircle(ctx, x, 0, 0.025, '#2b2420');
+    for (let x = -1.2; x < 1.25; x += 0.25) fillCircle(ctx, x, 0.065, 0.007, '#2b2420');
+    partCracks(ctx, it, -1.25, -0.08, 1.25, 0.08);
+  } });
+PART({ id: 'column', name: 'Steel Column', desc: '2.5 m steel column.', mat: 'metal', mass: 140,
+  fix: [{ box: [0.08, 1.25, 0, 0] }], init(it) { partBreaks(it, 450, [['beamhalf', 0, -0.62, 1.57], ['beamhalf', 0, 0.62, 1.57]], { shotMul: 0.08, blastMul: 3.5, dust: '#666' }); },
+  draw(ctx, it) {
+    fillRR(ctx, -0.08, -1.25, 0.16, 2.5, 0.005, '#7a6452', C.rim);
+    fillRR(ctx, -0.045, -1.25, 0.09, 2.5, 0, '#5f4d3f');
+    for (let y = -1.0; y < 1.1; y += 0.5) fillCircle(ctx, 0, y, 0.025, '#2b2420');
+    fillRR(ctx, -0.11, -1.25, 0.22, 0.04, 0, '#4a3c31'); fillRR(ctx, -0.11, 1.21, 0.22, 0.04, 0, '#4a3c31');
+    partCracks(ctx, it, -0.08, -1.25, 0.08, 1.25);
+  } });
+PART({ id: 'stairs', name: 'Stairs', desc: 'A 1.2 m concrete stair flight. Flip with F.', mat: 'stone', mass: 260, minY: 0,
+  fix: [{ poly: [[-0.6, 0], [0.6, 0], [0.6, 0.9]] }], init(it) { partBreaks(it, 320, [['rubble', 0.3, 0.2], ['rubble', -0.1, 0.1], ['rubble', 0.45, 0.55]], { blastMul: 3.5 }); },
+  draw(ctx, it) {
+    fillPoly(ctx, [-0.6, 0, 0.6, 0, 0.6, 0.9], '#6f7276', C.rim);
+    ctx.fillStyle = '#86898d';
+    for (let i = 0; i < 6; i++) { const x = -0.6 + i * 0.2, y = (i + 1) * 0.15; ctx.fillRect(x, y - 0.02, 0.2, 0.02); }
+    partCracks(ctx, it, -0.6, 0, 0.6, 0.9);
+  } });
+PART({ id: 'signboard', name: 'Sign Board', desc: 'A 2 m lit sign. Welds onto whatever it touches.', mat: 'metal', mass: 40,
+  fix: [{ box: [1.0, 0.3, 0, 0] }],
+  init(it) { partBreaks(it, 120, [['beamhalf', 0, 0]], { shotMul: 0.3 }); it.st.text = it.st.text || ['OPEN']; },
+  lightFx(it) { const c = it.body.getPosition(); addLight(c.x, c.y, 1.8, '255,240,210', 0.12); },
+  draw(ctx, it) {
+    const t = (it.st && it.st.text) || ['OPEN'], bg = (it.st && it.st.bg) || '#1f4e8c';
+    fillRR(ctx, -1.0, -0.3, 2.0, 0.6, 0.03, bg, C.rim);
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.02; ctx.strokeRect(-0.95, -0.25, 1.9, 0.5);
+    ctx.save(); ctx.scale(1, -1); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    const h = 0.5 / t.length;
+    t.forEach((s, i) => {
+      let fs = h * 0.62; ctx.font = `bold ${fs}px sans-serif`;
+      const w = ctx.measureText(s).width; if (w > 1.8) { fs *= 1.8 / w; ctx.font = `bold ${fs}px sans-serif`; }
+      ctx.fillText(s, 0, -0.25 + h * (i + 0.5) + fs * 0.35);
+    });
+    ctx.restore();
+  } });
+for (const id of ['glass', 'sandbag', 'haybale']) if (ITEM[id]) ITEM[id].cat = 'parts';
+
+/* ---------- placement: rest parts on the surface below the cursor ---------- */
+function snapPlace(d, x, y, flip, ang) {
+  const a = (flip ? Math.PI : 0) + ang;
+  const bb = d.bb || fixBounds(d.fix);
+  const c = Math.cos(a), s = Math.sin(a), sy = flip ? -1 : 1;
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (const [px, py0] of [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]]) {
+    const py = py0 * sy, rx = px * c - py * s, ry = px * s + py * c;
+    minX = Math.min(minX, rx); maxX = Math.max(maxX, rx); minY = Math.min(minY, ry); maxY = Math.max(maxY, ry);
+  }
+  x = Math.round(x / 0.05) * 0.05;
+  let support = -1e9;
+  const top = y + maxY + 0.02;
+  for (let t = 0.04; t < 1; t += 0.08) {
+    const rx = x + lerp(minX, maxX, t);
+    const h = rayFirst(v2(rx, top), v2(rx, top - 40), (fx) => { const u = fx.getBody().getUserData(); return !(u && u.mat === 'flesh'); });
+    if (h) support = Math.max(support, h.p.y);
+  }
+  if (support < -1e8) return { x, y };
+  return { x, y: support - minY + 0.004 };
+}
+
+/* ---------- presets assembled from parts ---------- */
+function Kit(x, flip) {
+  const f = flip ? -1 : 1, parts = [];
+  return {
+    f, X: (lx) => x + lx * f,
+    put(id, lx, y, ang = 0, st) {
+      const it = new Item(ITEM[id], x + lx * f, y, false, ang * f);
+      if (st) Object.assign(it.st, st);
+      parts.push(it);
+      return it;
+    },
+    hinge(door, lx, yTop, to) {
+      const j = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 5, motorSpeed: 0 }, to.body, door.body, v2(x + lx * f, yTop)));
+      door.joints.push(j);
+    },
+    hang(lx, y, to, len) {
+      const lamp = new Item(ITEM.lampc, x + lx * f, y - len - 0.08, false);
+      makeRope(to.body, lamp.body, v2(x + lx * f, y), lamp.body.getWorldPoint(v2(0, 0.08)), len, false);
+      return lamp;
+    },
+    roof(halfW, eaveY, over = 0.35) {
+      // two 2.4 m panels per side meeting at the ridge; the lower panel rests on the wall-top corner
+      const L = 2.4, reach = halfW + over;
+      const ang = Math.acos(clamp(reach / (2 * L), 0.2, 0.98));
+      const ca = Math.cos(ang), sa = Math.sin(ang), off = 0.06 / ca;
+      const eaveX = -reach, yAtEave = eaveY + off - over * Math.tan(ang);
+      for (const side of [1, -1]) {
+        for (let k = 0; k < 2; k++) {
+          const cx = eaveX + ca * L * (k + 0.5), cy = yAtEave + sa * L * (k + 0.5);
+          this.put('roofpanel', cx * side, cy, ang * side);
+        }
+      }
+    },
+    weldAll() { for (const it of parts) if (it.def.part && !it.dead) autoWeld(it.body, 6); return parts; },
+  };
+}
+
+/* row of n slabs centred on lx, top at y */
+function slabs(K, lx, n, y) { for (let i = 0; i < n; i++) K.put('slab', lx + (i - (n - 1) / 2) * 2.0, y + 0.1); }
+/* brick column from y up: list of 'b' (brick) / 'w' (window) modules; returns the top piece */
+function brickCol(K, lx, y, mods) {
+  let top = null;
+  for (const m of mods) { top = K.put(m === 'w' ? 'window' : 'wall_brick', lx, y + 0.5); y += 1.0; }
+  return top;
+}
+
+function buildHouse(x, y, flip) {
+  const K = Kit(x, flip);
+  slabs(K, 0, 3, 0);
+  const door = K.put('door2', -2.87, 1.2);
+  const lintel = brickCol(K, -2.87, 2.2, ['b']);
+  brickCol(K, 2.87, 0.2, ['b', 'w', 'b']);
+  slabs(K, 0, 3, 3.2);
+  K.roof(3.0, 3.4);
+  K.weldAll();
+  K.hinge(door, -2.87, 2.2, lintel);
+  K.put('table', 0.8, 0.2); K.put('chair', -0.2, 0.2); K.put('crate_s', 2.3, 0.45);
+  K.hang(0.8, 3.2, lintel, 0.8);
+  return K;
+}
+function buildTownhouse(x, y, flip) {
+  const K = Kit(x, flip);
+  slabs(K, 0, 3, 0);
+  const door = K.put('door2', -2.87, 1.2);
+  const lintel = brickCol(K, -2.87, 2.2, ['b']);
+  brickCol(K, 2.87, 0.2, ['b', 'w', 'b']);
+  slabs(K, 0, 3, 3.2);
+  K.put('slab', 4.0, 3.3);
+  K.put('wall_wood', 4.93, 4.0);
+  brickCol(K, -2.87, 3.4, ['b', 'w', 'b']);
+  brickCol(K, 2.87, 3.4, ['b', 'w', 'b']);
+  slabs(K, 0, 3, 6.4);
+  brickCol(K, -2.87, 6.6, ['b']); brickCol(K, 2.87, 6.6, ['b']);
+  K.weldAll();
+  K.hinge(door, -2.87, 2.2, lintel);
+  K.put('sofa', -1.0, 0.2); K.put('table', 1.3, 0.2); K.put('chair', 2.2, 0.2, 0);
+  K.put('bed', -1.2, 3.4); K.put('crate_s', 2.2, 3.65);
+  K.put('acunit', 1.2, 6.92);
+  return K;
+}
+function buildBarn(x, y, flip) {
+  const K = Kit(x, flip);
+  slabs(K, 0, 4, 0);
+  const bd = K.put('barndoor2', -3.93, 1.4);
+  const above = K.put('wall_wood', -3.93, 3.2);
+  for (let i = 0; i < 3; i++) K.put('wall_wood', 3.93, 0.8 + i * 1.2);
+  for (let i = 0; i < 3; i++) K.put('wall_wood', -0.2, 0.8 + i * 1.2);
+  for (const lx of [-3, -1, 1, 3]) K.put('floor_wood', lx, 3.86);
+  K.roof(4.0, 3.92, 0.3);
+  K.weldAll();
+  K.hinge(bd, -3.93, 2.6, above);
+  for (const [lx, ly] of [[0.9, 4.22], [2.0, 4.22], [1.45, 4.82], [3.1, 4.22]]) K.put('haybale', lx, ly);
+  K.put('haybale', 2.6, 0.5); K.put('haybale', 2.6, 1.1);
+  spawnItem('pitchfork', K.X(1.4), 0.4, flip, Math.PI / 2 - 0.25);
+  K.hang(-2.0, 3.8, above, 1.0);
+  return K;
+}
+function buildBunker(x, y, flip) {
+  const K = Kit(x, flip);
+  slabs(K, 0, 3, 0);
+  K.put('wall_concrete', -2.86, 0.95); K.put('wall_concrete', -2.86, 2.45);
+  K.put('wall_concrete', 2.86, 0.95);
+  K.put('block_concrete', 2.86, 2.95);
+  slabs(K, 0, 3, 3.2);
+  slabs(K, 0, 3, 3.4);
+  K.weldAll();
+  for (const [lx, ly] of [[3.7, 0.12], [4.45, 0.12], [4.05, 0.36], [3.7, 0.6], [4.45, 0.6], [4.05, 0.84]]) K.put('sandbag', lx, ly);
+  K.put('mcrate', -1.8, 0.56);
+  return K;
+}
+function buildGasStation(x, y, flip) {
+  const K = Kit(x, flip);
+  // forecourt canopy on steel columns
+  for (const lx of [-6.15, -1.65]) { K.put('column', lx, 1.25); K.put('column', lx, 3.75); }
+  for (const lx of [-6.4, -3.9, -1.4]) K.put('girder', lx, 5.08);
+  K.put('signboard', -3.9, 5.46, 0, { text: ['FUEL · OPEN 24H'], bg: '#c42b28' });
+  K.put('slab', -3.9, 0.1);
+  // mini mart
+  slabs(K, 3.5, 3, 0);
+  brickCol(K, 0.63, 0.2, ['w', 'w', 'b']);
+  brickCol(K, 6.37, 0.2, ['b', 'b', 'b']);
+  slabs(K, 3.5, 3, 3.2);
+  K.put('signboard', 3.5, 3.7, 0, { text: ['MINI MART'] });
+  // price sign
+  K.put('column', -9.0, 1.25); K.put('column', -9.0, 3.75);
+  K.put('signboard', -9.0, 5.3, 0, { text: ['REG 3.49', 'DSL 3.89'], bg: '#c42b28' });
+  K.weldAll();
+  K.put('fuelpump', -4.6, 0.2); K.put('fuelpump', -3.2, 0.2);
+  K.put('crate_s', 5.6, 0.45); K.put('table', 2.6, 0.2);
+  for (let i = 0; i < 3; i++) K.put('tire', 7.3, 0.36 + i * 0.5);
+  return K;
+}
+function buildTower(x, y, flip) {
+  const K = Kit(x, flip);
+  for (const lx of [-1.17, 1.17]) { K.put('column', lx, 1.25); K.put('column', lx, 3.75); }
+  K.put('girder', 0, 5.08);
+  K.put('floor_wood', 0, 5.22);
+  for (const lx of [-1.17, 1.17]) { K.put('column', lx, 6.41); K.put('column', lx, 8.91); }
+  K.put('girder', 0, 10.24);
+  K.put('floor_wood', 0, 10.38);
+  K.put('wall_wood', 0.93, 11.04);
+  K.weldAll();
+  return K;
+}
+function buildTownStreet(x, y, flip) {
+  const f = flip ? -1 : 1;
+  buildTownhouse(x - 16 * f, 0, flip);
+  new Item(ITEM.streetlamp, x - 10.6 * f, 0, flip);
+  new Item(ITEM.bench, x - 9.2 * f, 0.02, flip);
+  buildHouse(x - 3 * f, 0, flip);
+  new Item(ITEM.streetlamp, x + 2.6 * f, 0, !flip);
+  buildGasStation(x + 14 * f, 0, flip);
+  for (const lx of [-12.5, -8, 1, 4.8]) new Dummy(x + lx * f, 0, Math.random() < 0.5 ? 1 : -1);
+}
+
+/* ---------- catalog entries for the presets ---------- */
+const outline = (rects) => (ctx, flip) => { ctx.save(); if (flip) ctx.scale(-1, 1); ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.05; for (const r of rects) ctx.strokeRect(r[0], r[1], r[2], r[3]); ctx.restore(); };
+const PRESETS = [
+  ['house', 'House', 'Brick house built from parts: walls, a window, a hinged door, slabs and a pitched roof.', buildHouse, [-3.4, 0, 3.4, 5.6], [[-3, 0, 6, 3.4]],
+    (ctx) => { fillRR(ctx, -3, 0, 6, 3.4, 0.05, '#8f4a35'); fillRR(ctx, -3, 3.2, 6, 0.2, 0, '#73767a'); fillPoly(ctx, [-3.4, 3.3, 0, 5.5, 3.4, 3.3], '#3f4148'); fillRR(ctx, -2.95, 0.2, 0.2, 2.0, 0.02, '#7a5232'); fillRR(ctx, 2.8, 1.2, 0.16, 1.0, 0.02, '#9cc6e0'); }],
+  ['townhouse', 'Townhouse', 'Two storeys with windows on both floors and a balcony. All parts, all breakable.', buildTownhouse, [-3.2, 0, 5.1, 7.7], [[-3, 0, 6, 7.6], [3, 3.2, 2, 1.4]],
+    (ctx) => { fillRR(ctx, -3, 0, 6, 7.6, 0.05, '#8f4a35'); for (const y of [3.2, 6.4]) fillRR(ctx, -3, y, 6, 0.2, 0, '#73767a'); fillRR(ctx, 3, 3.2, 2, 0.2, 0, '#73767a'); for (const [x, y] of [[2.8, 1.2], [2.8, 4.4], [-2.96, 4.4]]) fillRR(ctx, x, y, 0.16, 1.0, 0.02, '#9cc6e0'); fillRR(ctx, -2.95, 0.2, 0.2, 2.0, 0.02, '#7a5232'); }],
+  ['barn', 'Barn', 'Wooden barn with a hayloft and a hinged barn door. Burns.', buildBarn, [-4.4, 0, 4.4, 6.6], [[-4, 0, 8, 3.9]],
+    (ctx) => { fillRR(ctx, -4, 0, 8, 3.7, 0.05, '#8a3a2a'); fillPoly(ctx, [-4.35, 3.6, 0, 6.2, 4.35, 3.6], '#3f4148'); fillRR(ctx, -4, 0, 0.14, 2.4, 0.02, '#f1ece2'); fillRR(ctx, -0.3, 3.6, 4.2, 0.12, 0, '#8d6440'); }],
+  ['bunker', 'Bunker', 'Concrete pillbox with a firing slit and sandbags. Takes a lot to crack.', buildBunker, [-3.2, 0, 4.9, 3.7], [[-3, 0, 6, 3.6]],
+    (ctx) => { fillRR(ctx, -3, 0, 6, 3.4, 0.05, '#7a7d80'); fillRR(ctx, 2.6, 1.5, 0.5, 0.5, 0, '#111'); for (const [x, yy] of [[3.7, 0.12], [4.45, 0.12], [4.05, 0.36]]) fillRR(ctx, x - 0.38, yy - 0.12, 0.76, 0.24, 0.1, '#a2915f'); }],
+  ['gasstation', 'Gas Station', 'Steel canopy, explosive fuel pumps, a mini mart with glass windows and a price sign.', buildGasStation, [-10, 0, 7.7, 5.8], [[-7.7, 0, 7.6, 5.4], [0.5, 0, 6, 4.0], [-10, 0, 2, 5.6]],
+    (ctx) => { for (const x of [-6.15, -1.65]) fillRR(ctx, x - 0.08, 0, 0.16, 5, 0, '#7a6452'); fillRR(ctx, -7.65, 5, 7.5, 0.16, 0, '#7a6452'); fillRR(ctx, -4.9, 5.16, 2, 0.6, 0.03, '#c42b28'); fillRR(ctx, 0.5, 0, 6, 3.4, 0.05, '#8f4a35'); fillRR(ctx, 0.55, 0.2, 0.16, 2.0, 0.02, '#9cc6e0'); fillRR(ctx, 2.5, 3.4, 2, 0.6, 0.03, '#1f4e8c'); for (const x of [-4.9, -3.5]) fillRR(ctx, x, 0.2, 0.56, 1.6, 0.05, '#e9e7e2'); fillRR(ctx, -9.08, 0, 0.16, 5, 0, '#7a6452'); fillRR(ctx, -10, 5, 2, 0.6, 0.03, '#c42b28'); }],
+  ['tower', 'Watchtower', 'Two levels of steel columns and beams with plank floors. Good for fall testing.', buildTower, [-1.4, 0, 1.4, 11.7], [[-1.25, 0, 2.5, 11.6]],
+    (ctx) => { for (const x of [-1.17, 1.17]) fillRR(ctx, x - 0.08, 0, 0.16, 10.2, 0, '#7a6452'); for (const y of [5.0, 10.16]) fillRR(ctx, -1.25, y, 2.5, 0.3, 0, '#8d6440'); fillRR(ctx, 0.86, 10.44, 0.14, 1.2, 0, '#8a3a2a'); }],
+  ['townstreet', 'Town Street', 'A whole street of part-built buildings, lamps, a bench and some locals.', buildTownStreet, [-19.5, 0, 22, 8], [[-19, 0, 6, 7.6], [-6.4, 0, 6.8, 3.4], [6.3, 0, 15.5, 5.4]],
+    (ctx) => { fillRR(ctx, -19, 0, 6, 7.6, 0.1, '#8f4a35'); fillRR(ctx, -6, 0, 6, 3.4, 0.1, '#8f4a35'); fillPoly(ctx, [-6.4, 3.3, -3, 5.5, 0.4, 3.3], '#3f4148'); fillRR(ctx, 14.5, 0, 6, 3.4, 0.1, '#8f4a35'); fillRR(ctx, 6.3, 5, 7.5, 0.2, 0, '#7a6452'); for (const x of [7.85, 12.35]) fillRR(ctx, x - 0.08, 0, 0.16, 5, 0, '#7a6452'); }],
+];
+for (const [id, name, desc, fn, bb, rects, icon] of PRESETS) {
+  defItem({ id, name, desc, cat: 'structures', ground: true, spawn: (x, y, f) => fn(x, 0, f), bb, ghost: outline(rects), icon });
+}
 
 /* ---- js/turrets.js ---- */
 'use strict';
@@ -6741,12 +6890,13 @@ const TOOLS = [
   { id: 'ignite', name: 'Ignite', key: '5', hint: 'Click a dummy or anything wooden to set it on fire.' },
   { id: 'heal', name: 'Heal', key: '6', hint: 'Click a dummy to fully heal and revive it.' },
   { id: 'delete', name: 'Delete', key: '7', hint: 'Click anything to delete it.' },
+  { id: 'weld', name: 'Weld', key: '8', hint: 'Click two objects to weld them together. Click a weld to cut it. Building parts weld themselves when placed.' },
 ];
 
 const Input = {
   sx: 0, sy: 0, wx: 0, wy: 0, over: false,
   drag: null, tool: 'drag', placing: null, placeFlip: false, placeAng: 0,
-  ropeStart: null, pan: null, rmb: null, keys: new Set(), holdEnt: null,
+  ropeStart: null, weldStart: null, pan: null, rmb: null, keys: new Set(), holdEnt: null,
   pointers: new Map(), pinch: null, hoverEnt: null,
 
   isHeld(b) { return !!(this.drag && this.drag.body === b); },
@@ -6849,15 +6999,23 @@ const Input = {
   spawnArmed() {
     const d = UI.armed;
     if (!d) return;
-    spawnItem(d.id, this.wx, d.ground ? 0 : this.wy, this.placeFlip, this.placeAng);
-    Sound.play('spawn', 0.5);
+    this.placeDef(d, this.wx, this.wy);
   },
 
-  spawnPlacing(x, y) {
-    const d = this.placing;
-    const e = spawnItem(d.id, x, d.ground ? 0 : y, this.placeFlip, this.placeAng);
-    Sound.play('spawn', 0.5);
+  /* where a placed item goes: buildings sit on the ground, parts rest on what is below the cursor */
+  placeAt(d, x, y) {
+    if (d.ground) return { x, y: 0 };
+    if (d.snap && typeof snapPlace === 'function') return snapPlace(d, x, y, this.placeFlip, this.placeAng);
+    return { x, y };
   },
+  placeDef(d, x, y) {
+    const q = this.placeAt(d, x, y);
+    const e = spawnItem(d.id, q.x, q.y, this.placeFlip, this.placeAng);
+    if (e && e.body && d.part && typeof autoWeld === 'function') autoWeld(e.body);
+    Sound.play('spawn', 0.5);
+    return e;
+  },
+  spawnPlacing(x, y) { this.placeDef(this.placing, x, y); },
 
   toolClick(x, y) {
     const p = v2(x, y);
@@ -6902,6 +7060,24 @@ const Input = {
       case 'heal': {
         const hit = this.pick(x, y);
         if (hit && hit.ent.kind === 'dummy') hit.ent.heal();
+        break;
+      }
+      case 'weld': {
+        for (let i = 0; i < G.welds.length; i++) {
+          const w = G.welds[i];
+          if (w.j._dead) continue;
+          const a = w.j.getAnchorA();
+          if (Math.hypot(a.x - x, a.y - y) < 10 / Cam.z) { killJoint(w.j); G.welds.splice(i, 1); this.weldStart = null; Sound.play('click', 0.5); return; }
+        }
+        const hit = this.pick(x, y);
+        if (!hit) { this.weldStart = null; return; }
+        if (!this.weldStart) { this.weldStart = { body: hit.body, p }; Sound.play('click', 0.4); return; }
+        const s = this.weldStart;
+        this.weldStart = null;
+        if (s.body === hit.body || s.body._dead) return;
+        weldBodies(s.body, hit.body, v2((s.p.x + x) / 2, (s.p.y + y) / 2), s.body.isStatic() || hit.body.isStatic() ? 40000 : null);
+        Sound.play('metal', 0.5);
+        sparks(x, y, 0, 1, 8);
         break;
       }
       case 'delete': {
@@ -6950,6 +7126,7 @@ const Input = {
     if (e.button === 2) {
       if (this.placing) { UI.setPlacing(null); return; }
       if (this.ropeStart) { this.ropeStart = null; return; }
+      if (this.weldStart) { this.weldStart = null; return; }
       const hit = this.pick(this.wx, this.wy);
       this.rmb = { x: p.x, y: p.y, moved: false, cx: Cam.tx, cy: Cam.ty, hit };
       if (hit) this.activateEnt(hit.ent);
@@ -7033,7 +7210,7 @@ const Input = {
       case 'KeyR': this.spawnArmed(); break;
       case 'KeyQ': if (this.placing) this.placeAng += 0.26; break;
       case 'KeyE': if (this.placing) this.placeAng -= 0.26; break;
-      case 'Escape': if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else G.selected = null; break;
+      case 'Escape': if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
       case 'KeyP': UI.togglePause(); break;
       case 'KeyT': UI.toggleSlow(); break;
       case 'KeyG': {
@@ -7099,12 +7276,23 @@ const Input = {
       ctx.strokeStyle = 'rgba(184,154,106,0.8)'; ctx.lineWidth = 0.02; ctx.setLineDash([0.08, 0.06]);
       ctx.beginPath(); ctx.moveTo(this.ropeStart.p.x, this.ropeStart.p.y); ctx.lineTo(this.wx, this.wy); ctx.stroke(); ctx.setLineDash([]);
     }
+    if (this.tool === 'weld' || (this.placing && this.placing.part)) {
+      for (const w of G.welds) {
+        if (w.j._dead) continue;
+        const a = w.j.getAnchorA();
+        fillCircle(ctx, a.x, a.y, 3.2 / Cam.z, 'rgba(255,150,40,0.85)');
+      }
+    }
+    if (this.weldStart && !this.weldStart.body._dead) {
+      ctx.strokeStyle = 'rgba(255,150,40,0.8)'; ctx.lineWidth = 1.5 / Cam.z; ctx.setLineDash([6 / Cam.z, 4 / Cam.z]);
+      ctx.beginPath(); ctx.moveTo(this.weldStart.p.x, this.weldStart.p.y); ctx.lineTo(this.wx, this.wy); ctx.stroke(); ctx.setLineDash([]);
+    }
     if (this.placing && this.over) {
       const d = this.placing;
       ctx.save();
       ctx.globalAlpha = 0.55;
-      const y = d.ground ? 0 : this.wy;
-      ctx.translate(this.wx, y);
+      const q = this.placeAt(d, this.wx, this.wy);
+      ctx.translate(q.x, q.y);
       if (d.spawn) { ctx.rotate(0); if (d.ghost) d.ghost(ctx, this.placeFlip); }
       else {
         ctx.rotate((this.placeFlip ? Math.PI : 0) + this.placeAng);
@@ -7139,6 +7327,7 @@ const ICONS = {
   explode: '<path d="M12 2l2 5 5-3-2 5 5 1-5 3 3 4-5-1-1 5-2-4-3 4 0-5-5 1 3-4-4-3 5-1-2-5 5 3z"/>',
   ignite: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
   heal: '<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
+  weld: '<path d="M4 20l7-7M9 11l4 4M13 15l7-7-4-4-7 7M17 3l4 4"/><path d="M5 15l-2 1M7 17l-1 2M3 13h2"/>',
   delete: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="M7 4l12 8-12 8z"/>',
@@ -7253,7 +7442,7 @@ const UI = {
     }
   },
   setTool(id) {
-    Input.tool = id; Input.ropeStart = null;
+    Input.tool = id; Input.ropeStart = null; Input.weldStart = null;
     this.setPlacing(null);
     for (const b of this.el.tools.children) b.classList.toggle('on', b.dataset.tool === id);
   },
@@ -7303,6 +7492,7 @@ const UI = {
       const e = Input.drag.ent;
       h = e.kind === 'dummy' ? `<b>${e.name}</b> release to throw` : `<b>${e.name}</b> ${e.activatable ? k('Space') + ' use · ' : ''}${k('Q')}${k('E')} rotate · release to throw`;
     } else if (Input.ropeStart) h = `Click a second point to tie the rope · ${k('Esc')} cancel`;
+    else if (Input.weldStart) h = `Click a second object to weld it on · ${k('Esc')} cancel`;
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;
       h = e.kind === 'tank' ? `<b>${e.name}</b> · ${e.statusText} · right-click to drive` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText} · right-click to inspect` : `<b>${e.name}</b>${e.activatable ? ' · right-click or ' + k('Space') + ' to use' : ''}`;

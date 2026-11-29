@@ -1,7 +1,7 @@
 'use strict';
 /* ============================================================
    Detailed damage marks on dummies
-   - bruises placed where the hit landed, uneven, aging red → purple → blue → yellow-green
+   - bruises placed where the hit landed, uneven, always purple: bright violet when fresh, deepening with age
    - fractures: swelling, a crease and sometimes bone breaking the skin
    - bleeding wounds: blood trickles downward and soaks the skin around them
    - burns by degree: reddening, blisters, then charred and cracked (glowing while alight)
@@ -30,7 +30,7 @@ function blob(ctx, x, y, rx, ry, rgb, a, ang = 0) {
   ctx.restore();
 }
 /* bruise colour by age in seconds (sped up from days to keep it visible in play) */
-const BRUISE_STAGES = [[0, '178,60,76'], [4, '118,46,132'], [18, '72,60,142'], [50, '124,136,72'], [110, '150,148,108']];
+const BRUISE_STAGES = [[0, '150,64,170'], [6, '120,48,150'], [25, '96,44,128'], [80, '84,48,112']];
 function bruiseColors(age) {
   for (let i = BRUISE_STAGES.length - 1; i >= 0; i--) {
     if (age < BRUISE_STAGES[i][0]) continue;
@@ -156,7 +156,7 @@ Object.assign(Dummy.prototype, {
         if (c2) blob(ctx, b.lx + ox, b.ly + oy, rr, rr * 0.72, c2, a * w * ka, b.ang + k * 1.1);
       }
       if (b.sev > 0.5 && age < 40) {
-        ctx.fillStyle = `rgba(105,18,40,${0.55 * (1 - age / 40)})`;
+        ctx.fillStyle = `rgba(88,26,110,${0.55 * (1 - age / 40)})`;
         for (let i = 0; i < 6; i++) ctx.fillRect(b.lx + (hash(b.seed, i) - 0.5) * b.r * 1.2, b.ly + (hash(b.seed, i + 9) - 0.5) * b.r, 0.005, 0.005);
       }
     }

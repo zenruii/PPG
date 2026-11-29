@@ -14,6 +14,7 @@ const CATS = [
   { id: 'misc', name: 'Gadgets' },
   { id: 'props', name: 'Props' },
   { id: 'vehicles', name: 'Vehicles' },
+  { id: 'parts', name: 'Building Parts' },
   { id: 'structures', name: 'Buildings' },
 ];
 function defItem(d) { ITEMS.push(d); ITEM[d.id] = d; return d; }
@@ -1359,42 +1360,6 @@ class Backdrop extends Entity {
   draw(ctx) { this.drawFn(ctx); }
 }
 
-function buildHouse(x, y, flip) {
-  const s = new Structure('House');
-  const X = x - 3.5, top = 3.0;
-  const floor = s.addPiece({ x: X + 3.5, y: 0.09, mat: 'stone', w: 3.6, h: 0.09 }, [{ shape: Sh.box(3.6, 0.09) }], 'concrete');
-  const lintel = s.addPiece({ x: X + 0.125, y: 2.65, mat: 'stone', w: 0.125, h: 0.35 }, [{ shape: Sh.box(0.125, 0.35) }], 'brick');
-  const rLow = s.addPiece({ x: X + 6.875, y: 0.6, mat: 'stone', w: 0.125, h: 0.42 }, [{ shape: Sh.box(0.125, 0.42) }], 'brick', [floor]);
-  const glass = s.addPiece({ x: X + 6.875, y: 1.5, mat: 'glass', w: 0.03, h: 0.48 }, [{ shape: Sh.box(0.03, 0.48), mat: 'glass' }], 'glass', [rLow]);
-  const rUp = s.addPiece({ x: X + 6.875, y: 2.5, mat: 'stone', w: 0.125, h: 0.5 }, [{ shape: Sh.box(0.125, 0.5) }], 'brick', [rLow]);
-  const ceil = s.addPiece({ x: X + 3.5, y: 3.11, mat: 'wood', w: 3.7, h: 0.11 }, [{ shape: Sh.box(3.7, 0.11), mat: 'wood' }], 'wood', [lintel, rUp]);
-  lintel.supports = [ceil];
-  const roofL = s.addPiece({ x: 0, y: 0, mat: 'wood' }, [{ shape: Sh.poly([[X - 0.45, 3.22], [X - 0.1, 3.22], [X + 3.5, 4.75], [X + 3.5, 5.0]]), mat: 'wood' }], 'roof', [ceil]);
-  const roofR = s.addPiece({ x: 0, y: 0, mat: 'wood' }, [{ shape: Sh.poly([[X + 7.45, 3.22], [X + 7.1, 3.22], [X + 3.5, 4.75], [X + 3.5, 5.0]]), mat: 'wood' }], 'roof', [ceil]);
-  s.addPiece({ x: X + 5.3, y: 4.55, mat: 'stone', w: 0.2, h: 0.7 }, [{ shape: Sh.box(0.2, 0.7) }], 'brick', [roofR]);
-  // hinged door
-  const door = new Item(ITEM.door, X + 0.125, 1.24, false, 0);
-  const dj = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 4, motorSpeed: 0 }, lintel.b, door.body, v2(X + 0.125, 2.29)));
-  door.joints.push(dj);
-  // furniture
-  new Item(ITEM.table, X + 3.9, 0.19, false);
-  new Item(ITEM.chair, X + 2.9, 0.19, false);
-  new Item(ITEM.crate_s, X + 6.2, 0.45, false);
-  const lamp = new Item(ITEM.lampc, X + 3.9, 2.25, false);
-  makeRope(ceil.b, lamp.body, v2(X + 3.9, 3.0), lamp.body.getWorldPoint(v2(0, 0.08)), 0.78, false);
-  new Backdrop((ctx) => {
-    ctx.fillStyle = '#16151a'; ctx.fillRect(X + 0.25, 0.18, 6.5, 2.82);
-    ctx.fillStyle = 'rgba(255,255,255,0.025)'; for (let xx = X + 0.4; xx < X + 6.7; xx += 0.3) ctx.fillRect(xx, 0.18, 0.12, 2.82);
-    ctx.fillStyle = '#211d1a'; ctx.fillRect(X + 0.25, 0.18, 6.5, 0.14);
-    fillRR(ctx, X + 1.6, 1.45, 0.9, 0.65, 0.01, '#2b2620', '#6b5332', 0.04);
-    ctx.fillStyle = '#3a4a5a'; ctx.fillRect(X + 1.68, 1.53, 0.74, 0.49);
-    fillPoly(ctx, [X + 1.68, 1.53, X + 1.95, 1.85, X + 2.15, 1.65, X + 2.42, 1.95, X + 2.42, 1.53], '#2c3a2c');
-    fillRR(ctx, X + 4.8, 1.7, 1.2, 0.05, 0.01, '#4a3524');
-    fillRR(ctx, X + 4.9, 1.75, 0.12, 0.25, 0.02, '#3b6e5c'); fillRR(ctx, X + 5.1, 1.75, 0.1, 0.18, 0.02, '#7a3b3b'); fillRR(ctx, X + 5.3, 1.75, 0.2, 0.14, 0.01, '#5a5a3a');
-    fillPoly(ctx, [X - 0.1, 3.22, X + 7.1, 3.22, X + 3.5, 4.75], '#121115');
-  });
-  return s;
-}
 defItem({ id: 'door', name: 'Door', hidden: true, cat: 'structures', mat: 'wood', mass: 20, z: 6,
   fix: [{ box: [0.05, 1.05, 0, 0] }],
   init(it) { breakable(it, 70, 4); },
@@ -1402,34 +1367,6 @@ defItem({ id: 'door', name: 'Door', hidden: true, cat: 'structures', mat: 'wood'
 defItem({ id: 'lampc', name: 'Ceiling Lamp', hidden: true, cat: 'misc', mat: 'glass', mass: 1.2, z: 31, ld: 0.2,
   fix: ITEM.lamp.fix, init(it) { it.st.on = true; const ud = it.body.getUserData(); ud.onShot = () => { if (it.st.on) { it.st.on = false; Sound.play('glass', 0.7); } }; ud.onBlast = ud.onShot; ud.onImpact = (b, dv) => { if (dv > 7) ud.onShot(); }; },
   lightFx: ITEM.lamp.lightFx, draw: ITEM.lamp.draw });
-
-defItem({ id: 'house', name: 'House', desc: 'A small brick house with a door, window and furniture. Destructible.', cat: 'structures',
-  spawn: (x, y, f) => buildHouse(x, 0, f), bb: [-3.9, 0, 3.9, 5.2], ground: true,
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.04; ctx.strokeRect(-3.5, 0, 7, 3.2); ctx.beginPath(); ctx.moveTo(-3.9, 3.2); ctx.lineTo(0, 5); ctx.lineTo(3.9, 3.2); ctx.stroke(); },
-  icon(ctx) { fillRR(ctx, -3.5, 0, 7, 3.2, 0.05, '#4b4440'); fillPoly(ctx, [-3.95, 3.1, 0, 5.0, 3.95, 3.1], '#383c44'); fillRR(ctx, -3.5, 0, 0.6, 2.3, 0.05, '#6b4a2e'); fillRR(ctx, 2.2, 1.0, 1.2, 1.0, 0.05, '#6c93ad'); fillRR(ctx, 1.6, 3.6, 0.45, 1.2, 0.02, '#4b4440'); } });
-
-function buildTower(x, y, flip) {
-  const s = new Structure('Watchtower');
-  const H = 12;
-  const pL = s.addPiece({ x: x - 1.25, y: H / 2, mat: 'metal', w: 0.08, h: H / 2 }, [{ shape: Sh.box(0.08, H / 2), mat: 'metal' }], 'metal');
-  const pR = s.addPiece({ x: x + 1.25, y: H / 2, mat: 'metal', w: 0.08, h: H / 2 }, [{ shape: Sh.box(0.08, H / 2), mat: 'metal' }], 'metal');
-  for (const h of [4, 8, 12]) {
-    s.addPiece({ x, y: h, mat: 'wood', w: 1.6, h: 0.07 }, [{ shape: Sh.box(1.6, 0.07), mat: 'wood' }], 'wood', [pL, pR]);
-    s.addPiece({ x: x + 1.55, y: h + 0.5, mat: 'metal', w: 0.03, h: 0.45 }, [{ shape: Sh.box(0.03, 0.45), mat: 'metal' }], 'metal', [pR]);
-  }
-  new Backdrop((ctx) => {
-    ctx.strokeStyle = '#2a2d33'; ctx.lineWidth = 0.05;
-    for (let h = 0; h < H; h += 4) { ctx.beginPath(); ctx.moveTo(x - 1.2, h); ctx.lineTo(x + 1.2, h + 4); ctx.moveTo(x + 1.2, h); ctx.lineTo(x - 1.2, h + 4); ctx.stroke(); }
-    ctx.strokeStyle = '#4a4e56'; ctx.lineWidth = 0.035;
-    ctx.beginPath(); ctx.moveTo(x - 1.45, 0); ctx.lineTo(x - 1.45, H); ctx.moveTo(x - 1.8, 0); ctx.lineTo(x - 1.8, H); ctx.stroke();
-    for (let h = 0.3; h < H; h += 0.35) line(ctx, x - 1.8, h, x - 1.45, h, '#4a4e56', 0.03);
-  });
-  return s;
-}
-defItem({ id: 'tower', name: 'Watchtower', desc: 'Twelve metres of scaffold. Perfect for fall testing.', cat: 'structures',
-  spawn: (x, y, f) => buildTower(x, 0, f), bb: [-1.9, 0, 1.7, 13], ground: true,
-  ghost(ctx) { ctx.strokeStyle = 'rgba(242,194,48,0.7)'; ctx.lineWidth = 0.04; ctx.strokeRect(-1.33, 0, 2.66, 12.1); for (const h of [4, 8, 12]) { ctx.beginPath(); ctx.moveTo(-1.6, h); ctx.lineTo(1.6, h); ctx.stroke(); } },
-  icon(ctx) { fillRR(ctx, -1.33, 0, 0.16, 12, 0.02, '#3e444c'); fillRR(ctx, 1.17, 0, 0.16, 12, 0.02, '#3e444c'); for (const h of [4, 8, 12]) fillRR(ctx, -1.6, h - 0.07, 3.2, 0.3, 0.02, '#5e4630'); ctx.strokeStyle = '#2a2d33'; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(-1.2, 0); ctx.lineTo(1.2, 4); ctx.lineTo(-1.2, 8); ctx.lineTo(1.2, 12); ctx.stroke(); } });
 
 /* ------------------------------------------------------------ spawning */
 function spawnItem(id, x, y, flip = false, ang = 0) {
