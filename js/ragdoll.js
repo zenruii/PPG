@@ -234,7 +234,7 @@ class Dummy extends Entity {
     for (const p of this.partList) {
       for (const w of p.wounds) {
         if (w.bleed <= 0.002) continue;
-        const b = w.bleed * pump * (w.plug ? 0.25 : 1);
+        const b = w.bleed * pump * (w.plug ? 0.25 : 1) * (this.frozen > 0 ? 0 : 1);
         bleed += b;
         this.bleedMark(p, w, b, dt);
         if (!w.internal) {
@@ -387,6 +387,14 @@ class Dummy extends Entity {
     const airborne = hipH > 1.7;
     this.airT = airborne ? this.airT + dt : 0;
 
+    if (this.frozen > 0) {
+      // frozen solid: every joint locks, the body is a statue
+      this.frozen -= dt;
+      this.state = 'fallen'; this.fallenT = 0;
+      for (const p of this.partList) { const j = p.joint; if (j && !j._dead) { j.setMotorSpeed(0); j.setMaxMotorTorque(5000); } }
+      if (this.frozen <= 0) { this.frozen = 0; this.log('Thawed'); }
+      return;
+    }
     if (!this.alive) {
       this.state = 'fallen';
       if (this.deadT < 1.6) this.spasm(dt); else this.limp(this.deadT < 3 ? 3 : 1.4);
@@ -593,6 +601,13 @@ class Dummy extends Entity {
     }
   }
 
+  /* freeze ray: frost builds up, then the dummy freezes solid */
+  chill(amt) {
+    this.frost = Math.min(1.2, (this.frost || 0) + amt);
+    for (const p of this.partList) if (p.burning > 0) p.burning = Math.max(0, p.burning - amt * 20);
+    if (this.frost >= 1 && !(this.frozen > 0)) { this.frozen = 12; this.frost = 0; this.log('Frozen solid'); Sound.play('glass', 0.5); }
+  }
+
   /* electrocution: every muscle locks and jerks */
   tase(sec, pt) {
     if (!this.alive) return;
@@ -759,6 +774,7 @@ class Dummy extends Entity {
 
   impact(p, eff, dv, J, other, pt) {
     if (p.detached && p.kind !== 'head') return;
+    if (this.frozen > 0 && eff > 7 && p.d.sever && p.n !== 'chest' && Math.random() < 0.75) { this.sever(p, { ice: true }); return; }
     if (eff > 4.5) this.addBruise(p, pt, clamp((eff - 4.5) / 9, 0.08, 1));
     if (p.n === 'head') {
       if (eff > 6) {
@@ -816,7 +832,7 @@ class Dummy extends Entity {
     const mark = (q) => { q.detached = true; for (const c of q.children) mark(c); };
     mark(p);
     const par = p.parent;
-    const bleed = o.cauterize ? 0.15 : (p.n === 'head' ? 7 : p.kind === 'leg' ? 6 : 4.5);
+    const bleed = o.ice ? 0 : o.cauterize ? 0.15 : (p.n === 'head' ? 7 : p.kind === 'leg' ? 6 : 4.5);
     const pp = par.body.getPosition(), cp = p.body.getPosition();
     const nPar = v2(a.x - pp.x, a.y - pp.y), nCh = v2(a.x - cp.x, a.y - cp.y);
     const lenP = Math.hypot(nPar.x, nPar.y) || 1, lenC = Math.hypot(nCh.x, nCh.y) || 1;
@@ -824,9 +840,12 @@ class Dummy extends Entity {
     const r = Math.min(p.d.hw || p.d.r * 0.6, 0.07);
     const w1 = this.addWound(par, a, nPar, r, bleed, 'stump');
     const w2 = this.addWound(p, a, nCh, r, bleed * 0.5, 'stump');
-    if (w1) { w1.cut = !!o.cauterize; w1.clot = 120; }
-    if (w2) { w2.cut = !!o.cauterize; w2.clot = 30; }
-    if (!o.cauterize) {
+    if (w1) { w1.cut = !!o.cauterize; w1.ice = !!o.ice; w1.clot = 120; }
+    if (w2) { w2.cut = !!o.cauterize; w2.ice = !!o.ice; w2.clot = 30; }
+    if (o.ice) {
+      debrisBurst(a.x, a.y, nPar.x, nPar.y, 22, 'rgba(200,235,255,0.9)', 3.5, 0.035);
+      Sound.play('glass', 0.9);
+    } else if (!o.cauterize) {
       bloodSpray(a.x, a.y, nPar.x, nPar.y, 22, 3.5, 0.7, 1.3);
       bloodSpray(a.x, a.y, nCh.x, nCh.y, 12, 2.5, 0.8, 1.2);
     } else {
@@ -834,9 +853,9 @@ class Dummy extends Entity {
     }
     if (this.alive) this.pain += 90;
     this.stun = Math.max(this.stun, 1.5);
-    const nice = p.n === 'head' ? 'Decapitated' : p.n === 'abdomen' ? 'Severed at the waist' : 'Lost ' + p.label;
+    const nice = o.ice ? 'Shattered · ' + p.label : p.n === 'head' ? 'Decapitated' : p.n === 'abdomen' ? 'Severed at the waist' : 'Lost ' + p.label;
     this.log(nice);
-    Sound.play(o.cauterize ? 'energy_hit' : 'slice', 1);
+    if (!o.ice) Sound.play(o.cauterize ? 'energy_hit' : 'slice', 1);
     Sound.play('bone', 0.6);
     if (p.n === 'head') this.die('Decapitated');
     if (p.n === 'abdomen') this.die('Cut in half');
@@ -988,7 +1007,7 @@ class Dummy extends Entity {
   heal() {
     const revivable = !this.parts.head.detached && !this.parts.abdomen.detached;
     this.blood = 100; this.brain = 100; this.pain = 0; this.koTimer = 0; this.stun = 0; this.sedated = 0;
-    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false; this.tased = 0;
+    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false; this.tased = 0; this.frozen = 0; this.frost = 0;
     this.counts = { gunshot: 0, stab: 0, cut: 0, shrapnel: 0, blunt: 0 };
     this.clearMarks();
     for (const p of this.partList) {
@@ -1012,6 +1031,7 @@ class Dummy extends Entity {
     let base = p.d.layer === 0 || p.d.layer === 1 ? SKIN.back : p.d.layer === 2 ? SKIN.mid : p.n === 'head' ? SKIN.head : SKIN.front;
     if (!this.alive) base = mixColor(base, SKIN.dead, clamp(this.deadT / 30, 0, 0.6));
     if (p.char > 0) base = mixColor(base, SKIN.char, p.char * 0.55);
+    if (this.frozen > 0) base = mixColor(base, '#c4e6ff', 0.6);
     return base;
   }
 
@@ -1157,9 +1177,9 @@ function drawWound(ctx, w) {
     case 'stump': {
       const a = Math.atan2(w.ny, w.nx);
       ctx.rotate(a);
-      ctx.fillStyle = w.cut ? '#2a1a14' : BLOOD_DARK;
+      ctx.fillStyle = w.ice ? '#7fb8dc' : w.cut ? '#2a1a14' : BLOOD_DARK;
       ctx.beginPath(); ctx.ellipse(0, 0, w.r * 0.5, w.r * 1.15, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = w.cut ? '#ff8a3a' : '#7d1fae';
+      ctx.fillStyle = w.ice ? '#e4f5ff' : w.cut ? '#ff8a3a' : '#7d1fae';
       ctx.beginPath(); ctx.ellipse(0.004, 0, w.r * 0.28, w.r * 0.95, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#ece4dc';
       ctx.beginPath(); ctx.arc(0.006, 0, w.r * 0.32, 0, TAU); ctx.fill();

@@ -40,17 +40,17 @@ defItem({
 
 const SENTRY_KINDS = {
   light: {
-    name: 'Sentry Gun', pivotY: 0.52, baseMass: 70, headMass: 25,
+    name: 'Sentry Gun', pivotY: 0.5, baseMass: 70, headMass: 25,
     rate: 0.25, dmg: 15, pen: 26, spread: 0.012, knock: 4, sound: 'pistol', vol: 0.7,
     turn: 1.5, lock: 0.4, range: 22, spin: false,
-    muzzles: [[0.53, 0.0]], eye: [0.08, 0.085],
+    muzzles: [[0.37, 0.0]], eye: [0.08, 0.05],
   },
   heavy: {
-    name: 'Heavy Sentry', pivotY: 0.78, baseMass: 160, headMass: 70,
+    name: 'Heavy Sentry', pivotY: 0.71, baseMass: 160, headMass: 70,
     rate: 0.065, dmg: 13, pen: 28, spread: 0.03, knock: 3.5, sound: 'smg', vol: 0.6,
     turn: 1.0, lock: 0.6, range: 26, spin: true,
     muzzles: [[0.64, 0.115], [0.64, -0.115]], eye: [0.17, 0.0],
-    pod: { at: [0.22, 0.27], n: 4, gap: 0.2, cooldown: 3.2, reload: 4.5 },
+    pod: { at: [0.16, 0.38], n: 4, gap: 0.2, cooldown: 3.2, reload: 4.5 },
   },
 };
 
@@ -65,14 +65,14 @@ class Sentry extends Entity {
     this.pod = K.pod ? { loaded: K.pod.n, cool: 1.5, reloadT: 0, firing: 0, next: 0 } : null;
     y = Math.max(y, 0);
     const heavy = kind === 'heavy';
-    const legs = heavy ? [[-0.52, 0], [0.52, 0], [0.15, 0.44], [-0.15, 0.44]] : [[-0.34, 0], [0.34, 0], [0.1, 0.3], [-0.1, 0.3]];
+    const legs = heavy ? [[-0.52, 0], [0.5, 0], [0.13, 0.5], [-0.13, 0.5]] : [[-0.35, 0], [0.37, 0], [0.09, 0.34], [-0.09, 0.34]];
     this.base = makeBody(this, { x, y, mat: 'metal', cat: CAT.ITEM, ad: 0.5, ud: { fill: '#3d424a' } },
-      [{ shape: Sh.poly(legs), density: 200, friction: 1.1 }, { shape: heavy ? Sh.box(0.08, 0.17, 0, 0.6) : Sh.box(0.045, 0.12, 0, 0.38), density: 80 }]);
+      [{ shape: Sh.poly(legs), density: 200, friction: 1.1 }, { shape: heavy ? Sh.box(0.055, 0.1, 0, 0.6) : Sh.box(0.035, 0.08, 0, 0.42), density: 80 }]);
     setMass(this.base, K.baseMass);
     const a0 = flip ? Math.PI : 0, sy = this.sy;
     const hf = heavy
-      ? [{ shape: Sh.box(0.25, 0.17, 0, 0, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, 0.115, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, -0.115, 0, sy) }, { shape: Sh.box(0.17, 0.085, 0.04, 0.27, 0, sy) }]
-      : [{ shape: Sh.box(0.17, 0.1, 0, 0.01, 0, sy) }, { shape: Sh.box(0.17, 0.022, 0.34, 0, 0, sy) }];
+      ? [{ shape: Sh.box(0.25, 0.17, 0, 0, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, 0.115, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, -0.115, 0, sy) }, { shape: Sh.box(0.17, 0.1, -0.03, 0.38, 0, sy) }]
+      : [{ shape: Sh.box(0.14, 0.1, -0.08, 0.02, 0, sy) }, { shape: Sh.box(0.1, 0.085, 0.1, 0, 0, sy) }, { shape: Sh.box(0.08, 0.045, 0.27, 0, 0, sy) }];
     this.head = makeBody(this, { x, y: y + K.pivotY, angle: a0, mat: 'metal', cat: CAT.ITEM, sy, ad: 3 }, hf.map((h) => ({ ...h, density: 60 })));
     setMass(this.head, K.headMass);
     this.joint = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.0, upperAngle: 1.0, enableMotor: true, maxMotorTorque: heavy ? 900 : 300, motorSpeed: 0 }, this.base, this.head, v2(x, y + K.pivotY)));
@@ -220,92 +220,116 @@ class Sentry extends Entity {
   }
 }
 
-/* ---------- original sentry artwork (shared by the world and the catalog) ---------- */
+/* ---------- sentry artwork (shared by the world and the catalog) ---------- */
+const SC = { dark: '#2b2f35', mid: '#3d434b', leg: '#4a5049', legD: '#363b35', drum: '#5d6f80', drumD: '#4a5a69', drumL: '#7a8da0', hz: '#f2c230', cable: '#d9772a', pod: '#5a6b46' };
+function knuckle(ctx, x, y, r = 0.03) { fillCircle(ctx, x, y, r, SC.dark, C.rim, 0.006); fillCircle(ctx, x, y, r * 0.45, '#8a9099'); }
+function legSeg(ctx, x1, y1, x2, y2, w, col) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+  fillPoly(ctx, [x1 + nx, y1 + ny, x2 + nx * 0.8, y2 + ny * 0.8, x2 - nx * 0.8, y2 - ny * 0.8, x1 - nx, y1 - ny], col, C.rim, 0.006);
+}
+function padFoot(ctx, x, y, w = 0.07) {
+  fillRR(ctx, x - w, y, w * 2, 0.03, 0.012, SC.dark, C.rim, 0.006);
+  fillPoly(ctx, [x - w * 0.5, y + 0.03, x + w * 0.5, y + 0.03, x + w * 0.3, y + 0.07, x - w * 0.3, y + 0.07], SC.mid);
+}
 function drawSentryBase(ctx, heavy) {
-  if (!heavy) {
-    fillPoly(ctx, [-0.34, 0, -0.27, 0, 0.0, 0.3, -0.05, 0.32], '#3d424a', C.rim);
-    fillPoly(ctx, [0.34, 0, 0.27, 0, 0.0, 0.3, 0.05, 0.32], '#3d424a', C.rim);
-    fillPoly(ctx, [-0.035, 0, 0.035, 0, 0.03, 0.3, -0.03, 0.3], '#30353b', C.rim);
-    for (const x of [-0.34, 0.34]) fillRR(ctx, x - 0.05, 0, 0.1, 0.025, 0.01, '#23272c');
-    fillRR(ctx, -0.12, 0.24, 0.24, 0.09, 0.02, '#2a2e34', C.rim);
-    fillPoly(ctx, [-0.12, 0.27, -0.06, 0.33, -0.02, 0.33, -0.08, 0.27], '#f2c230');
-    fillPoly(ctx, [0.0, 0.27, 0.06, 0.33, 0.1, 0.33, 0.04, 0.27], '#f2c230');
-    fillRR(ctx, -0.045, 0.3, 0.09, 0.22, 0.02, '#4b515a', C.rim);
-    fillCircle(ctx, 0, 0.52, 0.06, '#2a2e34', C.rim);
-  } else {
-    fillPoly(ctx, [-0.52, 0, -0.42, 0, 0.0, 0.44, -0.07, 0.46], '#3a3f46', C.rim);
-    fillPoly(ctx, [0.52, 0, 0.42, 0, 0.0, 0.44, 0.07, 0.46], '#3a3f46', C.rim);
-    for (const x of [-0.5, 0.5]) fillRR(ctx, x - 0.09, 0, 0.18, 0.04, 0.015, '#23272c', C.rim);
-    fillRR(ctx, -0.2, 0.36, 0.4, 0.14, 0.03, '#2a2e34', C.rim);
-    for (let i = 0; i < 5; i++) fillPoly(ctx, [-0.2 + i * 0.09, 0.36, -0.15 + i * 0.09, 0.36, -0.1 + i * 0.09, 0.5, -0.15 + i * 0.09, 0.5], i % 2 ? '#1c1e21' : '#f2c230');
-    fillRR(ctx, -0.08, 0.46, 0.16, 0.32, 0.03, '#4b515a', C.rim);
-    for (const y of [0.52, 0.62, 0.72]) line(ctx, -0.07, y, 0.07, y, 'rgba(0,0,0,0.35)', 0.012);
-    fillPoly(ctx, [-0.2, 0.7, 0.2, 0.7, 0.14, 0.82, -0.14, 0.82], '#30353b', C.rim);
-    fillCircle(ctx, 0, 0.78, 0.075, '#2a2e34', C.rim);
+  const s = heavy ? 1.45 : 1;
+  ctx.save(); ctx.scale(s, s);
+  // back leg with a mid knuckle and pad foot
+  legSeg(ctx, -0.04, 0.28, -0.2, 0.15, 0.06, SC.legD); legSeg(ctx, -0.2, 0.15, -0.3, 0.035, 0.05, SC.legD);
+  knuckle(ctx, -0.2, 0.15, 0.025); padFoot(ctx, -0.3, 0.0, 0.055);
+  // centre leg (behind)
+  legSeg(ctx, 0.0, 0.26, 0.02, 0.07, 0.05, '#2f342f'); padFoot(ctx, 0.02, 0.0, 0.045);
+  // front leg
+  legSeg(ctx, 0.05, 0.28, 0.2, 0.17, 0.065, SC.leg); legSeg(ctx, 0.2, 0.17, 0.31, 0.04, 0.052, SC.leg);
+  knuckle(ctx, 0.2, 0.17, 0.027); padFoot(ctx, 0.31, 0.0, 0.06);
+  if (heavy) {
+    // stabiliser outrigger with its own foot
+    legSeg(ctx, -0.06, 0.24, -0.34, 0.2, 0.04, SC.legD); legSeg(ctx, -0.34, 0.2, -0.36, 0.05, 0.035, SC.legD);
+    knuckle(ctx, -0.34, 0.2, 0.02); padFoot(ctx, -0.36, 0.0, 0.05);
   }
+  // hub with side brace plates
+  fillPoly(ctx, [-0.1, 0.2, 0.1, 0.2, 0.08, 0.36, -0.08, 0.36], SC.leg, C.rim, 0.006);
+  ctx.strokeStyle = SC.legD; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.arc(0.0, 0.32, 0.09, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  knuckle(ctx, -0.05, 0.27, 0.022); knuckle(ctx, 0.05, 0.27, 0.022);
+  ctx.fillStyle = 'rgba(80,120,160,0.5)'; ctx.fillRect(-0.02, 0.22, 0.02, 0.08);
+  // column and collar
+  fillRR(ctx, -0.035, 0.34, 0.07, heavy ? 0.13 : 0.15, 0.012, SC.dark, C.rim, 0.006);
+  ctx.beginPath(); ctx.ellipse(0, heavy ? 0.47 : 0.48, 0.085, 0.022, 0, 0, TAU); ctx.fillStyle = SC.mid; ctx.fill(); ctx.strokeStyle = C.rim; ctx.lineWidth = 0.006; ctx.stroke();
+  ctx.restore();
 }
 function drawSentryHead(ctx, heavy, s) {
   const lens = !s.active ? '#3a3a3a' : s.locked ? '#ff2a1f' : '#ff6a3a';
+  const drum = (x0, x1, y0, y1) => {
+    fillRR(ctx, x0, y0, x1 - x0, y1 - y0, 0.04, SC.drum, C.rim, 0.008);
+    fillRR(ctx, x0, y0, x1 - x0, (y1 - y0) * 0.25, 0.03, SC.drumD);
+    line(ctx, x0 + 0.01, y0 + (y1 - y0) * 0.55, x1 - 0.01, y0 + (y1 - y0) * 0.55, 'rgba(0,0,0,0.3)', 0.008);
+    line(ctx, x0 + 0.02, y1 - 0.025, x1 - 0.02, y1 - 0.025, 'rgba(255,255,255,0.18)', 0.008);
+    // top cap with the vent hole
+    ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, y1, (x1 - x0) * 0.42, 0.028, 0, 0, TAU); ctx.fillStyle = SC.drumL; ctx.fill(); ctx.strokeStyle = C.rim; ctx.lineWidth = 0.006; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, y1 + 0.004, (x1 - x0) * 0.1, 0.01, 0, 0, TAU); ctx.fillStyle = '#15171a'; ctx.fill();
+    for (let i = 0; i < 4; i++) fillPoly(ctx, [x0 + i * (x1 - x0) / 4, y0, x0 + (i + 0.5) * (x1 - x0) / 4, y0, x0 + (i + 0.8) * (x1 - x0) / 4, y0 + 0.03, x0 + (i + 0.3) * (x1 - x0) / 4, y0 + 0.03], i % 2 ? SC.dark : SC.hz);
+  };
   if (!heavy) {
-    // squat housing with one long barrel
-    fillRR(ctx, 0.13, -0.028, 0.37, 0.056, 0.012, '#2a2e34', C.rim);
-    fillRR(ctx, 0.46, -0.035, 0.08, 0.07, 0.01, '#1b1d20', C.rim);
-    for (let i = 0; i < 3; i++) fillRR(ctx, 0.47 + i * 0.022, -0.036, 0.01, 0.072, 0.002, '#0d0e10');
-    fillRR(ctx, 0.15, -0.035, 0.12, 0.07, 0.015, '#3a3f46');
-    fillRR(ctx, -0.19, -0.1, 0.36, 0.22, 0.05, '#5a6069', C.rim);
-    fillRR(ctx, -0.19, -0.1, 0.36, 0.07, 0.03, '#4a4f57');
-    fillPoly(ctx, [-0.19, 0.03, -0.12, 0.1, -0.06, 0.1, -0.13, 0.03], '#f2c230');
-    fillPoly(ctx, [-0.05, 0.03, 0.02, 0.1, 0.08, 0.1, 0.01, 0.03], '#f2c230');
-    fillRR(ctx, -0.17, -0.17, 0.16, 0.09, 0.02, '#3d4a2f', C.rim);
-    line(ctx, -0.15, -0.125, -0.03, -0.125, 'rgba(0,0,0,0.4)', 0.01);
-    fillCircle(ctx, 0.08, 0.085, 0.038, '#15171a', C.rim);
-    fillCircle(ctx, 0.08, 0.085, 0.022, lens);
-    fillCircle(ctx, 0.073, 0.092, 0.007, 'rgba(255,255,255,0.7)');
-    fillCircle(ctx, -0.02, 0.0, 0.025, '#2a2e34');
-    if (s.flash) glow(ctx, 0.56, 0, 0.2, '255,200,120', 0.8);
+    // squat drum, front gun box, one short barrel
+    drum(-0.22, 0.06, -0.08, 0.12);
+    fillRR(ctx, 0.0, -0.085, 0.2, 0.17, 0.02, SC.dark, C.rim, 0.008);
+    fillRR(ctx, 0.12, -0.065, 0.07, 0.13, 0.01, '#6a2a22');
+    fillRR(ctx, 0.18, -0.045, 0.13, 0.09, 0.02, '#23272c', C.rim, 0.006);
+    fillRR(ctx, 0.3, -0.055, 0.05, 0.11, 0.015, SC.mid, C.rim, 0.006);
+    fillCircle(ctx, 0.35, 0.0, 0.03, '#0d0e10');
+    fillCircle(ctx, 0.15, -0.045, 0.016, '#15171a'); fillCircle(ctx, 0.15, -0.045, 0.01, lens);
+    fillCircle(ctx, 0.08, 0.05, 0.026, '#15171a', C.rim, 0.004); fillCircle(ctx, 0.08, 0.05, 0.015, lens);
+    fillPoly(ctx, [-0.07, -0.03, -0.01, -0.03, 0.0, 0.03, -0.06, 0.03], SC.dark, C.rim, 0.004);
+    fillCircle(ctx, -0.03, 0.0, 0.02, '#8a9099');
+    fillRR(ctx, -0.02, -0.15, 0.06, 0.07, 0.015, SC.dark);
+    if (s.flash) glow(ctx, 0.38, 0, 0.2, '255,200,120', 0.8);
   } else {
-    // armoured housing, twin rotary guns and a rocket box on top
-    const drawGun = (y) => {
-      fillRR(ctx, 0.14, y - 0.055, 0.12, 0.11, 0.02, '#2a2e34', C.rim);
+    // ammo-belt loops behind the guns
+    for (const y of [0.115, -0.115]) {
+      ctx.strokeStyle = '#3c4236'; ctx.lineWidth = 0.045;
+      ctx.beginPath(); ctx.ellipse(0.0, y - 0.05, 0.2, 0.16, 0.25, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 0.045; ctx.setLineDash([0.008, 0.018]);
+      ctx.beginPath(); ctx.ellipse(0.0, y - 0.05, 0.2, 0.16, 0.25, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    drum(-0.24, 0.12, -0.18, 0.12);
+    // yoke and the two rotary guns
+    fillRR(ctx, 0.08, -0.16, 0.06, 0.32, 0.015, SC.dark, C.rim, 0.006);
+    const gun = (y) => {
+      fillRR(ctx, 0.1, y - 0.05, 0.18, 0.1, 0.02, SC.dark, C.rim, 0.006);
       for (let k = 0; k < 3; k++) {
-        const ph = s.rot + k * TAU / 3;
-        const yy = y + Math.sin(ph) * 0.03;
-        fillRR(ctx, 0.24, yy - 0.011, 0.4, 0.022, 0.006, Math.cos(ph) > 0 ? '#8f969e' : '#5d636b');
+        const ph = s.rot + k * TAU / 3, yy = y + Math.sin(ph) * 0.028;
+        fillRR(ctx, 0.27, yy - 0.01, 0.37, 0.02, 0.006, Math.cos(ph) > 0 ? '#7e858e' : '#4f555d');
       }
-      fillRR(ctx, 0.38, y - 0.05, 0.035, 0.1, 0.008, '#1b1d20'); fillRR(ctx, 0.58, y - 0.05, 0.035, 0.1, 0.008, '#1b1d20');
+      fillRR(ctx, 0.4, y - 0.048, 0.03, 0.096, 0.008, '#1b1d20'); fillRR(ctx, 0.6, y - 0.048, 0.03, 0.096, 0.008, '#1b1d20');
       if (s.spin > 0.3) glow(ctx, 0.5, y, 0.12, '255,120,60', s.spin * 0.12);
     };
-    drawGun(0.115); drawGun(-0.115);
-    fillRR(ctx, -0.26, -0.18, 0.5, 0.36, 0.06, '#565c65', C.rim);
-    fillPoly(ctx, [-0.26, -0.18, 0.24, -0.18, 0.18, -0.08, -0.2, -0.08], '#474c54');
-    for (let i = 0; i < 5; i++) fillPoly(ctx, [-0.24 + i * 0.1, 0.1, -0.19 + i * 0.1, 0.1, -0.14 + i * 0.1, 0.16, -0.19 + i * 0.1, 0.16], i % 2 ? '#1c1e21' : '#f2c230');
-    for (const [x, y] of [[-0.21, -0.13], [0.19, -0.13], [-0.21, 0.05], [0.19, 0.05]]) fillCircle(ctx, x, y, 0.012, '#8a9099');
-    // ammo belts
-    ctx.strokeStyle = C.brass; ctx.lineWidth = 0.025; ctx.setLineDash([0.012, 0.01]);
-    ctx.beginPath(); ctx.moveTo(-0.1, -0.18); ctx.quadraticCurveTo(-0.05, -0.32, 0.18, -0.16); ctx.stroke(); ctx.setLineDash([]);
-    fillCircle(ctx, 0.17, 0.0, 0.045, '#15171a', C.rim);
-    fillCircle(ctx, 0.17, 0.0, 0.027, lens);
-    fillCircle(ctx, 0.162, 0.008, 0.008, 'rgba(255,255,255,0.7)');
-    // rocket pod
-    fillRR(ctx, -0.13, 0.185, 0.36, 0.17, 0.03, '#4a5a3a', C.rim);
-    for (let i = 0; i < 4; i++) line(ctx, -0.1, 0.2 + i * 0.04, 0.2, 0.2 + i * 0.04, 'rgba(0,0,0,0.3)', 0.008);
+    gun(0.115); gun(-0.115);
+    fillCircle(ctx, 0.17, 0.0, 0.04, '#15171a', C.rim); fillCircle(ctx, 0.17, 0.0, 0.024, lens);
+    // mast and rocket box
+    legSeg(ctx, -0.12, 0.12, -0.08, 0.3, 0.06, SC.dark);
+    fillRR(ctx, -0.2, 0.28, 0.34, 0.2, 0.03, SC.pod, C.rim, 0.008);
+    fillRR(ctx, 0.08, 0.28, 0.08, 0.2, 0.02, '#4a5a3a', C.rim, 0.006);
     const loaded = s.pod ? s.pod.loaded : 4;
     for (let i = 0; i < 4; i++) {
-      const ty = 0.21 + (i % 2) * 0.06 + (i > 1 ? 0.0 : 0), tx = 0.2 + Math.floor(i / 2) * 0.03;
-      fillCircle(ctx, tx, ty + (i > 1 ? 0.03 : 0), 0.022, '#15171a');
-      if (i < loaded) fillCircle(ctx, tx, ty + (i > 1 ? 0.03 : 0), 0.013, '#c23b3b');
+      const tx = 0.105 + (i % 2) * 0.03, ty = 0.33 + Math.floor(i / 2) * 0.09;
+      fillCircle(ctx, tx, ty, 0.026, '#15171a', C.rim, 0.004);
+      if (i < loaded) fillCircle(ctx, tx, ty, 0.014, '#c23b3b');
     }
-    fillRR(ctx, -0.05, 0.16, 0.1, 0.03, 0.01, '#2a2e34');
-    if (s.flash) glow(ctx, 0.66, 0.115, 0.16, '255,200,120', 0.8), glow(ctx, 0.66, -0.115, 0.16, '255,200,120', 0.8);
+    fillRR(ctx, -0.17, 0.42, 0.1, 0.04, 0.008, '#e9e4d2'); fillPoly(ctx, [-0.16, 0.425, -0.14, 0.455, -0.12, 0.425], SC.hz);
+    // cables
+    ctx.strokeStyle = SC.cable; ctx.lineWidth = 0.014;
+    ctx.beginPath(); ctx.moveTo(-0.15, 0.3); ctx.bezierCurveTo(-0.38, 0.25, -0.3, 0.05, -0.2, 0.0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0.0, 0.29); ctx.bezierCurveTo(0.05, 0.2, 0.22, 0.24, 0.24, 0.16); ctx.stroke();
+    if (s.flash) { glow(ctx, 0.66, 0.115, 0.16, '255,200,120', 0.8); glow(ctx, 0.66, -0.115, 0.16, '255,200,120', 0.8); }
   }
 }
 const Turret = function (x, y, flip) { return new Sentry('light', x, y, flip); };
 
 defItem({ id: 'turret', name: 'Sentry Gun', desc: 'Squat single-barrel sentry. Slow, deliberate shots after a short lock-on. Activate to toggle.', cat: 'misc',
-  spawn: (x, y, f) => new Sentry('light', x, y, f), bb: [-0.4, 0, 0.6, 0.72],
-  icon(ctx) { drawSentryBase(ctx, false); ctx.save(); ctx.translate(0, 0.52); drawSentryHead(ctx, false, { rot: 0, active: true, locked: true, spin: 0 }); ctx.restore(); },
+  spawn: (x, y, f) => new Sentry('light', x, y, f), bb: [-0.4, 0, 0.45, 0.68],
+  icon(ctx) { drawSentryBase(ctx, false); ctx.save(); ctx.translate(0, 0.5); drawSentryHead(ctx, false, { rot: 0, active: true, locked: true, spin: 0 }); ctx.restore(); },
   ghost(ctx, flip) { ctx.save(); if (flip) ctx.scale(-1, 1); this.icon(ctx); ctx.restore(); } });
 defItem({ id: 'heavyturret', name: 'Heavy Sentry', desc: 'Twin rotary guns at SMG rate and a four-rocket pod that fires salvos, then reloads. Activate to toggle.', cat: 'misc',
-  spawn: (x, y, f) => new Sentry('heavy', x, y, f), bb: [-0.55, 0, 0.72, 1.15],
-  icon(ctx) { drawSentryBase(ctx, true); ctx.save(); ctx.translate(0, 0.78); drawSentryHead(ctx, true, { rot: 0.4, active: true, locked: true, spin: 0, pod: { loaded: 4 } }); ctx.restore(); },
+  spawn: (x, y, f) => new Sentry('heavy', x, y, f), bb: [-0.55, 0, 0.72, 1.22],
+  icon(ctx) { drawSentryBase(ctx, true); ctx.save(); ctx.translate(0, 0.71); drawSentryHead(ctx, true, { rot: 0.4, active: true, locked: true, spin: 0, pod: { loaded: 4 } }); ctx.restore(); },
   ghost(ctx, flip) { ctx.save(); if (flip) ctx.scale(-1, 1); this.icon(ctx); ctx.restore(); } });

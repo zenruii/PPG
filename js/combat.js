@@ -129,7 +129,7 @@ const Combat = (() => {
     if (wud.impales.length >= 3 || wud.impales.some((i) => i.tb === tb)) return;
     if (impales.length > 60) return;
     const j = G.world.createJoint(new PL.PrismaticJoint({
-      enableLimit: true, lowerTranslation: -0.045, upperTranslation: d.depth,
+      enableLimit: true, lowerTranslation: d.barbed ? -0.004 : -0.045, upperTranslation: d.depth,
       enableMotor: true, maxMotorForce: d.friction || 600, motorSpeed: 0, collideConnected: false,
     }, tb, wb, p, ax));
     const rec = { j, wb, tb, d, t: G.time, part: tb.getUserData().part, depth: 0, exited: false };
@@ -255,7 +255,8 @@ const Combat = (() => {
       const ox = p.x, oy = p.y;
       p.vy -= (p.grav || 0) * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
-      if (Math.random() < 0.5) addP({ type: 'glow', x: ox, y: oy, vx: 0, vy: 0, life: 0.2, size: p.size * 0.8, col: p.col });
+      if (Math.random() < 0.5) addP({ type: 'glow', x: ox, y: oy, vx: 0, vy: 0, life: p.trail || 0.2, size: p.size * 0.8, col: p.col });
+      if (p.update) p.update(p, dt);
       const h = p.life > 0 ? rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => fx.getBody() !== p.src) : null;
       if (h || p.life <= 0) {
         projectiles.splice(i, 1);
@@ -265,14 +266,21 @@ const Combat = (() => {
         if (h.body.isDynamic()) h.body.applyLinearImpulse(v2(d.x * p.knock, d.y * p.knock), h.p, true);
         for (let k = 0; k < 10; k++) addP({ type: 'glow', x: h.p.x, y: h.p.y, vx: h.n.x * rand(0, 3) + rand(-1.5, 1.5), vy: h.n.y * rand(0, 3) + rand(-1.5, 1.5), life: rand(0.2, 0.5), size: rand(0.03, 0.07), col: p.col });
         G.lights.push({ x: h.p.x, y: h.p.y, r: 1.2, col: p.col, a: 0.6, life: 0.12, max: 0.12 });
-        if (ud.part) {
+        if (p.onHit) p.onHit(h, d, ud);
+        if (p.splash) explode(h.p.x - d.x * 0.05, h.p.y - d.y * 0.05, p.splash);
+        if (p.onHit && p.noDefault) continue;
+        if (ud.part && p.cut) {
+          // a cutting bolt slices rather than burns a hole
+          ud.ent.cutHit(ud.part, h.p, d, p.cut, { energy: true });
+          Sound.play('energy_hit', 0.6);
+        } else if (ud.part) {
           ud.ent.hurt(ud.part, p.dmg, 'energy');
           const w = ud.ent.addWound(ud.part, h.p, h.n, 0.022, 0.08, 'entry');
           if (w) w.burnt = true;
           ud.part.char = Math.min(1, ud.part.char + 0.08);
           ud.ent.addBurn(ud.part, h.p, 2.4, 0.035);
           if (Math.random() < 0.18) ud.ent.ignitePart(ud.part, 4);
-          ud.ent.log('Plasma burn · ' + ud.part.label);
+          ud.ent.log((p.label || 'Plasma burn') + ' · ' + ud.part.label);
           if (ud.part.n === 'head' && p.dmg > 20) ud.ent.brain -= 25;
           Sound.play('energy_hit', 0.5);
         } else {
@@ -397,7 +405,7 @@ const Combat = (() => {
       const r = impales[i];
       if (r.j._dead || r.wb._dead || r.tb._dead) { impales.splice(i, 1); const wud = r.wb.getUserData(); if (wud && wud.impales) wud.impales = wud.impales.filter((q) => q !== r); continue; }
       const t = r.j.getJointTranslation();
-      if (t < -0.035 && G.time - r.t > 0.05) { unimpale(r, false); continue; }
+      if (!r.d.barbed && t < -0.035 && G.time - r.t > 0.05) { unimpale(r, false); continue; }
       if (t > r.depth + 0.015) {
         // the blade is being driven deeper: tissue damage scales with distance travelled
         const dd = t - r.depth;

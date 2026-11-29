@@ -197,6 +197,7 @@ function render(frameDt) {
   drawParticles(ctx);
   drawProjectiles(ctx);
   drawTracers(ctx);
+  if (typeof drawArcs === 'function') drawArcs(ctx, frameDt);
   Input.drawOverlay(ctx);
 
   // lights add up on the dark void; on the light background they are toned down

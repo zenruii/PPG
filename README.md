@@ -47,13 +47,13 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 
 Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy to open its stats: vitals, a body map, injury counts and current conditions.
 
-**Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, baseball bat, crowbar, chainsaw.
+**Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, thunder hammer, baseball bat, crowbar, chainsaw, chainsword, shuriken.
 
-**Firearms.** Pistol, .44 revolver, SMG, assault rifle, lever-action rifle, pump shotgun, double-barrel shotgun, .50 cal sniper, minigun (spin-up), crossbow (pins targets), harpoon gun (tethered; hold Use to reel in), taser (makes the target convulse), flamethrower.
+**Firearms.** Pistol, .44 revolver, SMG, assault rifle, lever-action rifle, pump shotgun, double-barrel shotgun, .50 cal sniper, minigun (spin-up), crossbow (pins targets), compound bow (hold to draw), flare gun, harpoon gun (tethered; hold Use to reel in), taser (makes the target convulse), flamethrower.
 
 **Explosives.** Frag grenade (shrapnel), C4 (sticky, timed), landmine, claymore (directional, tripped by anyone in front), RPG, explosive barrel and fuel pump (chain reactions), Molotov.
 
-**Sci-fi.** Energy sword, laser sword, plasma grenade (sticky), singularity grenade (black hole), railgun, plasma rifle, gravity gun.
+**Sci-fi.** Energy sword, laser sword, twin laser staff, plasma grenade (sticky), singularity grenade (black hole), railgun, plasma rifle, plasma cutter (slices limbs), ray gun, plasma cannon (charged orb that zaps everything nearby), tesla gun (chain lightning), freeze ray (frozen dummies shatter), gravity gun.
 
 **Gadgets.** Life syringe (heals and revives), adrenaline, sedative, hanging lamp, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
 

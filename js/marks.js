@@ -200,6 +200,13 @@ Object.assign(Dummy.prototype, {
         }
       }
     }
+    if (this.frozen > 0 || this.frost > 0.05) {
+      // frost crust and ice glints
+      const k = this.frozen > 0 ? 1 : this.frost;
+      ctx.fillStyle = `rgba(225,242,255,${0.25 * k})`; ctx.fillRect(-d.hw - 0.01, -d.hh - 0.01, d.hw * 2 + 0.02, d.hh * 2 + 0.02);
+      ctx.fillStyle = `rgba(255,255,255,${0.8 * k})`;
+      for (let i = 0; i < 6; i++) ctx.fillRect((hash(p.n.length, i) - 0.5) * d.hw * 1.8, (hash(p.n.length, i + 6) - 0.5) * d.hh * 1.8, 0.012, 0.012);
+    }
     if (p.n === 'head' && p.broken) blob(ctx, -f * 0.03, 0.05, 0.05, 0.04, '40,36,48', 0.45);
     // blood soaking around wounds and running downward
     for (const w of p.wounds) {

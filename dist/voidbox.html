@@ -1010,6 +1010,7 @@ function render(frameDt) {
   drawParticles(ctx);
   drawProjectiles(ctx);
   drawTracers(ctx);
+  if (typeof drawArcs === 'function') drawArcs(ctx, frameDt);
   Input.drawOverlay(ctx);
 
   // lights add up on the dark void; on the light background they are toned down
@@ -1410,7 +1411,7 @@ class Dummy extends Entity {
     for (const p of this.partList) {
       for (const w of p.wounds) {
         if (w.bleed <= 0.002) continue;
-        const b = w.bleed * pump * (w.plug ? 0.25 : 1);
+        const b = w.bleed * pump * (w.plug ? 0.25 : 1) * (this.frozen > 0 ? 0 : 1);
         bleed += b;
         this.bleedMark(p, w, b, dt);
         if (!w.internal) {
@@ -1563,6 +1564,14 @@ class Dummy extends Entity {
     const airborne = hipH > 1.7;
     this.airT = airborne ? this.airT + dt : 0;
 
+    if (this.frozen > 0) {
+      // frozen solid: every joint locks, the body is a statue
+      this.frozen -= dt;
+      this.state = 'fallen'; this.fallenT = 0;
+      for (const p of this.partList) { const j = p.joint; if (j && !j._dead) { j.setMotorSpeed(0); j.setMaxMotorTorque(5000); } }
+      if (this.frozen <= 0) { this.frozen = 0; this.log('Thawed'); }
+      return;
+    }
     if (!this.alive) {
       this.state = 'fallen';
       if (this.deadT < 1.6) this.spasm(dt); else this.limp(this.deadT < 3 ? 3 : 1.4);
@@ -1769,6 +1778,13 @@ class Dummy extends Entity {
     }
   }
 
+  /* freeze ray: frost builds up, then the dummy freezes solid */
+  chill(amt) {
+    this.frost = Math.min(1.2, (this.frost || 0) + amt);
+    for (const p of this.partList) if (p.burning > 0) p.burning = Math.max(0, p.burning - amt * 20);
+    if (this.frost >= 1 && !(this.frozen > 0)) { this.frozen = 12; this.frost = 0; this.log('Frozen solid'); Sound.play('glass', 0.5); }
+  }
+
   /* electrocution: every muscle locks and jerks */
   tase(sec, pt) {
     if (!this.alive) return;
@@ -1935,6 +1951,7 @@ class Dummy extends Entity {
 
   impact(p, eff, dv, J, other, pt) {
     if (p.detached && p.kind !== 'head') return;
+    if (this.frozen > 0 && eff > 7 && p.d.sever && p.n !== 'chest' && Math.random() < 0.75) { this.sever(p, { ice: true }); return; }
     if (eff > 4.5) this.addBruise(p, pt, clamp((eff - 4.5) / 9, 0.08, 1));
     if (p.n === 'head') {
       if (eff > 6) {
@@ -1992,7 +2009,7 @@ class Dummy extends Entity {
     const mark = (q) => { q.detached = true; for (const c of q.children) mark(c); };
     mark(p);
     const par = p.parent;
-    const bleed = o.cauterize ? 0.15 : (p.n === 'head' ? 7 : p.kind === 'leg' ? 6 : 4.5);
+    const bleed = o.ice ? 0 : o.cauterize ? 0.15 : (p.n === 'head' ? 7 : p.kind === 'leg' ? 6 : 4.5);
     const pp = par.body.getPosition(), cp = p.body.getPosition();
     const nPar = v2(a.x - pp.x, a.y - pp.y), nCh = v2(a.x - cp.x, a.y - cp.y);
     const lenP = Math.hypot(nPar.x, nPar.y) || 1, lenC = Math.hypot(nCh.x, nCh.y) || 1;
@@ -2000,9 +2017,12 @@ class Dummy extends Entity {
     const r = Math.min(p.d.hw || p.d.r * 0.6, 0.07);
     const w1 = this.addWound(par, a, nPar, r, bleed, 'stump');
     const w2 = this.addWound(p, a, nCh, r, bleed * 0.5, 'stump');
-    if (w1) { w1.cut = !!o.cauterize; w1.clot = 120; }
-    if (w2) { w2.cut = !!o.cauterize; w2.clot = 30; }
-    if (!o.cauterize) {
+    if (w1) { w1.cut = !!o.cauterize; w1.ice = !!o.ice; w1.clot = 120; }
+    if (w2) { w2.cut = !!o.cauterize; w2.ice = !!o.ice; w2.clot = 30; }
+    if (o.ice) {
+      debrisBurst(a.x, a.y, nPar.x, nPar.y, 22, 'rgba(200,235,255,0.9)', 3.5, 0.035);
+      Sound.play('glass', 0.9);
+    } else if (!o.cauterize) {
       bloodSpray(a.x, a.y, nPar.x, nPar.y, 22, 3.5, 0.7, 1.3);
       bloodSpray(a.x, a.y, nCh.x, nCh.y, 12, 2.5, 0.8, 1.2);
     } else {
@@ -2010,9 +2030,9 @@ class Dummy extends Entity {
     }
     if (this.alive) this.pain += 90;
     this.stun = Math.max(this.stun, 1.5);
-    const nice = p.n === 'head' ? 'Decapitated' : p.n === 'abdomen' ? 'Severed at the waist' : 'Lost ' + p.label;
+    const nice = o.ice ? 'Shattered · ' + p.label : p.n === 'head' ? 'Decapitated' : p.n === 'abdomen' ? 'Severed at the waist' : 'Lost ' + p.label;
     this.log(nice);
-    Sound.play(o.cauterize ? 'energy_hit' : 'slice', 1);
+    if (!o.ice) Sound.play(o.cauterize ? 'energy_hit' : 'slice', 1);
     Sound.play('bone', 0.6);
     if (p.n === 'head') this.die('Decapitated');
     if (p.n === 'abdomen') this.die('Cut in half');
@@ -2164,7 +2184,7 @@ class Dummy extends Entity {
   heal() {
     const revivable = !this.parts.head.detached && !this.parts.abdomen.detached;
     this.blood = 100; this.brain = 100; this.pain = 0; this.koTimer = 0; this.stun = 0; this.sedated = 0;
-    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false; this.tased = 0;
+    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false; this.tased = 0; this.frozen = 0; this.frost = 0;
     this.counts = { gunshot: 0, stab: 0, cut: 0, shrapnel: 0, blunt: 0 };
     this.clearMarks();
     for (const p of this.partList) {
@@ -2188,6 +2208,7 @@ class Dummy extends Entity {
     let base = p.d.layer === 0 || p.d.layer === 1 ? SKIN.back : p.d.layer === 2 ? SKIN.mid : p.n === 'head' ? SKIN.head : SKIN.front;
     if (!this.alive) base = mixColor(base, SKIN.dead, clamp(this.deadT / 30, 0, 0.6));
     if (p.char > 0) base = mixColor(base, SKIN.char, p.char * 0.55);
+    if (this.frozen > 0) base = mixColor(base, '#c4e6ff', 0.6);
     return base;
   }
 
@@ -2333,9 +2354,9 @@ function drawWound(ctx, w) {
     case 'stump': {
       const a = Math.atan2(w.ny, w.nx);
       ctx.rotate(a);
-      ctx.fillStyle = w.cut ? '#2a1a14' : BLOOD_DARK;
+      ctx.fillStyle = w.ice ? '#7fb8dc' : w.cut ? '#2a1a14' : BLOOD_DARK;
       ctx.beginPath(); ctx.ellipse(0, 0, w.r * 0.5, w.r * 1.15, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = w.cut ? '#ff8a3a' : '#7d1fae';
+      ctx.fillStyle = w.ice ? '#e4f5ff' : w.cut ? '#ff8a3a' : '#7d1fae';
       ctx.beginPath(); ctx.ellipse(0.004, 0, w.r * 0.28, w.r * 0.95, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#ece4dc';
       ctx.beginPath(); ctx.arc(0.006, 0, w.r * 0.32, 0, TAU); ctx.fill();
@@ -2564,6 +2585,13 @@ Object.assign(Dummy.prototype, {
         }
       }
     }
+    if (this.frozen > 0 || this.frost > 0.05) {
+      // frost crust and ice glints
+      const k = this.frozen > 0 ? 1 : this.frost;
+      ctx.fillStyle = `rgba(225,242,255,${0.25 * k})`; ctx.fillRect(-d.hw - 0.01, -d.hh - 0.01, d.hw * 2 + 0.02, d.hh * 2 + 0.02);
+      ctx.fillStyle = `rgba(255,255,255,${0.8 * k})`;
+      for (let i = 0; i < 6; i++) ctx.fillRect((hash(p.n.length, i) - 0.5) * d.hw * 1.8, (hash(p.n.length, i + 6) - 0.5) * d.hh * 1.8, 0.012, 0.012);
+    }
     if (p.n === 'head' && p.broken) blob(ctx, -f * 0.03, 0.05, 0.05, 0.04, '40,36,48', 0.45);
     // blood soaking around wounds and running downward
     for (const w of p.wounds) {
@@ -2733,7 +2761,7 @@ const Combat = (() => {
     if (wud.impales.length >= 3 || wud.impales.some((i) => i.tb === tb)) return;
     if (impales.length > 60) return;
     const j = G.world.createJoint(new PL.PrismaticJoint({
-      enableLimit: true, lowerTranslation: -0.045, upperTranslation: d.depth,
+      enableLimit: true, lowerTranslation: d.barbed ? -0.004 : -0.045, upperTranslation: d.depth,
       enableMotor: true, maxMotorForce: d.friction || 600, motorSpeed: 0, collideConnected: false,
     }, tb, wb, p, ax));
     const rec = { j, wb, tb, d, t: G.time, part: tb.getUserData().part, depth: 0, exited: false };
@@ -2859,7 +2887,8 @@ const Combat = (() => {
       const ox = p.x, oy = p.y;
       p.vy -= (p.grav || 0) * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
-      if (Math.random() < 0.5) addP({ type: 'glow', x: ox, y: oy, vx: 0, vy: 0, life: 0.2, size: p.size * 0.8, col: p.col });
+      if (Math.random() < 0.5) addP({ type: 'glow', x: ox, y: oy, vx: 0, vy: 0, life: p.trail || 0.2, size: p.size * 0.8, col: p.col });
+      if (p.update) p.update(p, dt);
       const h = p.life > 0 ? rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => fx.getBody() !== p.src) : null;
       if (h || p.life <= 0) {
         projectiles.splice(i, 1);
@@ -2869,14 +2898,21 @@ const Combat = (() => {
         if (h.body.isDynamic()) h.body.applyLinearImpulse(v2(d.x * p.knock, d.y * p.knock), h.p, true);
         for (let k = 0; k < 10; k++) addP({ type: 'glow', x: h.p.x, y: h.p.y, vx: h.n.x * rand(0, 3) + rand(-1.5, 1.5), vy: h.n.y * rand(0, 3) + rand(-1.5, 1.5), life: rand(0.2, 0.5), size: rand(0.03, 0.07), col: p.col });
         G.lights.push({ x: h.p.x, y: h.p.y, r: 1.2, col: p.col, a: 0.6, life: 0.12, max: 0.12 });
-        if (ud.part) {
+        if (p.onHit) p.onHit(h, d, ud);
+        if (p.splash) explode(h.p.x - d.x * 0.05, h.p.y - d.y * 0.05, p.splash);
+        if (p.onHit && p.noDefault) continue;
+        if (ud.part && p.cut) {
+          // a cutting bolt slices rather than burns a hole
+          ud.ent.cutHit(ud.part, h.p, d, p.cut, { energy: true });
+          Sound.play('energy_hit', 0.6);
+        } else if (ud.part) {
           ud.ent.hurt(ud.part, p.dmg, 'energy');
           const w = ud.ent.addWound(ud.part, h.p, h.n, 0.022, 0.08, 'entry');
           if (w) w.burnt = true;
           ud.part.char = Math.min(1, ud.part.char + 0.08);
           ud.ent.addBurn(ud.part, h.p, 2.4, 0.035);
           if (Math.random() < 0.18) ud.ent.ignitePart(ud.part, 4);
-          ud.ent.log('Plasma burn · ' + ud.part.label);
+          ud.ent.log((p.label || 'Plasma burn') + ' · ' + ud.part.label);
           if (ud.part.n === 'head' && p.dmg > 20) ud.ent.brain -= 25;
           Sound.play('energy_hit', 0.5);
         } else {
@@ -3001,7 +3037,7 @@ const Combat = (() => {
       const r = impales[i];
       if (r.j._dead || r.wb._dead || r.tb._dead) { impales.splice(i, 1); const wud = r.wb.getUserData(); if (wud && wud.impales) wud.impales = wud.impales.filter((q) => q !== r); continue; }
       const t = r.j.getJointTranslation();
-      if (t < -0.035 && G.time - r.t > 0.05) { unimpale(r, false); continue; }
+      if (!r.d.barbed && t < -0.035 && G.time - r.t > 0.05) { unimpale(r, false); continue; }
       if (t > r.depth + 0.015) {
         // the blade is being driven deeper: tissue damage scales with distance travelled
         const dd = t - r.depth;
@@ -4719,7 +4755,7 @@ defItem({
 /* harpoon gun: the harpoon stays tethered; hold Use to reel in */
 defItem({
   id: 'harpoon', name: 'Harpoon', hidden: true, cat: 'guns', mat: 'metal', mass: 0.6, bullet: true, life: 120, noSheen: true,
-  fix: [{ box: [0.32, 0.012, -0.05, 0] }, { poly: [[0.27, 0.025], [0.38, 0], [0.27, -0.025]], ud: { sharp: 'tip', stab: 7, thr: 2.5, depth: 0.32, friction: 900, breakF: 14000 } }],
+  fix: [{ box: [0.32, 0.012, -0.05, 0] }, { poly: [[0.27, 0.025], [0.38, 0], [0.27, -0.025]], ud: { sharp: 'tip', stab: 7, thr: 2.5, depth: 0.32, friction: 900, breakF: 16000, barbed: true } }],
   update(it) { const b = it.body, v = b.getLinearVelocity(); if (v.length() > 6 && !(b.getUserData().impales || []).length) { const err = angNorm(Math.atan2(v.y, v.x) - b.getAngle()); b.setAngularVelocity(b.getAngularVelocity() * 0.9 + err * 1.8); } },
   draw(ctx) {
     line(ctx, -0.37, 0, 0.28, 0, '#8a9099', 0.022);
@@ -4729,7 +4765,7 @@ defItem({
   },
 });
 defItem({
-  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Hold Use afterwards to reel the catch in.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
+  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Press and hold Use again to reel the catch in.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
   fix: [{ box: [0.36, 0.035, 0.08, 0.04] }, { box: [0.03, 0.07, -0.08, -0.05] }, { box: [0.16, 0.04, -0.4, 0.02], mat: 'wood' }],
   init(it) { it.st.loaded = true; },
   activate(it) {
@@ -4743,12 +4779,13 @@ defItem({
       it.st.harpoon = h;
       it.st.rope = makeRope(it.body, h.body, m, h.body.getWorldPoint(v2(-0.36, 0)), 14, false);
       Sound.play('crossbow', 1); Sound.play('rocket', 0.3);
+      it.st.firePress = true; // the press that fired must be released before reeling
       return;
     }
-    it.st.reel = true;
+    if (!it.st.firePress) it.st.reel = true;
   },
-  hold(it) { if (!it.st.loaded) it.st.reel = true; },
-  release(it) { it.st.reel = false; },
+  hold(it) { if (!it.st.loaded && !it.st.firePress) it.st.reel = true; },
+  release(it) { it.st.reel = false; it.st.firePress = false; },
   update(it, dt) {
     const rope = it.st.rope;
     if (!it.st.loaded && (!rope || rope._dead || !it.st.harpoon || it.st.harpoon.dead)) {
@@ -4760,11 +4797,11 @@ defItem({
     if (it.st.reel && rope && !rope._dead) {
       const a = rope.getAnchorA(), bq = rope.getAnchorB();
       const taut = Math.min(rope.getMaxLength(), Math.hypot(a.x - bq.x, a.y - bq.y) + 0.05);
-      const L = Math.max(0.5, taut - dt * 6);
+      const L = Math.max(0.5, taut - dt * 3.5);
       rope.setMaxLength(L);
       const r = G.ropes.find((q) => q.j === rope); if (r) r.len = L;
       if (Math.random() < dt * 20) Sound.play('click', 0.15, 0.05);
-      if (L <= 0.55 && it.st.harpoon) { it.st.harpoon.remove(); }
+      if (L <= 0.55 && it.st.harpoon && !(it.st.harpoon.body.getUserData().impales || []).length) { it.st.harpoon.remove(); }
     }
   },
   draw(ctx, it) {
@@ -4818,6 +4855,463 @@ defItem({
     ctx.fillStyle = C.olive; ctx.fill(); ctx.strokeStyle = C.rim; ctx.lineWidth = 0.006; ctx.stroke();
     fillRR(ctx, -0.035, 0.045, 0.02, 0.03, 0.004, '#2a2d22');
     ctx.save(); ctx.scale(1, -1); ctx.fillStyle = 'rgba(230,225,200,0.8)'; ctx.font = 'bold 0.014px sans-serif'; ctx.fillText('FRONT', 0.005, 0.01); ctx.restore();
+  },
+});
+
+/* ---- js/arsenal2.js ---- */
+'use strict';
+/* ============================================================
+   Arsenal, part two: weapons in the spirit of sci-fi and action
+   classics (all original designs and names).
+   ============================================================ */
+
+/* ---------- lightning arcs (drawn by the renderer each frame) ---------- */
+const Arcs = [];
+function arcFx(x1, y1, x2, y2, col = '170,210,255', life = 0.1, w = 0.022) {
+  if (Arcs.length > 160) Arcs.shift();
+  Arcs.push({ x1, y1, x2, y2, col, life, max: life, w });
+}
+function drawArcs(ctx, dt) {
+  if (!Arcs.length) return;
+  ctx.globalCompositeOperation = THEME.blend;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (let i = Arcs.length - 1; i >= 0; i--) {
+    const a = Arcs[i];
+    a.life -= dt;
+    if (a.life <= 0) { Arcs.splice(i, 1); continue; }
+    const k = a.life / a.max;
+    const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const n = Math.max(4, Math.min(14, Math.round(L / 0.25)));
+    const pts = [];
+    for (let s = 0; s <= n; s++) {
+      const t = s / n, j = s === 0 || s === n ? 0 : (Math.random() - 0.5) * Math.min(0.35, L * 0.18);
+      pts.push([a.x1 + dx * t + nx * j, a.y1 + dy * t + ny * j]);
+    }
+    for (const [w, col] of [[a.w * 3.5, `rgba(${a.col},${0.3 * k})`], [a.w, `rgba(${a.col},${0.9 * k})`], [a.w * 0.4, `rgba(255,255,255,${k})`]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      ctx.beginPath(); pts.forEach(([x, y], s) => (s ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    }
+  }
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+  ctx.globalCompositeOperation = 'source-over';
+}
+function zapDummy(d, part, pt, dmg, tase) {
+  if (!d || d.dead) return;
+  d.hurt(part, dmg, 'energy');
+  if (tase) d.tase(tase, pt);
+  if (pt) d.addBurn(part, pt, 1.4, 0.025);
+  d.log('Electrocuted · ' + part.label);
+}
+
+/* ---------- Freeze Ray: hold to spray a freezing beam ---------- */
+defItem({
+  id: 'freezeray', name: 'Freeze Ray', desc: 'Hold to fire a freezing beam. Frozen dummies turn to statues, and a hard knock shatters their limbs.', cat: 'scifi', mat: 'metal', mass: 3.2, bullet: true,
+  fix: [{ box: [0.26, 0.06, 0.02, 0.03] }, { box: [0.12, 0.03, 0.36, 0.04] }, { box: [0.03, 0.07, -0.1, -0.08] }],
+  activate(it) { it.st.on = 0.1; },
+  hold(it) { it.st.on = 0.1; },
+  update(it, dt) {
+    if (!(it.st.on > 0)) { if (it.hum) { it.hum.stop(); it.hum = null; } return; }
+    it.st.on -= dt;
+    if (!it.hum) it.hum = Sound.hum(220, 0.03);
+    const m = it.wp(0.5, 0.04), f = it.fwd();
+    const far = v2(m.x + f.x * 9, m.y + f.y * 9);
+    const h = rayFirst(m, far, (fx) => fx.getBody() !== it.body);
+    const end = h ? h.p : far;
+    G.beams.push({ x1: m.x, y1: m.y, x2: end.x, y2: end.y, life: 0.04, max: 0.04, col: '160,225,255', w: 0.045 });
+    if (Math.random() < 0.8) addP({ type: 'smoke', x: lerp(m.x, end.x, Math.random()), y: lerp(m.y, end.y, Math.random()), vx: rand(-0.3, 0.3), vy: rand(-0.2, 0.3), life: 0.9, size: 0.07, col: 'rgba(210,240,255,' });
+    if (h) {
+      const ud = h.body.getUserData();
+      if (ud.part) ud.ent.chill(dt * 0.85);
+      if (ud.burning) ud.burning = Math.max(0, ud.burning - dt * 6);
+      if (Math.random() < 0.4) debrisBurst(h.p.x, h.p.y, h.n.x, h.n.y, 1, 'rgba(220,245,255,0.9)', 1.5, 0.02);
+      if (h.body.isDynamic()) { const v = h.body.getLinearVelocity(); h.body.setLinearVelocity(v2(v.x * 0.995, v.y)); }
+    }
+    addLight(m.x, m.y, 0.6, '160,225,255', 0.5);
+  },
+  draw(ctx, it) {
+    fillRR(ctx, -0.13, -0.15, 0.05, 0.12, 0.012, '#2b3038', C.rim);
+    fillRR(ctx, -0.26, -0.03, 0.56, 0.12, 0.05, '#dfe6ec', C.rim);
+    fillRR(ctx, -0.2, 0.09, 0.3, 0.07, 0.03, '#8fd3ff', 'rgba(0,0,0,0.3)', 0.008);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(-0.17, 0.12, 0.08, 0.015);
+    for (let i = 0; i < 4; i++) fillRR(ctx, 0.3 + i * 0.045, -0.01, 0.025, 0.1, 0.008, '#7bb8e0', C.rim);
+    fillRR(ctx, 0.47, 0.0, 0.04, 0.08, 0.01, '#2b3038');
+    fillCircle(ctx, 0.0, 0.03, 0.025, it.st && it.st.on > 0 ? '#e8f8ff' : '#5f9fca');
+  },
+});
+
+/* ---------- Tesla Gun: chain lightning ---------- */
+defItem({
+  id: 'teslagun', name: 'Tesla Gun', desc: 'Hold to throw lightning that jumps from target to target and makes them convulse.', cat: 'scifi', mat: 'metal', mass: 4, bullet: true,
+  fix: [{ box: [0.24, 0.07, 0.0, 0.03] }, { box: [0.1, 0.04, 0.32, 0.04] }, { box: [0.03, 0.07, -0.1, -0.09] }],
+  activate(it) { it.st.on = 0.1; },
+  hold(it) { it.st.on = 0.1; },
+  update(it, dt) {
+    if (!(it.st.on > 0)) { if (it.hum) { it.hum.stop(); it.hum = null; } return; }
+    it.st.on -= dt;
+    if (!it.hum) it.hum = Sound.hum(110, 0.04);
+    it.st.zt = (it.st.zt || 0) - dt;
+    const m = it.wp(0.44, 0.04);
+    addLight(m.x, m.y, 0.9, '170,210,255', 0.6);
+    if (it.st.zt > 0) return;
+    it.st.zt = 0.08;
+    const f = it.fwd(), a0 = Math.atan2(f.y, f.x);
+    let best = null, bd = 7.5;
+    for (const d of G.dummies) {
+      if (d.dead) continue;
+      const c = d.parts.chest.body.getPosition();
+      const dx = c.x - m.x, dy = c.y - m.y, dd = Math.hypot(dx, dy);
+      if (dd > bd || Math.abs(angNorm(Math.atan2(dy, dx) - a0)) > 0.5) continue;
+      const h = rayFirst(m, c, (fx) => fx.getBody() !== it.body);
+      if (h && entOf(h.body) === d) { best = { d, p: h.p, part: h.body.getUserData().part }; bd = dd; }
+    }
+    Sound.play('zap', 0.4, 0.05);
+    if (!best) {
+      const a = a0 + rand(-0.5, 0.5), L = rand(0.6, 2.2);
+      const end = v2(m.x + Math.cos(a) * L, m.y + Math.sin(a) * L);
+      const h = rayFirst(m, end, (fx) => fx.getBody() !== it.body);
+      arcFx(m.x, m.y, h ? h.p.x : end.x, h ? h.p.y : end.y);
+      if (h) sparks(h.p.x, h.p.y, h.n.x, h.n.y, 3, '#bfe4ff', 3);
+      return;
+    }
+    arcFx(m.x, m.y, best.p.x, best.p.y);
+    zapDummy(best.d, best.part, best.p, 3, 0.7);
+    // chain to up to three more dummies nearby
+    const hit = new Set([best.d]);
+    let from = best.d.parts.chest.body.getPosition();
+    for (let k = 0; k < 3; k++) {
+      let nxt = null, nd = 3.2;
+      for (const d of G.dummies) {
+        if (hit.has(d) || d.dead) continue;
+        const c = d.parts.chest.body.getPosition(), dd = Math.hypot(c.x - from.x, c.y - from.y);
+        if (dd < nd) { nd = dd; nxt = d; }
+      }
+      if (!nxt) break;
+      const c = nxt.parts.chest.body.getPosition();
+      arcFx(from.x, from.y, c.x, c.y);
+      zapDummy(nxt, nxt.parts.chest, c, 2.5, 0.7);
+      hit.add(nxt); from = c;
+    }
+  },
+  draw(ctx, it) {
+    fillRR(ctx, -0.125, -0.16, 0.05, 0.12, 0.012, '#4a3526', C.rim);
+    fillRR(ctx, -0.24, -0.04, 0.48, 0.14, 0.03, '#7a5a36', C.rim);
+    for (let i = 0; i < 6; i++) fillRR(ctx, -0.2 + i * 0.07, -0.05, 0.03, 0.16, 0.008, C.brass);
+    fillRR(ctx, 0.22, 0.0, 0.2, 0.08, 0.02, '#3a3e44', C.rim);
+    for (let i = 0; i < 3; i++) { ctx.strokeStyle = '#c87533'; ctx.lineWidth = 0.012; ctx.beginPath(); ctx.ellipse(0.27 + i * 0.05, 0.04, 0.012, 0.055, 0, 0, TAU); ctx.stroke(); }
+    fillCircle(ctx, 0.44, 0.04, 0.035, '#9aa2ac', C.rim);
+    fillCircle(ctx, 0.44, 0.04, 0.018, it.st && it.st.on > 0 ? '#e8f4ff' : '#8fb7e0');
+    fillCircle(ctx, -0.05, 0.13, 0.04, 'rgba(150,200,255,0.55)', '#c9a14a', 0.01);
+  },
+});
+
+/* ---------- Plasma Cutter: a horizontal line of cutting bolts ---------- */
+defItem({
+  id: 'cutter', name: 'Plasma Cutter', desc: 'Mining tool that fires a short line of plasma. Slices limbs off cleanly.', cat: 'scifi', mat: 'metal', mass: 2.4, bullet: true,
+  fix: [{ box: [0.2, 0.07, 0.04, 0.0] }, { box: [0.03, 0.06, -0.06, -0.11] }],
+  activate(it) {
+    if (it.cool > 0) return;
+    it.cool = 0.55;
+    const f = it.fwd(), n = it.body.getWorldVector(v2(0, it.sy));
+    for (const o of [-0.1, 0, 0.1]) {
+      const m = it.wp(0.26, o);
+      Combat.addProjectile({ x: m.x, y: m.y, vx: f.x * 38, vy: f.y * 38, life: 1.2, dmg: 30, cut: 30, knock: 3, size: 0.03, col: '110,190,255', src: it.body, label: 'Plasma cut', trail: 0.12 });
+    }
+    it.body.applyLinearImpulse(v2(-f.x * 1.2, -f.y * 1.2), it.body.getWorldCenter(), true);
+    Sound.play('plasma', 0.8); Sound.play('energy_hit', 0.3);
+    const c = it.wp(0.26, 0); G.lights.push({ x: c.x, y: c.y, r: 1.3, col: '110,190,255', a: 0.6, life: 0.08, max: 0.08 });
+    it.st.shot = G.time;
+  },
+  draw(ctx, it) {
+    fillRR(ctx, -0.085, -0.17, 0.05, 0.12, 0.012, '#2b2d30', C.rim);
+    fillRR(ctx, -0.16, -0.07, 0.4, 0.14, 0.03, '#c8872f', C.rim);
+    fillRR(ctx, -0.16, -0.07, 0.4, 0.04, 0.02, '#8a5a1e');
+    for (const y of [-0.1, 0, 0.1]) { fillRR(ctx, 0.22, y - 0.018, 0.05, 0.036, 0.008, '#3a3e44', C.rim); fillCircle(ctx, 0.27, y, 0.012, G.time - (it.st.shot || -9) < 0.1 ? '#e6f4ff' : '#6fb6ff'); }
+    fillRR(ctx, -0.12, 0.07, 0.24, 0.05, 0.015, '#3a3e44');
+    for (let i = 0; i < 3; i++) fillRR(ctx, -0.1 + i * 0.03, 0.08, 0.015, 0.03, 0.004, i < 2 ? '#6fb6ff' : '#2b2d30');
+  },
+});
+
+/* ---------- Ray Gun: retro green blaster ---------- */
+defItem({
+  id: 'raygun', name: 'Ray Gun', desc: 'Retro space-age blaster. Green bolts burst on impact.', cat: 'scifi', mat: 'metal', mass: 1.1, bullet: true,
+  fix: [{ box: [0.13, 0.05, 0.03, 0.03] }, { poly: [[-0.06, 0.0], [0.0, 0.0], [-0.04, -0.11], [-0.09, -0.1]] }],
+  activate(it) {
+    if (it.cool > 0) return;
+    it.cool = 0.35;
+    const f = it.fwd(), m = it.wp(0.22, 0.03);
+    Combat.addProjectile({ x: m.x, y: m.y, vx: f.x * 28, vy: f.y * 28, life: 2, dmg: 26, knock: 5, size: 0.08, col: '120,255,130', src: it.body, label: 'Ray burn', splash: { r: 1.3, power: 22, dmg: 25 }, trail: 0.3 });
+    Sound.play('plasma', 0.7); Sound.play('zap', 0.4);
+    G.lights.push({ x: m.x, y: m.y, r: 1.4, col: '120,255,130', a: 0.6, life: 0.08, max: 0.08 });
+  },
+  draw(ctx) {
+    fillPoly(ctx, [-0.06, 0.0, 0.0, 0.0, -0.04, -0.11, -0.09, -0.1], '#b0201f', C.rim);
+    ctx.beginPath(); ctx.ellipse(-0.02, 0.035, 0.1, 0.055, 0, 0, TAU); ctx.fillStyle = '#c9d1d8'; ctx.fill(); ctx.strokeStyle = C.rim; ctx.lineWidth = 0.008; ctx.stroke();
+    for (const x of [0.06, 0.1, 0.14]) { ctx.beginPath(); ctx.ellipse(x, 0.035, 0.012, 0.05 - (x - 0.06) * 0.25, 0, 0, TAU); ctx.fillStyle = '#e1b84a'; ctx.fill(); }
+    fillRR(ctx, 0.06, 0.02, 0.15, 0.03, 0.01, '#9aa2ac');
+    fillCircle(ctx, 0.215, 0.035, 0.018, '#7dff8a');
+    fillPoly(ctx, [-0.12, 0.035, -0.17, 0.09, -0.14, 0.035], '#b0201f'); fillPoly(ctx, [-0.12, 0.035, -0.17, -0.02, -0.14, 0.035], '#b0201f');
+    fillCircle(ctx, -0.03, 0.05, 0.02, 'rgba(125,255,138,0.7)');
+  },
+});
+
+/* ---------- Plasma Cannon: charge, then a slow orb of doom ---------- */
+class PlasmaOrb extends Entity {
+  constructor(x, y, vx, vy, src) { super('orb'); this.name = 'Plasma Orb'; this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.src = src; this.t = 0; this.zap = 0; this.z = 60; }
+  update(dt) {
+    this.t += dt;
+    const ox = this.x, oy = this.y;
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    if (Math.random() < 0.6) addP({ type: 'glow', x: ox, y: oy, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), life: 0.5, size: 0.15, col: '120,255,140' });
+    this.zap -= dt;
+    if (this.zap <= 0) {
+      this.zap = 0.12;
+      for (const d of G.dummies) {
+        if (d.dead) continue;
+        const c = d.parts.chest.body.getPosition();
+        if (Math.hypot(c.x - this.x, c.y - this.y) < 4) { arcFx(this.x, this.y, c.x, c.y, '130,255,150', 0.1, 0.03); zapDummy(d, d.parts.chest, c, 7, 0.5); }
+      }
+      Sound.play('zap', 0.5, 0.05);
+    }
+    const h = rayFirst(v2(ox, oy), v2(this.x, this.y), (fx) => fx.getBody() !== this.src && !fx.getBody().getUserData().part);
+    if (h || this.t > 6) {
+      const p = h ? h.p : v2(this.x, this.y);
+      this.remove();
+      Combat.explode(p.x, p.y, { r: 5.5, power: 110, dmg: 150, fire: true });
+      for (let i = 0; i < 40; i++) addP({ type: 'glow', x: p.x, y: p.y, vx: rand(-8, 8), vy: rand(-8, 8), life: rand(0.3, 0.9), size: rand(0.1, 0.25), col: '120,255,140' });
+      G.lights.push({ x: p.x, y: p.y, r: 9, col: '120,255,140', a: 1, life: 0.4, max: 0.4 });
+    }
+  }
+  draw(ctx) {
+    ctx.globalCompositeOperation = THEME.blend;
+    glow(ctx, this.x, this.y, 1.1, '90,255,120', 0.6);
+    glow(ctx, this.x, this.y, 0.45, '220,255,220', 0.9);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(200,255,200,0.7)'; ctx.lineWidth = 0.02;
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(this.x, this.y, 0.3, 0.12, G.time * 4 + i * 1.05, 0, TAU); ctx.stroke(); }
+    addLight(this.x, this.y, 3.5, '90,255,120', 0.4);
+  }
+}
+defItem({
+  id: 'plasmacannon', name: 'Plasma Cannon', desc: 'Charges for a second, then launches a slow orb that zaps everything nearby before it detonates.', cat: 'scifi', mat: 'metal', mass: 12, bullet: true,
+  fix: [{ box: [0.4, 0.12, 0.05, 0.03] }, { box: [0.14, 0.08, 0.55, 0.03] }, { box: [0.035, 0.08, -0.1, -0.15] }],
+  activate(it) {
+    if (it.cool > 0 || it.st.charging) return;
+    it.st.charging = G.time;
+    Sound.play('charge', 1);
+    defer(() => {
+      if (it.dead) return;
+      it.st.charging = 0; it.cool = 3;
+      const f = it.fwd(), m = it.wp(0.75, 0.03);
+      new PlasmaOrb(m.x + f.x * 0.3, m.y + f.y * 0.3, f.x * 9, f.y * 9, it.body);
+      it.body.applyLinearImpulse(v2(-f.x * 25, -f.y * 25), m, true);
+      G.shake = Math.max(G.shake, 0.5);
+      Sound.play('rail', 1); Sound.play('small_explosion', 0.5);
+    }, 1.0);
+  },
+  lightFx(it) {
+    const c = it.wp(0.1, 0.03);
+    const k = it.st.charging ? Math.min(1, (G.time - it.st.charging)) : 0.2;
+    addLight(c.x, c.y, 0.5 + k, '90,255,120', 0.3 + k * 0.5);
+  },
+  draw(ctx, it) {
+    const k = it.st && it.st.charging ? Math.min(1, G.time - it.st.charging) : 0;
+    fillRR(ctx, -0.135, -0.23, 0.07, 0.16, 0.015, '#2b2d30', C.rim);
+    fillRR(ctx, -0.36, -0.09, 0.82, 0.24, 0.05, '#3b4048', C.rim);
+    fillRR(ctx, -0.36, -0.09, 0.82, 0.06, 0.03, '#2c3036');
+    fillRR(ctx, -0.25, 0.1, 0.5, 0.1, 0.03, '#2c3036', C.rim);
+    for (let i = 0; i < 5; i++) fillRR(ctx, -0.2 + i * 0.1, -0.06, 0.05, 0.18, 0.01, `rgba(${90 + k * 140},255,${120 + k * 100},${0.5 + k * 0.5})`);
+    fillRR(ctx, 0.42, -0.06, 0.28, 0.18, 0.04, '#4a5058', C.rim);
+    fillCircle(ctx, 0.7, 0.03, 0.07, '#1b1d20', C.rim);
+    fillCircle(ctx, 0.7, 0.03, 0.045, `rgba(120,255,140,${0.4 + k * 0.6})`);
+    for (const [x, y] of [[-0.32, 0.1], [0.4, 0.1], [-0.32, -0.06], [0.4, -0.06]]) fillCircle(ctx, x, y, 0.012, '#8a9099');
+  },
+});
+
+/* ---------- Twin Laser Staff ---------- */
+energyBlade('laserstaff', 'Twin Laser Staff', 'A laser blade at both ends of a long hilt. Activate to ignite.', '255,70,60',
+  [[0.16, 0, 1.0, 0], [-0.16, 0, -1.0, 0]],
+  (ctx) => {
+    fillRR(ctx, -0.2, -0.022, 0.4, 0.044, 0.01, '#3a3d42', C.rim);
+    for (let i = 0; i < 6; i++) fillRR(ctx, -0.15 + i * 0.05, -0.025, 0.015, 0.05, 0.004, '#9aa1aa');
+    fillRR(ctx, 0.15, -0.03, 0.05, 0.06, 0.008, '#5b616a', C.rim); fillRR(ctx, -0.2, -0.03, 0.05, 0.06, 0.008, '#5b616a', C.rim);
+    fillRR(ctx, -0.01, 0.018, 0.02, 0.014, 0.003, '#d33');
+  },
+  (ctx, e) => {
+    ctx.lineCap = 'round';
+    for (const s of [1, -1]) {
+      line(ctx, s * 0.2, 0, s * (0.2 + 0.8 * e), 0, 'rgba(255,50,40,0.45)', 0.07);
+      line(ctx, s * 0.2, 0, s * (0.2 + 0.8 * e), 0, 'rgba(255,90,70,0.8)', 0.04);
+      line(ctx, s * 0.2, 0, s * (0.2 + 0.8 * e), 0, 'rgba(255,235,230,1)', 0.018);
+    }
+    ctx.lineCap = 'butt';
+  });
+ITEM.laserstaff.bb = [-1.02, -0.06, 1.02, 0.06];
+ITEM.laserstaff.fix = [{ box: [0.2, 0.022, 0, 0] }];
+
+/* ---------- Chainsword ---------- */
+defItem({
+  id: 'chainsword', name: 'Chainsword', desc: 'A sword with a motorised chain edge. Activate to rev it up.', cat: 'melee', mat: 'metal', mass: 4.2, bullet: true,
+  fix: [{ box: [0.12, 0.025, -0.13, 0] }, { box: [0.03, 0.09, 0.0, 0.0] }, { box: [0.4, 0.05, 0.43, 0.0] }],
+  init(it) { it.st.on = false; it.st.chain = 0; },
+  activate(it) { it.st.on = !it.st.on; Sound.play(it.st.on ? 'energy_on' : 'energy_off', 0.5); if (it.st.on && !it.hum) it.hum = Sound.hum(52, 0.07); if (!it.st.on && it.hum) { it.hum.stop(); it.hum = null; } },
+  update(it, dt) {
+    if (!it.st.on) { it.st.inside = null; return; }
+    it.st.chain += dt * 10;
+    bladeCut(it, [[0.06, 0.055, 0.82, 0.055], [0.06, -0.055, 0.82, -0.055], [0.85, 0.035, 0.85, -0.035]], 'saw', dt);
+    it.body.applyForceToCenter(v2(rand(-10, 10), rand(-10, 10)), true);
+  },
+  draw(ctx, it) {
+    fillRR(ctx, -0.26, -0.026, 0.26, 0.052, 0.012, '#2a2a2e', C.rim);
+    for (let i = 0; i < 6; i++) line(ctx, -0.24 + i * 0.04, -0.026, -0.23 + i * 0.04, 0.026, 'rgba(201,161,74,0.6)', 0.006);
+    fillCircle(ctx, -0.27, 0, 0.032, C.brass, C.rim);
+    fillRR(ctx, -0.035, -0.1, 0.07, 0.2, 0.02, '#8f2b24', C.rim);
+    fillRR(ctx, 0.03, -0.05, 0.82, 0.1, 0.04, '#5a6069', C.rim);
+    fillRR(ctx, 0.06, -0.025, 0.7, 0.05, 0.02, '#3a3e44');
+    const off = ((it.st.chain || 0) % 1) * 0.035;
+    ctx.fillStyle = '#c9ced4';
+    for (let x = 0.05 + off; x < 0.84; x += 0.035) { fillPoly(ctx, [x, 0.05, x + 0.02, 0.05, x + 0.012, 0.07], '#c9ced4'); fillPoly(ctx, [x, -0.05, x + 0.02, -0.05, x + 0.012, -0.07], '#c9ced4'); }
+    fillPoly(ctx, [0.85, 0.05, 0.9, 0.0, 0.85, -0.05], '#c9ced4', C.rim);
+  },
+});
+
+/* ---------- Thunder Hammer: lightning shockwave on a hard hit ---------- */
+defItem({
+  id: 'thunderhammer', name: 'Thunder Hammer', desc: 'A heavy warhammer with charged coils. A hard hit releases a lightning shockwave.', cat: 'melee', mat: 'metal', mass: 7, bullet: true, blunt: 3.4,
+  fix: [{ box: [0.42, 0.024, 0, 0], density: 25 }, { box: [0.11, 0.15, 0.5, 0], density: 220 }],
+  init(it) {
+    it.body.getUserData().onImpact = (b, dv) => {
+      if (dv < 4.5 || G.time - (it.st.last || -9) < 1.2) return;
+      it.st.last = G.time;
+      const c = it.wp(0.5, 0);
+      G.lights.push({ x: c.x, y: c.y, r: 5, col: '150,200,255', a: 1, life: 0.3, max: 0.3 });
+      addP({ type: 'ring', x: c.x, y: c.y, life: 0.35, size: 2.8 });
+      for (let i = 0; i < 7; i++) { const a = rand(0, TAU), L = rand(0.8, 2.4); arcFx(c.x, c.y, c.x + Math.cos(a) * L, Math.max(0, c.y + Math.sin(a) * L), '150,200,255', 0.2, 0.03); }
+      Sound.play('small_explosion', 0.7); Sound.play('zap', 1); Sound.play('rail', 0.4);
+      G.shake = Math.max(G.shake, 0.45);
+      for (const ob of queryBodies(c.x, c.y, 2.6)) {
+        if (ob === b || !ob.isDynamic()) continue;
+        const q = ob.getWorldCenter(), dx = q.x - c.x, dy = q.y - c.y, dd = Math.hypot(dx, dy) || 1;
+        if (dd > 2.6) continue;
+        const k = 1 - dd / 2.6, imp = 26 * k * Math.pow(ob.getMass(), 0.6);
+        ob.applyLinearImpulse(v2(dx / dd * imp, dy / dd * imp + imp * 0.3), q, true);
+        const ud = ob.getUserData();
+        if (ud.part && ud.part.n === 'chest') zapDummy(ud.ent, ud.part, q, 12 * k + 4, 1.6);
+      }
+    };
+  },
+  lightFx(it) { const c = it.wp(0.5, 0); addLight(c.x, c.y, 0.45, '150,200,255', 0.35 + 0.15 * Math.sin(G.time * 7)); },
+  draw(ctx) {
+    fillRR(ctx, -0.42, -0.024, 0.84, 0.048, 0.015, '#3a2a20', C.rim);
+    for (let i = 0; i < 8; i++) line(ctx, -0.4 + i * 0.03, -0.024, -0.39 + i * 0.03, 0.024, 'rgba(201,161,74,0.55)', 0.007);
+    fillCircle(ctx, -0.43, 0, 0.035, C.brass, C.rim);
+    fillRR(ctx, 0.38, -0.155, 0.24, 0.31, 0.04, '#4a5058', C.rim);
+    fillRR(ctx, 0.36, -0.17, 0.28, 0.05, 0.02, C.brass, C.rim); fillRR(ctx, 0.36, 0.12, 0.28, 0.05, 0.02, C.brass, C.rim);
+    for (let i = 0; i < 3; i++) fillRR(ctx, 0.41 + i * 0.07, -0.1, 0.035, 0.2, 0.01, 'rgba(150,200,255,0.85)');
+    fillPoly(ctx, [0.62, -0.1, 0.68, -0.06, 0.68, 0.06, 0.62, 0.1], '#5d636b', C.rim);
+  },
+});
+
+/* ---------- Shuriken ---------- */
+defItem({
+  id: 'shuriken', name: 'Shuriken', desc: 'A four-point throwing star. Throw it spinning and it sticks.', cat: 'melee', mat: 'metal', mass: 0.12, bullet: true,
+  fix: [{ circle: [0.03, 0, 0] }, ...[0, 1, 2, 3].map((i) => {
+    const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), nx = -s, ny = c;
+    return { poly: [[c * 0.02 + nx * 0.025, s * 0.02 + ny * 0.025], [c * 0.11, s * 0.11], [c * 0.02 - nx * 0.025, s * 0.02 - ny * 0.025]], ud: { sharp: 'tip', ax: c, ay: s, stab: 3, thr: 2.6, depth: 0.05, friction: 140, breakF: 3000 } };
+  })],
+  draw(ctx) {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 0.035 : 0.11; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath(); ctx.fillStyle = '#5a6068'; ctx.fill(); ctx.strokeStyle = C.rim; ctx.lineWidth = 0.006; ctx.stroke();
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; line(ctx, Math.cos(a) * 0.03, Math.sin(a) * 0.03, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 'rgba(255,255,255,0.4)', 0.004); }
+    fillCircle(ctx, 0, 0, 0.014, '#15171a');
+  },
+});
+
+/* ---------- Flare Gun ---------- */
+defItem({
+  id: 'flare', name: 'Flare', hidden: true, cat: 'guns', mat: 'metal', mass: 0.2, bullet: true, life: 14, noSheen: true,
+  fix: [{ box: [0.04, 0.015, 0, 0] }],
+  init(it) {
+    it.body.getUserData().onTouch = (b, ob) => {
+      if (G.time - (it.st.lastIg || -9) < 0.4) return;
+      it.st.lastIg = G.time;
+      const u = ob.getUserData();
+      if (u && u.part) { u.ent.ignitePart(u.part, 7); u.ent.hurt(u.part, 8, 'burn'); u.ent.addBurn(u.part, b.getPosition(), 2.2, 0.03); }
+      else Combat.ignite(ob, 5);
+    };
+  },
+  update(it, dt) {
+    const p = it.body.getPosition(), k = Math.max(0, 1 - (G.time - it.born) / 14);
+    if (Math.random() < 0.9 * k) addP({ type: 'spark', x: p.x, y: p.y, vx: rand(-1.5, 1.5), vy: rand(0, 2.5), life: rand(0.2, 0.5), size: 0.012, color: '#ff6a4a' });
+    if (Math.random() < 0.4 * k) smoke(p.x, p.y, 1, 0.1, 'rgba(210,120,120,', 2, 0, 0.6);
+  },
+  lightFx(it) { const p = it.body.getPosition(), k = Math.max(0, 1 - (G.time - it.born) / 14); addLight(p.x, p.y, 4 * k + 0.3, '255,80,60', 0.35 * k + Math.random() * 0.1); addLight(p.x, p.y, 0.3, '255,230,220', k); },
+  draw(ctx) { fillRR(ctx, -0.04, -0.015, 0.08, 0.03, 0.01, '#c33a2e'); },
+});
+defItem({
+  id: 'flaregun', name: 'Flare Gun', desc: 'Fires a blazing flare that lights up the void and sets anything it touches on fire.', cat: 'guns', mat: 'plastic', mass: 0.8, bullet: true,
+  fix: [{ box: [0.13, 0.035, 0.06, 0.035] }, { poly: [[-0.06, 0.01], [0.0, 0.01], [-0.03, -0.1], [-0.08, -0.095]] }],
+  activate(it) {
+    if (it.cool > 0) return;
+    it.cool = 1.2;
+    const f = it.fwd(), m = it.wp(0.2, 0.04), v = it.body.getLinearVelocity();
+    const fl = new Item(ITEM.flare, m.x + f.x * 0.05, m.y + f.y * 0.05, false, Math.atan2(f.y, f.x));
+    fl.body.setLinearVelocity(v2(v.x + f.x * 24, v.y + f.y * 24));
+    G.noCollide.set(pairKey(fl.body, it.body), G.time + 0.3);
+    Sound.play('pistol', 0.5); Sound.play('fire', 0.5);
+    smoke(m.x, m.y, 4, 0.1, 'rgba(220,140,140,', 1.2, f.x, f.y);
+    let n = 0; for (const e of G.entities) if (e.def === ITEM.flare) n++;
+    if (n > 12) { const old = G.entities.find((e) => e.def === ITEM.flare); if (old) old.remove(); }
+  },
+  draw(ctx) {
+    fillPoly(ctx, [-0.06, 0.01, 0.0, 0.01, -0.03, -0.1, -0.082, -0.095], '#e0621f', C.rim);
+    fillRR(ctx, -0.07, 0.0, 0.26, 0.07, 0.02, '#ef7a24', C.rim);
+    fillRR(ctx, 0.12, 0.005, 0.08, 0.06, 0.012, '#d25e16', C.rim);
+    fillCircle(ctx, 0.2, 0.035, 0.022, '#2b2d30');
+    fillRR(ctx, -0.09, 0.04, 0.04, 0.035, 0.01, '#2b2d30');
+  },
+});
+
+/* ---------- Compound Bow: hold to draw, release to loose ---------- */
+defItem({
+  id: 'arrow', name: 'Arrow', hidden: true, mat: 'wood', mass: 0.1, bullet: true, life: 90, cat: 'guns', noSheen: true,
+  fix: [{ box: [0.33, 0.008, -0.03, 0] }, { poly: [[0.3, 0.016], [0.37, 0], [0.3, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 6, thr: 2.4, depth: 0.3, friction: 220, breakF: 5000 } }],
+  update(it) { const b = it.body, v = b.getLinearVelocity(); if (v.length() > 6 && !(b.getUserData().impales || []).length) { const err = angNorm(Math.atan2(v.y, v.x) - b.getAngle()); b.setAngularVelocity(b.getAngularVelocity() * 0.9 + err * 1.8); } },
+  draw(ctx) {
+    line(ctx, -0.36, 0, 0.31, 0, '#2b2d30', 0.012);
+    fillPoly(ctx, [0.3, 0.017, 0.375, 0, 0.3, -0.017], C.steel, C.rim);
+    for (const s of [1, -1]) fillPoly(ctx, [-0.36, 0, -0.27, 0, -0.31, s * 0.035, -0.38, s * 0.035], '#f2c230');
+  },
+});
+defItem({
+  id: 'bow', name: 'Compound Bow', desc: 'Hold Use to draw, release to loose. A full draw flies fast and flat.', cat: 'guns', mat: 'metal', mass: 1.8, bullet: true,
+  fix: [{ box: [0.03, 0.42, 0.0, 0.0] }, { box: [0.06, 0.04, -0.02, 0.0] }],
+  activate(it) { if (it.cool > 0) return; it.st.drawing = true; it.st.drawT = 0; },
+  hold(it, dt) { if (it.st.drawing) it.st.drawT = Math.min(1, it.st.drawT + dt / 0.9); },
+  release(it) {
+    if (!it.st.drawing) return;
+    it.st.drawing = false;
+    const k = Math.max(0.15, it.st.drawT || 0);
+    it.st.drawT = 0; it.cool = 0.5;
+    const f = it.fwd(), m = it.wp(0.1, 0), v = it.body.getLinearVelocity();
+    const ar = new Item(ITEM.arrow, m.x + f.x * 0.25, m.y + f.y * 0.25, false, Math.atan2(f.y, f.x));
+    ar.body.setLinearVelocity(v2(v.x + f.x * (14 + 46 * k), v.y + f.y * (14 + 46 * k)));
+    G.noCollide.set(pairKey(ar.body, it.body), G.time + 0.3);
+    Sound.play('crossbow', 0.5 + k * 0.5);
+    let n = 0; for (const e of G.entities) if (e.def === ITEM.arrow) n++;
+    if (n > 40) { const old = G.entities.find((e) => e.def === ITEM.arrow); if (old) old.remove(); }
+  },
+  draw(ctx, it) {
+    const k = (it.st && it.st.drawT) || 0;
+    ctx.strokeStyle = '#2f3338'; ctx.lineWidth = 0.035; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0.0, 0.07); ctx.quadraticCurveTo(0.1, 0.25, 0.02, 0.42); ctx.moveTo(0.0, -0.07); ctx.quadraticCurveTo(0.1, -0.25, 0.02, -0.42); ctx.stroke();
+    ctx.lineCap = 'butt';
+    for (const s of [1, -1]) fillCircle(ctx, 0.02, s * 0.42, 0.035, '#4a5058', C.rim);
+    fillRR(ctx, -0.04, -0.08, 0.06, 0.16, 0.015, '#556048', C.rim);
+    const sx = -0.03 - 0.32 * k;
+    ctx.strokeStyle = '#d8d0bd'; ctx.lineWidth = 0.005;
+    ctx.beginPath(); ctx.moveTo(0.02, 0.42); ctx.lineTo(sx, 0); ctx.lineTo(0.02, -0.42); ctx.stroke();
+    if (it.st && it.st.drawing) { line(ctx, sx, 0, sx + 0.7, 0, '#2b2d30', 0.012); fillPoly(ctx, [sx + 0.67, 0.017, sx + 0.745, 0, sx + 0.67, -0.017], C.steel); }
   },
 });
 
@@ -5316,17 +5810,17 @@ defItem({
 
 const SENTRY_KINDS = {
   light: {
-    name: 'Sentry Gun', pivotY: 0.52, baseMass: 70, headMass: 25,
+    name: 'Sentry Gun', pivotY: 0.5, baseMass: 70, headMass: 25,
     rate: 0.25, dmg: 15, pen: 26, spread: 0.012, knock: 4, sound: 'pistol', vol: 0.7,
     turn: 1.5, lock: 0.4, range: 22, spin: false,
-    muzzles: [[0.53, 0.0]], eye: [0.08, 0.085],
+    muzzles: [[0.37, 0.0]], eye: [0.08, 0.05],
   },
   heavy: {
-    name: 'Heavy Sentry', pivotY: 0.78, baseMass: 160, headMass: 70,
+    name: 'Heavy Sentry', pivotY: 0.71, baseMass: 160, headMass: 70,
     rate: 0.065, dmg: 13, pen: 28, spread: 0.03, knock: 3.5, sound: 'smg', vol: 0.6,
     turn: 1.0, lock: 0.6, range: 26, spin: true,
     muzzles: [[0.64, 0.115], [0.64, -0.115]], eye: [0.17, 0.0],
-    pod: { at: [0.22, 0.27], n: 4, gap: 0.2, cooldown: 3.2, reload: 4.5 },
+    pod: { at: [0.16, 0.38], n: 4, gap: 0.2, cooldown: 3.2, reload: 4.5 },
   },
 };
 
@@ -5341,14 +5835,14 @@ class Sentry extends Entity {
     this.pod = K.pod ? { loaded: K.pod.n, cool: 1.5, reloadT: 0, firing: 0, next: 0 } : null;
     y = Math.max(y, 0);
     const heavy = kind === 'heavy';
-    const legs = heavy ? [[-0.52, 0], [0.52, 0], [0.15, 0.44], [-0.15, 0.44]] : [[-0.34, 0], [0.34, 0], [0.1, 0.3], [-0.1, 0.3]];
+    const legs = heavy ? [[-0.52, 0], [0.5, 0], [0.13, 0.5], [-0.13, 0.5]] : [[-0.35, 0], [0.37, 0], [0.09, 0.34], [-0.09, 0.34]];
     this.base = makeBody(this, { x, y, mat: 'metal', cat: CAT.ITEM, ad: 0.5, ud: { fill: '#3d424a' } },
-      [{ shape: Sh.poly(legs), density: 200, friction: 1.1 }, { shape: heavy ? Sh.box(0.08, 0.17, 0, 0.6) : Sh.box(0.045, 0.12, 0, 0.38), density: 80 }]);
+      [{ shape: Sh.poly(legs), density: 200, friction: 1.1 }, { shape: heavy ? Sh.box(0.055, 0.1, 0, 0.6) : Sh.box(0.035, 0.08, 0, 0.42), density: 80 }]);
     setMass(this.base, K.baseMass);
     const a0 = flip ? Math.PI : 0, sy = this.sy;
     const hf = heavy
-      ? [{ shape: Sh.box(0.25, 0.17, 0, 0, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, 0.115, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, -0.115, 0, sy) }, { shape: Sh.box(0.17, 0.085, 0.04, 0.27, 0, sy) }]
-      : [{ shape: Sh.box(0.17, 0.1, 0, 0.01, 0, sy) }, { shape: Sh.box(0.17, 0.022, 0.34, 0, 0, sy) }];
+      ? [{ shape: Sh.box(0.25, 0.17, 0, 0, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, 0.115, 0, sy) }, { shape: Sh.box(0.24, 0.05, 0.38, -0.115, 0, sy) }, { shape: Sh.box(0.17, 0.1, -0.03, 0.38, 0, sy) }]
+      : [{ shape: Sh.box(0.14, 0.1, -0.08, 0.02, 0, sy) }, { shape: Sh.box(0.1, 0.085, 0.1, 0, 0, sy) }, { shape: Sh.box(0.08, 0.045, 0.27, 0, 0, sy) }];
     this.head = makeBody(this, { x, y: y + K.pivotY, angle: a0, mat: 'metal', cat: CAT.ITEM, sy, ad: 3 }, hf.map((h) => ({ ...h, density: 60 })));
     setMass(this.head, K.headMass);
     this.joint = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.0, upperAngle: 1.0, enableMotor: true, maxMotorTorque: heavy ? 900 : 300, motorSpeed: 0 }, this.base, this.head, v2(x, y + K.pivotY)));
@@ -5496,94 +5990,118 @@ class Sentry extends Entity {
   }
 }
 
-/* ---------- original sentry artwork (shared by the world and the catalog) ---------- */
+/* ---------- sentry artwork (shared by the world and the catalog) ---------- */
+const SC = { dark: '#2b2f35', mid: '#3d434b', leg: '#4a5049', legD: '#363b35', drum: '#5d6f80', drumD: '#4a5a69', drumL: '#7a8da0', hz: '#f2c230', cable: '#d9772a', pod: '#5a6b46' };
+function knuckle(ctx, x, y, r = 0.03) { fillCircle(ctx, x, y, r, SC.dark, C.rim, 0.006); fillCircle(ctx, x, y, r * 0.45, '#8a9099'); }
+function legSeg(ctx, x1, y1, x2, y2, w, col) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+  fillPoly(ctx, [x1 + nx, y1 + ny, x2 + nx * 0.8, y2 + ny * 0.8, x2 - nx * 0.8, y2 - ny * 0.8, x1 - nx, y1 - ny], col, C.rim, 0.006);
+}
+function padFoot(ctx, x, y, w = 0.07) {
+  fillRR(ctx, x - w, y, w * 2, 0.03, 0.012, SC.dark, C.rim, 0.006);
+  fillPoly(ctx, [x - w * 0.5, y + 0.03, x + w * 0.5, y + 0.03, x + w * 0.3, y + 0.07, x - w * 0.3, y + 0.07], SC.mid);
+}
 function drawSentryBase(ctx, heavy) {
-  if (!heavy) {
-    fillPoly(ctx, [-0.34, 0, -0.27, 0, 0.0, 0.3, -0.05, 0.32], '#3d424a', C.rim);
-    fillPoly(ctx, [0.34, 0, 0.27, 0, 0.0, 0.3, 0.05, 0.32], '#3d424a', C.rim);
-    fillPoly(ctx, [-0.035, 0, 0.035, 0, 0.03, 0.3, -0.03, 0.3], '#30353b', C.rim);
-    for (const x of [-0.34, 0.34]) fillRR(ctx, x - 0.05, 0, 0.1, 0.025, 0.01, '#23272c');
-    fillRR(ctx, -0.12, 0.24, 0.24, 0.09, 0.02, '#2a2e34', C.rim);
-    fillPoly(ctx, [-0.12, 0.27, -0.06, 0.33, -0.02, 0.33, -0.08, 0.27], '#f2c230');
-    fillPoly(ctx, [0.0, 0.27, 0.06, 0.33, 0.1, 0.33, 0.04, 0.27], '#f2c230');
-    fillRR(ctx, -0.045, 0.3, 0.09, 0.22, 0.02, '#4b515a', C.rim);
-    fillCircle(ctx, 0, 0.52, 0.06, '#2a2e34', C.rim);
-  } else {
-    fillPoly(ctx, [-0.52, 0, -0.42, 0, 0.0, 0.44, -0.07, 0.46], '#3a3f46', C.rim);
-    fillPoly(ctx, [0.52, 0, 0.42, 0, 0.0, 0.44, 0.07, 0.46], '#3a3f46', C.rim);
-    for (const x of [-0.5, 0.5]) fillRR(ctx, x - 0.09, 0, 0.18, 0.04, 0.015, '#23272c', C.rim);
-    fillRR(ctx, -0.2, 0.36, 0.4, 0.14, 0.03, '#2a2e34', C.rim);
-    for (let i = 0; i < 5; i++) fillPoly(ctx, [-0.2 + i * 0.09, 0.36, -0.15 + i * 0.09, 0.36, -0.1 + i * 0.09, 0.5, -0.15 + i * 0.09, 0.5], i % 2 ? '#1c1e21' : '#f2c230');
-    fillRR(ctx, -0.08, 0.46, 0.16, 0.32, 0.03, '#4b515a', C.rim);
-    for (const y of [0.52, 0.62, 0.72]) line(ctx, -0.07, y, 0.07, y, 'rgba(0,0,0,0.35)', 0.012);
-    fillPoly(ctx, [-0.2, 0.7, 0.2, 0.7, 0.14, 0.82, -0.14, 0.82], '#30353b', C.rim);
-    fillCircle(ctx, 0, 0.78, 0.075, '#2a2e34', C.rim);
+  const s = heavy ? 1.45 : 1;
+  ctx.save(); ctx.scale(s, s);
+  // back leg with a mid knuckle and pad foot
+  legSeg(ctx, -0.04, 0.28, -0.2, 0.15, 0.06, SC.legD); legSeg(ctx, -0.2, 0.15, -0.3, 0.035, 0.05, SC.legD);
+  knuckle(ctx, -0.2, 0.15, 0.025); padFoot(ctx, -0.3, 0.0, 0.055);
+  // centre leg (behind)
+  legSeg(ctx, 0.0, 0.26, 0.02, 0.07, 0.05, '#2f342f'); padFoot(ctx, 0.02, 0.0, 0.045);
+  // front leg
+  legSeg(ctx, 0.05, 0.28, 0.2, 0.17, 0.065, SC.leg); legSeg(ctx, 0.2, 0.17, 0.31, 0.04, 0.052, SC.leg);
+  knuckle(ctx, 0.2, 0.17, 0.027); padFoot(ctx, 0.31, 0.0, 0.06);
+  if (heavy) {
+    // stabiliser outrigger with its own foot
+    legSeg(ctx, -0.06, 0.24, -0.34, 0.2, 0.04, SC.legD); legSeg(ctx, -0.34, 0.2, -0.36, 0.05, 0.035, SC.legD);
+    knuckle(ctx, -0.34, 0.2, 0.02); padFoot(ctx, -0.36, 0.0, 0.05);
   }
+  // hub with side brace plates
+  fillPoly(ctx, [-0.1, 0.2, 0.1, 0.2, 0.08, 0.36, -0.08, 0.36], SC.leg, C.rim, 0.006);
+  ctx.strokeStyle = SC.legD; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.arc(0.0, 0.32, 0.09, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  knuckle(ctx, -0.05, 0.27, 0.022); knuckle(ctx, 0.05, 0.27, 0.022);
+  ctx.fillStyle = 'rgba(80,120,160,0.5)'; ctx.fillRect(-0.02, 0.22, 0.02, 0.08);
+  // column and collar
+  fillRR(ctx, -0.035, 0.34, 0.07, heavy ? 0.13 : 0.15, 0.012, SC.dark, C.rim, 0.006);
+  ctx.beginPath(); ctx.ellipse(0, heavy ? 0.47 : 0.48, 0.085, 0.022, 0, 0, TAU); ctx.fillStyle = SC.mid; ctx.fill(); ctx.strokeStyle = C.rim; ctx.lineWidth = 0.006; ctx.stroke();
+  ctx.restore();
 }
 function drawSentryHead(ctx, heavy, s) {
   const lens = !s.active ? '#3a3a3a' : s.locked ? '#ff2a1f' : '#ff6a3a';
+  const drum = (x0, x1, y0, y1) => {
+    fillRR(ctx, x0, y0, x1 - x0, y1 - y0, 0.04, SC.drum, C.rim, 0.008);
+    fillRR(ctx, x0, y0, x1 - x0, (y1 - y0) * 0.25, 0.03, SC.drumD);
+    line(ctx, x0 + 0.01, y0 + (y1 - y0) * 0.55, x1 - 0.01, y0 + (y1 - y0) * 0.55, 'rgba(0,0,0,0.3)', 0.008);
+    line(ctx, x0 + 0.02, y1 - 0.025, x1 - 0.02, y1 - 0.025, 'rgba(255,255,255,0.18)', 0.008);
+    // top cap with the vent hole
+    ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, y1, (x1 - x0) * 0.42, 0.028, 0, 0, TAU); ctx.fillStyle = SC.drumL; ctx.fill(); ctx.strokeStyle = C.rim; ctx.lineWidth = 0.006; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, y1 + 0.004, (x1 - x0) * 0.1, 0.01, 0, 0, TAU); ctx.fillStyle = '#15171a'; ctx.fill();
+    for (let i = 0; i < 4; i++) fillPoly(ctx, [x0 + i * (x1 - x0) / 4, y0, x0 + (i + 0.5) * (x1 - x0) / 4, y0, x0 + (i + 0.8) * (x1 - x0) / 4, y0 + 0.03, x0 + (i + 0.3) * (x1 - x0) / 4, y0 + 0.03], i % 2 ? SC.dark : SC.hz);
+  };
   if (!heavy) {
-    // squat housing with one long barrel
-    fillRR(ctx, 0.13, -0.028, 0.37, 0.056, 0.012, '#2a2e34', C.rim);
-    fillRR(ctx, 0.46, -0.035, 0.08, 0.07, 0.01, '#1b1d20', C.rim);
-    for (let i = 0; i < 3; i++) fillRR(ctx, 0.47 + i * 0.022, -0.036, 0.01, 0.072, 0.002, '#0d0e10');
-    fillRR(ctx, 0.15, -0.035, 0.12, 0.07, 0.015, '#3a3f46');
-    fillRR(ctx, -0.19, -0.1, 0.36, 0.22, 0.05, '#5a6069', C.rim);
-    fillRR(ctx, -0.19, -0.1, 0.36, 0.07, 0.03, '#4a4f57');
-    fillPoly(ctx, [-0.19, 0.03, -0.12, 0.1, -0.06, 0.1, -0.13, 0.03], '#f2c230');
-    fillPoly(ctx, [-0.05, 0.03, 0.02, 0.1, 0.08, 0.1, 0.01, 0.03], '#f2c230');
-    fillRR(ctx, -0.17, -0.17, 0.16, 0.09, 0.02, '#3d4a2f', C.rim);
-    line(ctx, -0.15, -0.125, -0.03, -0.125, 'rgba(0,0,0,0.4)', 0.01);
-    fillCircle(ctx, 0.08, 0.085, 0.038, '#15171a', C.rim);
-    fillCircle(ctx, 0.08, 0.085, 0.022, lens);
-    fillCircle(ctx, 0.073, 0.092, 0.007, 'rgba(255,255,255,0.7)');
-    fillCircle(ctx, -0.02, 0.0, 0.025, '#2a2e34');
-    if (s.flash) glow(ctx, 0.56, 0, 0.2, '255,200,120', 0.8);
+    // squat drum, front gun box, one short barrel
+    drum(-0.22, 0.06, -0.08, 0.12);
+    fillRR(ctx, 0.0, -0.085, 0.2, 0.17, 0.02, SC.dark, C.rim, 0.008);
+    fillRR(ctx, 0.12, -0.065, 0.07, 0.13, 0.01, '#6a2a22');
+    fillRR(ctx, 0.18, -0.045, 0.13, 0.09, 0.02, '#23272c', C.rim, 0.006);
+    fillRR(ctx, 0.3, -0.055, 0.05, 0.11, 0.015, SC.mid, C.rim, 0.006);
+    fillCircle(ctx, 0.35, 0.0, 0.03, '#0d0e10');
+    fillCircle(ctx, 0.15, -0.045, 0.016, '#15171a'); fillCircle(ctx, 0.15, -0.045, 0.01, lens);
+    fillCircle(ctx, 0.08, 0.05, 0.026, '#15171a', C.rim, 0.004); fillCircle(ctx, 0.08, 0.05, 0.015, lens);
+    fillPoly(ctx, [-0.07, -0.03, -0.01, -0.03, 0.0, 0.03, -0.06, 0.03], SC.dark, C.rim, 0.004);
+    fillCircle(ctx, -0.03, 0.0, 0.02, '#8a9099');
+    fillRR(ctx, -0.02, -0.15, 0.06, 0.07, 0.015, SC.dark);
+    if (s.flash) glow(ctx, 0.38, 0, 0.2, '255,200,120', 0.8);
   } else {
-    // armoured housing, twin rotary guns and a rocket box on top
-    const drawGun = (y) => {
-      fillRR(ctx, 0.14, y - 0.055, 0.12, 0.11, 0.02, '#2a2e34', C.rim);
+    // ammo-belt loops behind the guns
+    for (const y of [0.115, -0.115]) {
+      ctx.strokeStyle = '#3c4236'; ctx.lineWidth = 0.045;
+      ctx.beginPath(); ctx.ellipse(0.0, y - 0.05, 0.2, 0.16, 0.25, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 0.045; ctx.setLineDash([0.008, 0.018]);
+      ctx.beginPath(); ctx.ellipse(0.0, y - 0.05, 0.2, 0.16, 0.25, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    drum(-0.24, 0.12, -0.18, 0.12);
+    // yoke and the two rotary guns
+    fillRR(ctx, 0.08, -0.16, 0.06, 0.32, 0.015, SC.dark, C.rim, 0.006);
+    const gun = (y) => {
+      fillRR(ctx, 0.1, y - 0.05, 0.18, 0.1, 0.02, SC.dark, C.rim, 0.006);
       for (let k = 0; k < 3; k++) {
-        const ph = s.rot + k * TAU / 3;
-        const yy = y + Math.sin(ph) * 0.03;
-        fillRR(ctx, 0.24, yy - 0.011, 0.4, 0.022, 0.006, Math.cos(ph) > 0 ? '#8f969e' : '#5d636b');
+        const ph = s.rot + k * TAU / 3, yy = y + Math.sin(ph) * 0.028;
+        fillRR(ctx, 0.27, yy - 0.01, 0.37, 0.02, 0.006, Math.cos(ph) > 0 ? '#7e858e' : '#4f555d');
       }
-      fillRR(ctx, 0.38, y - 0.05, 0.035, 0.1, 0.008, '#1b1d20'); fillRR(ctx, 0.58, y - 0.05, 0.035, 0.1, 0.008, '#1b1d20');
+      fillRR(ctx, 0.4, y - 0.048, 0.03, 0.096, 0.008, '#1b1d20'); fillRR(ctx, 0.6, y - 0.048, 0.03, 0.096, 0.008, '#1b1d20');
       if (s.spin > 0.3) glow(ctx, 0.5, y, 0.12, '255,120,60', s.spin * 0.12);
     };
-    drawGun(0.115); drawGun(-0.115);
-    fillRR(ctx, -0.26, -0.18, 0.5, 0.36, 0.06, '#565c65', C.rim);
-    fillPoly(ctx, [-0.26, -0.18, 0.24, -0.18, 0.18, -0.08, -0.2, -0.08], '#474c54');
-    for (let i = 0; i < 5; i++) fillPoly(ctx, [-0.24 + i * 0.1, 0.1, -0.19 + i * 0.1, 0.1, -0.14 + i * 0.1, 0.16, -0.19 + i * 0.1, 0.16], i % 2 ? '#1c1e21' : '#f2c230');
-    for (const [x, y] of [[-0.21, -0.13], [0.19, -0.13], [-0.21, 0.05], [0.19, 0.05]]) fillCircle(ctx, x, y, 0.012, '#8a9099');
-    // ammo belts
-    ctx.strokeStyle = C.brass; ctx.lineWidth = 0.025; ctx.setLineDash([0.012, 0.01]);
-    ctx.beginPath(); ctx.moveTo(-0.1, -0.18); ctx.quadraticCurveTo(-0.05, -0.32, 0.18, -0.16); ctx.stroke(); ctx.setLineDash([]);
-    fillCircle(ctx, 0.17, 0.0, 0.045, '#15171a', C.rim);
-    fillCircle(ctx, 0.17, 0.0, 0.027, lens);
-    fillCircle(ctx, 0.162, 0.008, 0.008, 'rgba(255,255,255,0.7)');
-    // rocket pod
-    fillRR(ctx, -0.13, 0.185, 0.36, 0.17, 0.03, '#4a5a3a', C.rim);
-    for (let i = 0; i < 4; i++) line(ctx, -0.1, 0.2 + i * 0.04, 0.2, 0.2 + i * 0.04, 'rgba(0,0,0,0.3)', 0.008);
+    gun(0.115); gun(-0.115);
+    fillCircle(ctx, 0.17, 0.0, 0.04, '#15171a', C.rim); fillCircle(ctx, 0.17, 0.0, 0.024, lens);
+    // mast and rocket box
+    legSeg(ctx, -0.12, 0.12, -0.08, 0.3, 0.06, SC.dark);
+    fillRR(ctx, -0.2, 0.28, 0.34, 0.2, 0.03, SC.pod, C.rim, 0.008);
+    fillRR(ctx, 0.08, 0.28, 0.08, 0.2, 0.02, '#4a5a3a', C.rim, 0.006);
     const loaded = s.pod ? s.pod.loaded : 4;
     for (let i = 0; i < 4; i++) {
-      const ty = 0.21 + (i % 2) * 0.06 + (i > 1 ? 0.0 : 0), tx = 0.2 + Math.floor(i / 2) * 0.03;
-      fillCircle(ctx, tx, ty + (i > 1 ? 0.03 : 0), 0.022, '#15171a');
-      if (i < loaded) fillCircle(ctx, tx, ty + (i > 1 ? 0.03 : 0), 0.013, '#c23b3b');
+      const tx = 0.105 + (i % 2) * 0.03, ty = 0.33 + Math.floor(i / 2) * 0.09;
+      fillCircle(ctx, tx, ty, 0.026, '#15171a', C.rim, 0.004);
+      if (i < loaded) fillCircle(ctx, tx, ty, 0.014, '#c23b3b');
     }
-    fillRR(ctx, -0.05, 0.16, 0.1, 0.03, 0.01, '#2a2e34');
-    if (s.flash) glow(ctx, 0.66, 0.115, 0.16, '255,200,120', 0.8), glow(ctx, 0.66, -0.115, 0.16, '255,200,120', 0.8);
+    fillRR(ctx, -0.17, 0.42, 0.1, 0.04, 0.008, '#e9e4d2'); fillPoly(ctx, [-0.16, 0.425, -0.14, 0.455, -0.12, 0.425], SC.hz);
+    // cables
+    ctx.strokeStyle = SC.cable; ctx.lineWidth = 0.014;
+    ctx.beginPath(); ctx.moveTo(-0.15, 0.3); ctx.bezierCurveTo(-0.38, 0.25, -0.3, 0.05, -0.2, 0.0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0.0, 0.29); ctx.bezierCurveTo(0.05, 0.2, 0.22, 0.24, 0.24, 0.16); ctx.stroke();
+    if (s.flash) { glow(ctx, 0.66, 0.115, 0.16, '255,200,120', 0.8); glow(ctx, 0.66, -0.115, 0.16, '255,200,120', 0.8); }
   }
 }
 const Turret = function (x, y, flip) { return new Sentry('light', x, y, flip); };
 
 defItem({ id: 'turret', name: 'Sentry Gun', desc: 'Squat single-barrel sentry. Slow, deliberate shots after a short lock-on. Activate to toggle.', cat: 'misc',
-  spawn: (x, y, f) => new Sentry('light', x, y, f), bb: [-0.4, 0, 0.6, 0.72],
-  icon(ctx) { drawSentryBase(ctx, false); ctx.save(); ctx.translate(0, 0.52); drawSentryHead(ctx, false, { rot: 0, active: true, locked: true, spin: 0 }); ctx.restore(); },
+  spawn: (x, y, f) => new Sentry('light', x, y, f), bb: [-0.4, 0, 0.45, 0.68],
+  icon(ctx) { drawSentryBase(ctx, false); ctx.save(); ctx.translate(0, 0.5); drawSentryHead(ctx, false, { rot: 0, active: true, locked: true, spin: 0 }); ctx.restore(); },
   ghost(ctx, flip) { ctx.save(); if (flip) ctx.scale(-1, 1); this.icon(ctx); ctx.restore(); } });
 defItem({ id: 'heavyturret', name: 'Heavy Sentry', desc: 'Twin rotary guns at SMG rate and a four-rocket pod that fires salvos, then reloads. Activate to toggle.', cat: 'misc',
-  spawn: (x, y, f) => new Sentry('heavy', x, y, f), bb: [-0.55, 0, 0.72, 1.15],
-  icon(ctx) { drawSentryBase(ctx, true); ctx.save(); ctx.translate(0, 0.78); drawSentryHead(ctx, true, { rot: 0.4, active: true, locked: true, spin: 0, pod: { loaded: 4 } }); ctx.restore(); },
+  spawn: (x, y, f) => new Sentry('heavy', x, y, f), bb: [-0.55, 0, 0.72, 1.22],
+  icon(ctx) { drawSentryBase(ctx, true); ctx.save(); ctx.translate(0, 0.71); drawSentryHead(ctx, true, { rot: 0.4, active: true, locked: true, spin: 0, pod: { loaded: 4 } }); ctx.restore(); },
   ghost(ctx, flip) { ctx.save(); if (flip) ctx.scale(-1, 1); this.icon(ctx); ctx.restore(); } });
 
 /* ---- js/tanks.js ---- */
@@ -6842,6 +7360,7 @@ const UI = {
     if (d.parts.head.broken) conds.push(['Skull fracture', 'bad']);
     if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
     if (d.tased > 0) conds.push(['Being tased', 'warn']);
+    if (d.frozen > 0) conds.push(['Frozen solid', 'ko']); else if (d.frost > 0.2) conds.push(['Frostbitten', 'ko']);
     const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
     const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;
     drawBodyMap(el.querySelector('#i-body'), d);

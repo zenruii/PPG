@@ -228,7 +228,7 @@ defItem({
 /* harpoon gun: the harpoon stays tethered; hold Use to reel in */
 defItem({
   id: 'harpoon', name: 'Harpoon', hidden: true, cat: 'guns', mat: 'metal', mass: 0.6, bullet: true, life: 120, noSheen: true,
-  fix: [{ box: [0.32, 0.012, -0.05, 0] }, { poly: [[0.27, 0.025], [0.38, 0], [0.27, -0.025]], ud: { sharp: 'tip', stab: 7, thr: 2.5, depth: 0.32, friction: 900, breakF: 14000 } }],
+  fix: [{ box: [0.32, 0.012, -0.05, 0] }, { poly: [[0.27, 0.025], [0.38, 0], [0.27, -0.025]], ud: { sharp: 'tip', stab: 7, thr: 2.5, depth: 0.32, friction: 900, breakF: 16000, barbed: true } }],
   update(it) { const b = it.body, v = b.getLinearVelocity(); if (v.length() > 6 && !(b.getUserData().impales || []).length) { const err = angNorm(Math.atan2(v.y, v.x) - b.getAngle()); b.setAngularVelocity(b.getAngularVelocity() * 0.9 + err * 1.8); } },
   draw(ctx) {
     line(ctx, -0.37, 0, 0.28, 0, '#8a9099', 0.022);
@@ -238,7 +238,7 @@ defItem({
   },
 });
 defItem({
-  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Hold Use afterwards to reel the catch in.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
+  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Press and hold Use again to reel the catch in.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
   fix: [{ box: [0.36, 0.035, 0.08, 0.04] }, { box: [0.03, 0.07, -0.08, -0.05] }, { box: [0.16, 0.04, -0.4, 0.02], mat: 'wood' }],
   init(it) { it.st.loaded = true; },
   activate(it) {
@@ -252,12 +252,13 @@ defItem({
       it.st.harpoon = h;
       it.st.rope = makeRope(it.body, h.body, m, h.body.getWorldPoint(v2(-0.36, 0)), 14, false);
       Sound.play('crossbow', 1); Sound.play('rocket', 0.3);
+      it.st.firePress = true; // the press that fired must be released before reeling
       return;
     }
-    it.st.reel = true;
+    if (!it.st.firePress) it.st.reel = true;
   },
-  hold(it) { if (!it.st.loaded) it.st.reel = true; },
-  release(it) { it.st.reel = false; },
+  hold(it) { if (!it.st.loaded && !it.st.firePress) it.st.reel = true; },
+  release(it) { it.st.reel = false; it.st.firePress = false; },
   update(it, dt) {
     const rope = it.st.rope;
     if (!it.st.loaded && (!rope || rope._dead || !it.st.harpoon || it.st.harpoon.dead)) {
@@ -269,11 +270,11 @@ defItem({
     if (it.st.reel && rope && !rope._dead) {
       const a = rope.getAnchorA(), bq = rope.getAnchorB();
       const taut = Math.min(rope.getMaxLength(), Math.hypot(a.x - bq.x, a.y - bq.y) + 0.05);
-      const L = Math.max(0.5, taut - dt * 6);
+      const L = Math.max(0.5, taut - dt * 3.5);
       rope.setMaxLength(L);
       const r = G.ropes.find((q) => q.j === rope); if (r) r.len = L;
       if (Math.random() < dt * 20) Sound.play('click', 0.15, 0.05);
-      if (L <= 0.55 && it.st.harpoon) { it.st.harpoon.remove(); }
+      if (L <= 0.55 && it.st.harpoon && !(it.st.harpoon.body.getUserData().impales || []).length) { it.st.harpoon.remove(); }
     }
   },
   draw(ctx, it) {
