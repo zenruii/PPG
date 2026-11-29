@@ -304,11 +304,14 @@ class Dummy extends Entity {
     p.hp -= dt * 3;
     if (this.alive) this.pain += dt * 16;
     for (const w of p.wounds) w.bleed *= 0.996;
-    if (Math.random() < dt * 30) {
-      const b = p.body;
+    // a whole body on fire shares one flame budget: fewer, larger flames per part, so a burning crowd stays smooth
+    if (this._burnStep !== G.steps) { this._burnStep = G.steps; this._burnN = this.partList.reduce((a, q) => a + (q.burning > 0 ? 1 : 0), 0); }
+    const share = 1 / (1 + Math.max(0, this._burnN - 1) * 0.22);
+    if (Math.random() < dt * 30 * share) {
+      const b = p.body, grow = 1 + (1 - share) * 0.6;
       const lx = p.d.r ? rand(-p.d.r, p.d.r) * 0.7 : rand(-p.d.hw, p.d.hw), ly = p.d.r ? rand(-p.d.r, p.d.r) * 0.7 : rand(-p.d.hh, p.d.hh);
       const wp = b.getWorldPoint(v2(lx, ly));
-      addP({ type: 'fire', x: wp.x, y: wp.y, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), life: rand(0.3, 0.7), size: rand(0.06, 0.13) });
+      addP({ type: 'fire', x: wp.x, y: wp.y, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), life: rand(0.3, 0.7), size: rand(0.06, 0.13) * grow });
       if (Math.random() < 0.15) smoke(wp.x, wp.y, 1, 0.1, 'rgba(40,38,40,', 1.5);
     }
     // spread

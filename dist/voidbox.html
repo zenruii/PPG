@@ -1499,11 +1499,14 @@ class Dummy extends Entity {
     p.hp -= dt * 3;
     if (this.alive) this.pain += dt * 16;
     for (const w of p.wounds) w.bleed *= 0.996;
-    if (Math.random() < dt * 30) {
-      const b = p.body;
+    // a whole body on fire shares one flame budget: fewer, larger flames per part, so a burning crowd stays smooth
+    if (this._burnStep !== G.steps) { this._burnStep = G.steps; this._burnN = this.partList.reduce((a, q) => a + (q.burning > 0 ? 1 : 0), 0); }
+    const share = 1 / (1 + Math.max(0, this._burnN - 1) * 0.22);
+    if (Math.random() < dt * 30 * share) {
+      const b = p.body, grow = 1 + (1 - share) * 0.6;
       const lx = p.d.r ? rand(-p.d.r, p.d.r) * 0.7 : rand(-p.d.hw, p.d.hw), ly = p.d.r ? rand(-p.d.r, p.d.r) * 0.7 : rand(-p.d.hh, p.d.hh);
       const wp = b.getWorldPoint(v2(lx, ly));
-      addP({ type: 'fire', x: wp.x, y: wp.y, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), life: rand(0.3, 0.7), size: rand(0.06, 0.13) });
+      addP({ type: 'fire', x: wp.x, y: wp.y, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), life: rand(0.3, 0.7), size: rand(0.06, 0.13) * grow });
       if (Math.random() < 0.15) smoke(wp.x, wp.y, 1, 0.1, 'rgba(40,38,40,', 1.5);
     }
     // spread
@@ -2432,6 +2435,37 @@ function blob(ctx, x, y, rx, ry, rgb, a, ang = 0) {
   ctx.drawImage(blobSprite(rgb), -rx, -ry, rx * 2, ry * 2);
   ctx.restore();
 }
+function burnCracks(ctx, bn, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 0.004;
+  for (let i = 0; i < 3; i++) {
+    const a0 = bn.seed + i * 2.1;
+    ctx.beginPath(); ctx.moveTo(bn.lx, bn.ly);
+    ctx.lineTo(bn.lx + Math.cos(a0) * bn.r * 0.5, bn.ly + Math.sin(a0) * bn.r * 0.5);
+    ctx.lineTo(bn.lx + Math.cos(a0 + 0.4) * bn.r * 0.9, bn.ly + Math.sin(a0 + 0.4) * bn.r * 0.9);
+    ctx.stroke();
+  }
+}
+/* render a part's burn layer once into an offscreen image sized to the part and the zoom,
+   and reuse it until the burns change or the zoom moves a lot */
+function drawCachedLayer(ctx, p, dm) {
+  const d = p.d, hw = (d.hw || d.r) + 0.01, hh = (d.hh || d.r) + 0.02;
+  const S = Math.min(480, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
+  let sig = S + '|';
+  for (const bn of p.burns || []) sig += Math.round(bn.deg * 12) + ',';
+  sig += '|' + (p.soot ? p.soot.length : 0) + '|' + (p.burns && p.burns.length ? p.burns[0].seed : 0);
+  let c = p.burnCache;
+  if (!c || c.sig !== sig) {
+    const w = Math.ceil(hw * 2 * S), h = Math.ceil(hh * 2 * S);
+    const cv = (c && c.cv) || document.createElement('canvas');
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const g = cv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+    g.setTransform(S, 0, 0, S, hw * S, hh * S);
+    dm.drawBurnLayer(g, p);
+    c = p.burnCache = { cv, sig };
+  }
+  ctx.drawImage(c.cv, -hw, -hh, hw * 2, hh * 2);
+}
 /* bruise colour by age in seconds (sped up from days to keep it visible in play) */
 const BRUISE_STAGES = [[0, '150,64,170'], [6, '120,48,150'], [25, '96,44,128'], [80, '84,48,112']];
 function bruiseColors(age) {
@@ -2543,6 +2577,38 @@ Object.assign(Dummy.prototype, {
     }
   },
 
+  /* soot and burns, in the part's local frame */
+  drawBurnLayer(ctx, p) {
+    if (p.soot) for (const s of p.soot) {
+      blob(ctx, s.lx, s.ly, s.r, s.r * 0.8, '26,25,26', s.sev * 0.7, s.seed);
+      blob(ctx, s.lx + s.r * 0.4, s.ly - s.r * 0.2, s.r * 0.6, s.r * 0.5, '40,38,36', s.sev * 0.5);
+    }
+    if (p.burns) for (const bn of p.burns) {
+      const dg = bn.deg;
+      blob(ctx, bn.lx, bn.ly, bn.r * 1.35, bn.r * 1.1, '206,86,62', Math.min(1, dg) * 0.6, bn.seed);
+      if (dg > 1) {
+        const n = 2 + Math.floor(hash(bn.seed, 1) * 3);
+        for (let i = 0; i < n; i++) {
+          const bx = bn.lx + (hash(bn.seed, i + 3) - 0.5) * bn.r * 1.3, by = bn.ly + (hash(bn.seed, i + 7) - 0.5) * bn.r * 1.1;
+          const rr = bn.r * (0.16 + 0.1 * hash(bn.seed, i + 11));
+          ctx.fillStyle = `rgba(238,222,186,${Math.min(1, dg - 1) * 0.85})`;
+          ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
+          ctx.fillStyle = `rgba(255,255,255,${Math.min(1, dg - 1) * 0.5})`;
+          ctx.beginPath(); ctx.arc(bx - rr * 0.3, by + rr * 0.3, rr * 0.35, 0, TAU); ctx.fill();
+        }
+      }
+      if (dg > 2) {
+        blob(ctx, bn.lx, bn.ly, bn.r * 1.15, bn.r, '24,19,17', (dg - 2) * 0.95, bn.seed);
+        burnCracks(ctx, bn, 'rgba(78,56,44,0.8)');
+      }
+    }
+  },
+  /* cracks in charred skin glow and flicker while the part is alight (drawn live, it changes every frame) */
+  drawBurnGlow(ctx, p) {
+    if (p.burns) for (const bn of p.burns) if (bn.deg > 2) burnCracks(ctx, bn, `rgba(255,${120 + Math.floor(Math.sin(G.time * 9 + bn.seed) * 40)},40,0.9)`);
+  },
+
+
   /* draws inside the part's clip, before wounds */
   drawMarks(ctx, p) {
     const d = p.d, f = this.f;
@@ -2571,37 +2637,10 @@ Object.assign(Dummy.prototype, {
       for (let i = 1; i <= 4; i++) ctx.lineTo(-d.hw + i * d.hw * 0.5, fr.ly + (i % 2 ? -0.012 : 0.01));
       ctx.stroke(); ctx.lineJoin = 'miter';
     }
-    if (p.soot) for (const s of p.soot) {
-      blob(ctx, s.lx, s.ly, s.r, s.r * 0.8, '26,25,26', s.sev * 0.7, s.seed);
-      blob(ctx, s.lx + s.r * 0.4, s.ly - s.r * 0.2, s.r * 0.6, s.r * 0.5, '40,38,36', s.sev * 0.5);
-    }
-    if (p.burns) for (const bn of p.burns) {
-      const dg = bn.deg;
-      blob(ctx, bn.lx, bn.ly, bn.r * 1.35, bn.r * 1.1, '206,86,62', Math.min(1, dg) * 0.6, bn.seed);
-      if (dg > 1) {
-        const n = 2 + Math.floor(hash(bn.seed, 1) * 3);
-        for (let i = 0; i < n; i++) {
-          const bx = bn.lx + (hash(bn.seed, i + 3) - 0.5) * bn.r * 1.3, by = bn.ly + (hash(bn.seed, i + 7) - 0.5) * bn.r * 1.1;
-          const rr = bn.r * (0.16 + 0.1 * hash(bn.seed, i + 11));
-          ctx.fillStyle = `rgba(238,222,186,${Math.min(1, dg - 1) * 0.85})`;
-          ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
-          ctx.fillStyle = `rgba(255,255,255,${Math.min(1, dg - 1) * 0.5})`;
-          ctx.beginPath(); ctx.arc(bx - rr * 0.3, by + rr * 0.3, rr * 0.35, 0, TAU); ctx.fill();
-        }
-      }
-      if (dg > 2) {
-        blob(ctx, bn.lx, bn.ly, bn.r * 1.15, bn.r, '24,19,17', (dg - 2) * 0.95, bn.seed);
-        const glowing = p.burning > 0;
-        ctx.strokeStyle = glowing ? `rgba(255,${120 + Math.floor(Math.sin(G.time * 9 + bn.seed) * 40)},40,0.9)` : 'rgba(78,56,44,0.8)';
-        ctx.lineWidth = 0.004;
-        for (let i = 0; i < 3; i++) {
-          const a0 = bn.seed + i * 2.1;
-          ctx.beginPath(); ctx.moveTo(bn.lx, bn.ly);
-          ctx.lineTo(bn.lx + Math.cos(a0) * bn.r * 0.5, bn.ly + Math.sin(a0) * bn.r * 0.5);
-          ctx.lineTo(bn.lx + Math.cos(a0 + 0.4) * bn.r * 0.9, bn.ly + Math.sin(a0 + 0.4) * bn.r * 0.9);
-          ctx.stroke();
-        }
-      }
+    if ((p.soot && p.soot.length) || (p.burns && p.burns.length)) {
+      // burns only change while the part is alight; afterwards they are drawn from a cached image
+      drawCachedLayer(ctx, p, this);
+      if (p.burning > 0) this.drawBurnGlow(ctx, p);
     }
     if (this.frozen > 0 || this.frost > 0.05) {
       // frost crust and ice glints
