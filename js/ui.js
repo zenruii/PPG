@@ -67,8 +67,7 @@ const Input = {
     const holdable = hit.ent.kind !== 'dummy';
     this.drag = { j, body: b, ent: hit.ent, hold: holdable, holdAngle: b.getAngle(), m };
     b.setAwake(true);
-    if (hit.ent.kind === 'dummy') G.selected = hit.ent;
-    else if (hit.ent.activatable) this.lastEnt = hit.ent;
+    if (hit.ent.kind !== 'dummy' && hit.ent.activatable) this.lastEnt = hit.ent;
     Sound.play('spawn', 0.3);
   },
   endDrag() {
@@ -101,7 +100,7 @@ const Input = {
 
   activateEnt(e) {
     if (!e || e.dead) return;
-    if (e.kind === 'dummy') { G.selected = e; return; }
+    if (e.kind === 'dummy') { G.selected = G.selected === e ? null : e; return; }
     if (e.kind === 'tank') { G.vehicle = G.vehicle === e ? null : e; return; }
     if (!e.activatable) return;
     e.activate();
@@ -120,7 +119,6 @@ const Input = {
     const d = this.placing;
     const e = spawnItem(d.id, x, d.ground ? 0 : y, this.placeFlip, this.placeAng);
     Sound.play('spawn', 0.5);
-    if (e && e.kind === 'dummy') G.selected = e;
   },
 
   toolClick(x, y) {
@@ -165,7 +163,7 @@ const Input = {
       }
       case 'heal': {
         const hit = this.pick(x, y);
-        if (hit && hit.ent.kind === 'dummy') { hit.ent.heal(); G.selected = hit.ent; }
+        if (hit && hit.ent.kind === 'dummy') hit.ent.heal();
         break;
       }
       case 'delete': {
@@ -228,8 +226,6 @@ const Input = {
     if (this.tool === 'drag') {
       const hit = this.pick(this.wx, this.wy, { dynamic: true });
       if (hit) { this.startDrag(hit, v2(this.wx, this.wy)); return; }
-      const st = this.pick(this.wx, this.wy);
-      if (st && st.ent.kind === 'dummy') G.selected = st.ent;
       this.pan = { x: p.x, y: p.y, cx: Cam.tx, cy: Cam.ty };
       return;
     }
@@ -295,7 +291,7 @@ const Input = {
         if (G.vehicle && !G.vehicle.dead && !this.drag) { G.vehicle.fire(); break; }
         const tgt = this.drag ? this.drag.ent : (this.hoverEnt || null);
         if (tgt && tgt.kind === 'tank') tgt.fire();
-        else if (tgt) this.activateEnt(tgt);
+        else if (tgt && tgt.kind !== 'dummy') this.activateEnt(tgt);
         break;
       }
       case 'KeyR': this.spawnArmed(); break;
