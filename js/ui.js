@@ -609,7 +609,14 @@ const UI = {
     const facts = [];
     facts.push(['Bleeding', d.bleedRate > 0.05 ? d.bleedRate.toFixed(1) + ' /s' : 'none']);
     facts.push(['Brain', Math.max(0, Math.round(d.brain)) + '%']);
-    facts.push(['Fractures', broken || 'none']);
+    const compound = d.partList.filter((p) => p.fracture && p.fracture.compound).length;
+    facts.push(['Fractures', broken ? broken + (compound ? ` (${compound} open)` : '') : 'none']);
+    const bruises = d.partList.reduce((a, p) => a + (p.bruises ? p.bruises.length : 0), 0);
+    if (bruises) facts.push(['Bruises', bruises]);
+    const scrapes = d.partList.reduce((a, p) => a + (p.scrapes ? p.scrapes.length : 0), 0);
+    if (scrapes) facts.push(['Scrapes', scrapes]);
+    const burnDeg = d.partList.reduce((a, p) => Math.max(a, ...(p.burns || []).map((b) => Math.floor(b.deg))), 0);
+    if (burnDeg) facts.push(['Burns', ['', '1st degree', '2nd degree', '3rd degree'][Math.min(3, burnDeg)]]);
     if (lost) facts.push(['Severed', lost]);
     if (d.spineBroken) facts.push(['Spine', 'fractured']);
     if (d.adrenaline > 0) facts.push(['Adrenaline', Math.ceil(d.adrenaline) + ' s']);

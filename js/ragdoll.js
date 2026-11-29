@@ -175,6 +175,7 @@ class Dummy extends Entity {
   /* ---------------- update ---------------- */
   update(dt) {
     this.decelTrauma(dt);
+    this.scrapeCheck(dt);
     this.physiology(dt);
     this.control(dt);
   }
@@ -235,6 +236,7 @@ class Dummy extends Entity {
         if (w.bleed <= 0.002) continue;
         const b = w.bleed * pump * (w.plug ? 0.25 : 1);
         bleed += b;
+        this.bleedMark(p, w, b, dt);
         if (!w.internal) {
           w.acc += b * dt * 9;
           while (w.acc > 1) { w.acc -= 1; this.emitBlood(p, w, pump); }
@@ -295,7 +297,9 @@ class Dummy extends Entity {
 
   burnTick(p, dt) {
     p.burning -= dt;
-    p.char = Math.min(1, p.char + dt * 0.06);
+    p.burnTotal = (p.burnTotal || 0) + dt;
+    p.char = Math.min(1, p.char + dt * 0.05);
+    this.burnMark(p, dt);
     p.hp -= dt * 3;
     if (this.alive) this.pain += dt * 16;
     for (const w of p.wounds) w.bleed *= 0.996;
@@ -310,14 +314,14 @@ class Dummy extends Entity {
     this.spreadT -= dt;
     if (this.spreadT <= 0) {
       this.spreadT = 0.5;
-      for (const q of [p.parent, ...p.children]) if (q && !q.detached && q.burning <= 0 && Math.random() < 0.35) q.burning = rand(5, 9);
+      for (const q of [p.parent, ...p.children]) if (q && !q.detached && q.burning <= 0 && Math.random() < 0.35) this.ignitePart(q, rand(5, 9));
       const pos = p.body.getPosition();
       for (const ob of queryBodies(pos.x, pos.y, 0.35)) {
         if (entOf(ob) === this) continue;
         if (Math.random() < 0.2) Combat.ignite(ob, 6);
       }
     }
-    if (p.burning <= 0) p.burning = 0;
+    if (p.burning <= 0) { p.burning = 0; p.burnOutT = G.time; }
   }
 
   /* ---------------- motor control ---------------- */
@@ -728,13 +732,20 @@ class Dummy extends Entity {
     return w;
   }
 
-  impact(p, eff, dv, J, other) {
+  impact(p, eff, dv, J, other, pt) {
     if (p.detached && p.kind !== 'head') return;
+    if (eff > 4.5) this.addBruise(p, pt, clamp((eff - 4.5) / 9, 0.08, 1));
+    if (p.n === 'head' && eff > 6 && pt) {
+      const l = p.body.getLocalPoint(v2(pt.x, pt.y));
+      if (l.x * this.f > 0.02 && l.y > -0.07) {
+        p.blackEye = Math.min(1, (p.blackEye || 0) + (eff - 5) / 8);
+        if (p.blackEye > 0.5 && !p.beLogged) { p.beLogged = true; this.log('Black eye'); }
+      }
+    }
     if (p.n === 'head') {
       if (eff > 6) {
         const d = (eff - 6) * 6.5;
         this.hurt(p, d, 'blunt');
-        p.bruise = Math.min(1, p.bruise + d / 40);
         if (eff > 8.5) { this.koTimer = Math.max(this.koTimer, Math.min(25, (eff - 7.5) * 2.2)); this.log('Concussion'); }
         if (eff > 13 && !p.broken && Math.random() < 0.5) this.breakBone(p);
         if (eff > 15 && !this.neckBroken && Math.random() < 0.35) { this.neckBroken = true; this.log('Broken neck'); Sound.play('bone', 0.8); this.die('Broken neck'); }
@@ -745,24 +756,24 @@ class Dummy extends Entity {
       if (eff > thr) {
         const d = (eff - thr) * 5;
         this.hurt(p, d, 'blunt');
-        p.bruise = Math.min(1, p.bruise + d / 50);
         if (d > 6) this.log('Blunt trauma · ' + p.label);
         Sound.play('flesh', clamp(eff / 16, 0.1, 1));
         if (eff > 12) bloodSpray(p.body.getPosition().x, p.body.getPosition().y, 0, 1, 3, 1.5, 1.2);
       }
       const bt = p.kind === 'leg' ? 11 : p.kind === 'arm' ? 10 : 13.5;
-      if (eff > bt && !p.broken && Math.random() < (eff - bt) / 5) this.breakBone(p);
+      if (eff > bt && !p.broken && Math.random() < (eff - bt) / 5) this.breakBone(p, clamp((eff - bt) / 6, 0.2, 1));
       // a hard landing travels up the leg
-      if (p.kind === 'leg' && eff > bt && p.parent && p.parent.kind === 'leg' && Math.random() < 0.6) this.impact(p.parent, eff * 0.8, dv * 0.8, 0, other);
+      if (p.kind === 'leg' && eff > bt && p.parent && p.parent.kind === 'leg' && Math.random() < 0.6) this.impact(p.parent, eff * 0.8, dv * 0.8, 0, other, null);
     }
     // crushing
     const F = J / DT;
     if (F > 14000 && other && other.getMass() > 25) this.hurt(p, (F - 14000) * 0.0005, 'blunt');
   }
 
-  breakBone(p) {
+  breakBone(p, sev = 0.5) {
     if (p.broken || p.detached) return;
     p.broken = true;
+    if (p.n !== 'head') this.addFracture(p, sev);
     const loosen = (j, m) => { if (j && !j._dead && j._base) j.setLimits(j._base[0] - m, j._base[1] + m); };
     if (p.n === 'head') { this.brain -= 30; this.log('Skull fracture'); }
     else if (p.n === 'abdomen') { this.spineBroken = true; loosen(p.joint, 0.6); this.log('Spinal fracture'); }
@@ -774,7 +785,6 @@ class Dummy extends Entity {
     }
     if (this.alive) this.pain += 30;
     this.stun = Math.max(this.stun, 0.8);
-    p.bruise = Math.min(1, p.bruise + 0.5);
     Sound.play('bone', 0.9);
   }
 
@@ -839,7 +849,7 @@ class Dummy extends Entity {
       if (dmg >= 26) { this.brain = -50; this.log('Gunshot wound to the head'); }
       else this.brain -= dmg * 1.6;
     } else this.log((o.label || 'Gunshot wound') + ' · ' + p.label);
-    if ((p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.2 * cal) this.breakBone(p);
+    if ((p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.2 * cal) this.breakBone(p, 0.5 + 0.2 * cal);
     if (p.kind === 'torso' && Math.random() < 0.08 * cal) this.breakBone(p);
     if (o.dismember && p.d.sever && p.n !== 'abdomen' && dmg > p.d.sever * 0.9 && Math.random() < 0.65) this.sever(p);
     else if (o.dismember && p.d.sever && dmg > p.d.sever * 1.6 && Math.random() < 0.5) this.sever(p);
@@ -868,7 +878,7 @@ class Dummy extends Entity {
     const w = this.addWound(p, pt, n, clamp(0.02 + dmg * 0.0018, 0.02, 0.07), bleed, 'cut', Math.atan2(dir.y, dir.x));
     if (w && o.energy) w.burnt = true;
     if (!o.energy) bloodSpray(pt.x, pt.y, dir.x * 0.5 + n.x, dir.y * 0.5 + n.y, Math.round(clamp(dmg / 2.5, 3, 18)), 3, 0.8);
-    else { p.char = Math.min(1, p.char + 0.12); smoke(pt.x, pt.y, 1, 0.06, 'rgba(70,70,80,', 0.7); }
+    else { p.char = Math.min(1, p.char + 0.06); this.addBurn(p, pt, 2.2, 0.03); smoke(pt.x, pt.y, 1, 0.06, 'rgba(70,70,80,', 0.7); }
     let severed = false;
     const sv = target.d.sever;
     if (sv && target.n !== 'chest') {
@@ -876,7 +886,7 @@ class Dummy extends Entity {
       if (dmg > sv * rand(0.85, 1.25) || (o.energy && target.cutAcc > sv)) severed = this.sever(target, { cauterize: o.energy });
     }
     if (!severed) {
-      if (dmg > 22 && (p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.35) this.breakBone(p);
+      if (dmg > 22 && (p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.35) this.breakBone(p, 0.8);
       this.log((o.energy ? 'Plasma burn · ' : 'Laceration · ') + p.label);
       Sound.play(o.energy ? 'energy_hit' : 'slice', clamp(dmg / 25, 0.3, 1));
     }
@@ -896,29 +906,33 @@ class Dummy extends Entity {
 
   blastHit(p, dmg, k, o) {
     this.hurt(p, dmg, 'blast');
-    p.char = Math.min(1, p.char + k * (o.fire ? 0.5 : 0.25));
-    p.bruise = Math.min(1, p.bruise + k);
-    const n = Math.round(k * 4);
+    p.char = Math.min(1, p.char + k * (o.fire ? 0.3 : 0.12));
+    this.addBruise(p, null, k * 0.9);
+    if (k > 0.12) this.addSoot(p, null, Math.min(1, k * 1.3));
+    const n = Math.round(k * 5);
     for (let i = 0; i < n; i++) {
       const c = p.body.getPosition();
       const a = rand(0, TAU);
-      this.addWound(p, v2(c.x + Math.cos(a) * 0.2, c.y + Math.sin(a) * 0.2), v2(Math.cos(a), Math.sin(a)), rand(0.01, 0.02), rand(0.2, 0.7), 'entry');
+      this.addWound(p, v2(c.x + Math.cos(a) * 0.2, c.y + Math.sin(a) * 0.2), v2(Math.cos(a), Math.sin(a)), rand(0.012, 0.022), rand(0.05, 0.35), 'pepper');
     }
+    if (o.fire && k > 0.3) this.addBurn(p, null, Math.min(3, k * 2.4));
     if (p.n === 'head') { this.koTimer = Math.max(this.koTimer, k * 12); }
-    if (k > 0.35 && (p.kind === 'arm' || p.kind === 'leg') && Math.random() < k * 0.6) this.breakBone(p);
+    if (k > 0.35 && (p.kind === 'arm' || p.kind === 'leg') && Math.random() < k * 0.6) this.breakBone(p, k);
     if (k > 0.6 && p.d.sever && dmg > p.d.sever * 1.2 && Math.random() < (p.n === 'abdomen' ? 0.15 : 0.45)) this.sever(p);
-    if (o.fire && Math.random() < k) p.burning = Math.max(p.burning, rand(4, 8));
+    if (o.fire && Math.random() < k) this.ignitePart(p, rand(4, 8));
     if (k > 0.2) this.log('Blast injuries');
   }
 
   burnHit(p, amt) {
     if (!p) return;
-    p.burning = Math.max(p.burning, rand(4, 8));
+    this.ignitePart(p, rand(4, 8));
     if (this.alive) this.pain += amt * 6;
   }
+  /* a part can only burn for so long in total, and needs a moment before it can catch again */
+  canIgnite(p) { return (p.burnTotal || 0) < 22 && G.time > (p.burnOutT != null ? p.burnOutT : -99) + 10; }
   ignitePart(p, dur) {
-    if (p.burning <= 0) this.log('On fire · ' + p.label);
-    p.burning = Math.max(p.burning, dur);
+    if (p.burning <= 0) { if (!this.canIgnite(p)) return; this.log('On fire · ' + p.label); }
+    p.burning = Math.max(p.burning, Math.min(dur, 22 - (p.burnTotal || 0)));
   }
 
   inject(kind) {
@@ -935,9 +949,10 @@ class Dummy extends Entity {
     const revivable = !this.parts.head.detached && !this.parts.abdomen.detached;
     this.blood = 100; this.brain = 100; this.pain = 0; this.koTimer = 0; this.stun = 0; this.sedated = 0;
     this.spineBroken = false; this.neckBroken = false;
+    this.clearMarks();
     for (const p of this.partList) {
-      p.hp = p.maxHp; p.broken = false; p.char = 0; p.burning = 0; p.bruise = 0; p.cutAcc = 0;
-      p.wounds = p.wounds.filter((w) => w.type === 'stump').map((w) => Object.assign(w, { bleed: 0 }));
+      p.hp = p.maxHp; p.broken = false; p.char = 0; p.burning = 0; p.bruise = 0; p.cutAcc = 0; p.burnTotal = 0; p.burnOutT = null;
+      p.wounds = p.wounds.filter((w) => w.type === 'stump').map((w) => Object.assign(w, { bleed: 0, soak: 0, trails: null }));
       p.body.getUserData().stains.length = 0;
       if (p.joint && !p.joint._dead && p.joint._base) p.joint.setLimits(p.joint._base[0], p.joint._base[1]);
     }
@@ -955,7 +970,8 @@ class Dummy extends Entity {
   partColor(p) {
     let base = p.d.layer === 0 || p.d.layer === 1 ? SKIN.back : p.d.layer === 2 ? SKIN.mid : p.n === 'head' ? SKIN.head : SKIN.front;
     if (!this.alive) base = mixColor(base, SKIN.dead, clamp(this.deadT / 30, 0, 0.6));
-    if (p.char > 0) base = mixColor(base, SKIN.char, p.char * 0.9);
+    else if (this.blood < 85) base = mixColor(base, '#c3cbd6', clamp((85 - this.blood) / 50, 0, 1) * 0.55);
+    if (p.char > 0) base = mixColor(base, SKIN.char, p.char * 0.55);
     return base;
   }
 
@@ -1000,33 +1016,16 @@ class Dummy extends Entity {
     // crash-test marker on head & hips
     if (p.n === 'head') drawMarker(ctx, -f * 0.015, 0.005, 0.034);
     if (p.n === 'abdomen') drawMarker(ctx, 0, -0.04, 0.03);
-    // bruises
-    if (p.bruise > 0.05) {
-      ctx.fillStyle = `rgba(70,40,95,${p.bruise * 0.45})`;
-      ctx.beginPath(); ctx.ellipse(0, 0, (d.hw || d.r) * 0.9, (d.hh || d.r) * 0.6, 0, 0, TAU); ctx.fill();
-    }
-    // char spots
-    if (p.char > 0.15) {
-      ctx.fillStyle = `rgba(15,12,10,${p.char * 0.6})`;
-      const seed = p.n.length * 7;
-      for (let i = 0; i < 5; i++) {
-        const sx = Math.sin(seed + i * 2.3) * (d.hw || d.r) * 0.8, sy2 = Math.cos(seed + i * 1.7) * (d.hh || d.r) * 0.8;
-        ctx.beginPath(); ctx.arc(sx, sy2, 0.025 + 0.02 * p.char, 0, TAU); ctx.fill();
-      }
-    }
+    this.drawMarks(ctx, p);
     drawStains(ctx, b);
     for (const w of p.wounds) if (!w.internal) drawWound(ctx, w);
-    // fracture line
-    if (p.broken && p.n !== 'head') {
-      ctx.strokeStyle = 'rgba(40,20,55,0.7)'; ctx.lineWidth = 0.008;
-      ctx.beginPath(); ctx.moveTo(-(d.hw || 0.05), 0.01); ctx.lineTo(-0.01, -0.012); ctx.lineTo(0.015, 0.012); ctx.lineTo(d.hw || 0.05, -0.01); ctx.stroke();
-    }
     ctx.restore();
     // outline
     let oc = SKIN.outline, lw = 0.014;
     if (G.lifeView) { oc = healthColor(p, this); lw = 0.022; }
     if (G.selected === this && !G.lifeView) { oc = '#f2c230'; lw = 0.018; }
     ctx.strokeStyle = oc; ctx.lineWidth = lw; ctx.stroke(path);
+    this.drawBone(ctx, p);
     if (p.n === 'head') this.drawFace(ctx, p);
     if (p.n === 'head' && p.broken) {
       ctx.strokeStyle = 'rgba(30,15,40,0.8)'; ctx.lineWidth = 0.008;
@@ -1040,7 +1039,11 @@ class Dummy extends Entity {
     const ex = f * 0.058, ey = 0.025;
     ctx.strokeStyle = '#121316'; ctx.fillStyle = '#121316';
     ctx.lineWidth = 0.012; ctx.lineCap = 'round';
-    if (!this.alive) {
+    if (this.alive && this.cons >= 0.35 && (p.blackEye || 0) > 0.7) {
+      // eye swollen shut
+      ctx.beginPath(); ctx.moveTo(ex - 0.016, ey - 0.002); ctx.quadraticCurveTo(ex, ey + 0.006, ex + 0.016, ey - 0.002); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(f * 0.055, -0.055); ctx.lineTo(f * 0.09, -0.05); ctx.stroke();
+    } else if (!this.alive) {
       const s = 0.017;
       ctx.beginPath(); ctx.moveTo(ex - s, ey - s); ctx.lineTo(ex + s, ey + s); ctx.moveTo(ex - s, ey + s); ctx.lineTo(ex + s, ey - s); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(f * 0.05, -0.055); ctx.lineTo(f * 0.09, -0.05); ctx.stroke();
@@ -1103,6 +1106,18 @@ function drawWound(ctx, w) {
       ctx.lineCap = 'butt';
       break;
     }
+    case 'pepper':
+      ctx.fillStyle = 'rgba(40,36,38,0.5)';
+      ctx.beginPath(); ctx.arc(0, 0, w.r * 1.3, 0, TAU); ctx.fill();
+      ctx.fillStyle = BLOOD_DARK;
+      for (let i = 0; i < 5; i++) { const a = w.lx * 900 + i * 1.9; ctx.beginPath(); ctx.arc(Math.cos(a) * w.r * 0.8, Math.sin(a) * w.r * 0.8, w.r * 0.22, 0, TAU); ctx.fill(); }
+      break;
+    case 'compound':
+      ctx.fillStyle = 'rgba(130,40,170,0.6)';
+      ctx.beginPath(); ctx.ellipse(0, 0, w.r * 1.2, w.r * 1.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = BLOOD_DARK;
+      ctx.beginPath(); ctx.ellipse(0, 0, w.r * 0.6, w.r, 0, 0, TAU); ctx.fill();
+      break;
     case 'stump': {
       const a = Math.atan2(w.ny, w.nx);
       ctx.rotate(a);

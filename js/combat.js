@@ -22,7 +22,11 @@ const Combat = (() => {
     }
     // blunt weapons are scored on first contact (see strike); here only raw deceleration counts
     const eff = dv * (oud.blunt > 1 ? 1 : (oud.blunt || 1));
-    if (ud.part) ud.ent.impact(ud.part, eff, dv, J, other);
+    if (ud.part) {
+      let pt = null;
+      if (contact && eff > 4.5) { const wm = contact.getWorldManifold(null); if (wm && wm.points && wm.points.length) pt = v2(wm.points[0].x, wm.points[0].y); }
+      ud.ent.impact(ud.part, eff, dv, J, other, pt);
+    }
     if (ud.onImpact) ud.onImpact(b, dv, other, J);
   }
 
@@ -43,7 +47,7 @@ const Combat = (() => {
         const close = Math.abs(rv.x * n.x + rv.y * n.y);
         const mw = b.getMass(), ml = ob.getMass();
         const eff = close * Math.sqrt(mw / (mw + ml)) * ud.blunt * 0.75;
-        if (eff > 3) { oud.ent.impact(oud.part, eff, close, 0, b); if (eff > 6) Sound.play('flesh', clamp(eff / 12, 0.2, 1)); }
+        if (eff > 3) { oud.ent.impact(oud.part, eff, close, 0, b, ev.p); if (eff > 6) Sound.play('flesh', clamp(eff / 12, 0.2, 1)); }
       }
     }
   }
@@ -265,7 +269,8 @@ const Combat = (() => {
           ud.ent.hurt(ud.part, p.dmg, 'energy');
           const w = ud.ent.addWound(ud.part, h.p, h.n, 0.022, 0.08, 'entry');
           if (w) w.burnt = true;
-          ud.part.char = Math.min(1, ud.part.char + 0.2);
+          ud.part.char = Math.min(1, ud.part.char + 0.08);
+          ud.ent.addBurn(ud.part, h.p, 2.4, 0.035);
           if (Math.random() < 0.18) ud.ent.ignitePart(ud.part, 4);
           ud.ent.log('Plasma burn · ' + ud.part.label);
           if (ud.part.n === 'head' && p.dmg > 20) ud.ent.brain -= 25;
