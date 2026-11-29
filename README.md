@@ -44,7 +44,7 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 - **Fire.** Spreads between limbs and wood, chars skin and causes shock.
 - **Blood loss.** Pulses with the heartbeat, clots over time and leads to fainting and death.
 
-Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Click a dummy to open the inspector with vitals, a body map and an injury log.
+Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy to open its stats: vitals, a body map, injury counts and current conditions.
 
 **Melee.** Combat knife, longsword, katana, fire axe, spear, jousting lance, sledgehammer, baseball bat, crowbar, chainsaw.
 

@@ -236,7 +236,7 @@ gunDef({
 gunDef({
   id: 'shotgun', name: 'Pump Shotgun', desc: '12 gauge, nine pellets per shell. Devastating up close.', mass: 3.4,
   fix: [{ box: [0.33, 0.018, 0.32, 0.06] }, { box: [0.12, 0.045, -0.05, 0.045] }, { box: [0.22, 0.04, -0.4, 0.03], mat: 'wood' }, { box: [0.09, 0.022, 0.3, 0.02], mat: 'wood' }],
-  gun: { muzzle: [0.65, 0.06], eject: [-0.02, 0.09], dmg: 13, pen: 20, pellets: 9, spread: 0.075, rate: 0.85, recoil: 6, kick: 0.45, sound: 'shotgun', knock: 4, pump: true, flash: 1.6, shellCol: '#b8322c', shellSize: 0.022 },
+  gun: { muzzle: [0.65, 0.06], eject: [-0.02, 0.09], dmg: 17, pen: 22, pellets: 9, spread: 0.07, rate: 0.85, recoil: 6, kick: 0.45, sound: 'shotgun', knock: 4, pump: true, flash: 1.6, shellCol: '#b8322c', shellSize: 0.022 },
   draw(ctx, it) {
     const pt = clamp((G.time - (it.st.pump || -9)) / 0.3, 0, 1);
     const po = Math.sin(pt * Math.PI) * -0.08;
@@ -323,7 +323,7 @@ gunDef({
 /* crossbow + bolt */
 defItem({
   id: 'bolt', name: 'Crossbow Bolt', hidden: true, mat: 'wood', mass: 0.12, bullet: true, life: 90, cat: 'guns',
-  fix: [{ box: [0.2, 0.01, -0.02, 0] }, { poly: [[0.18, 0.016], [0.25, 0], [0.18, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 14, thr: 2.5, depth: 0.36, friction: 160, breakF: 5000 } }],
+  fix: [{ box: [0.2, 0.01, -0.02, 0] }, { poly: [[0.18, 0.016], [0.25, 0], [0.18, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 6, thr: 2.5, depth: 0.36, friction: 160, breakF: 5000 } }],
   update(it, dt) {
     // fly point-first
     const b = it.body, v = b.getLinearVelocity();

@@ -106,11 +106,17 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .facts div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed #232830; padding-bottom: 4px; }
 .facts dt { color: var(--mute); font-size: 11px; }
 .facts dd { margin: 0; font: 500 11px var(--f-mono); text-align: right; overflow-wrap: anywhere; }
-#i-log { list-style: none; margin: -4px 0 0; padding: 0; display: grid; gap: 4px; }
-#i-log li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 5px 8px; background: var(--panel-2); border-radius: 6px; }
-#i-log li span { min-width: 0; overflow-wrap: anywhere; }
-#i-log time { font: 500 10px var(--f-mono); color: var(--mute); flex: none; }
-#i-log li.empty { color: var(--mute); }
+#inspector h3 + * { margin-top: -6px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 5px 8px; background: var(--panel-2); border-radius: 6px; min-width: 0; }
+.stats dt { font-size: 11px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats dd { margin: 0; font: 500 12px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats .none, .conds .none { grid-column: 1 / -1; color: var(--mute); font-size: 12px; background: none; padding: 0; }
+.conds { display: flex; flex-wrap: wrap; gap: 5px; }
+.cond { padding: 3px 8px; border-radius: 99px; font: 600 11px var(--f-display); letter-spacing: 0.04em; background: #33230f; color: var(--warn); }
+.cond[data-k="bad"] { background: #2e1416; color: var(--bad); }
+.cond[data-k="ko"] { background: #1c2333; color: #8fb3ff; }
+.cond[data-k="ok"] { background: #15301f; color: var(--ok); }
 .acts { display: flex; gap: 6px; }
 .acts button { flex: 1; height: 32px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font: 600 12px var(--f-display); letter-spacing: 0.04em; }
 .acts button:hover { border-color: #3d4450; }

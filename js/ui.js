@@ -593,7 +593,8 @@ const UI = {
         </div>
         <div class="split"><canvas id="i-body" width="180" height="300" aria-label="Body condition diagram"></canvas>
         <div class="facts" id="i-facts"></div></div>
-        <h3>Injury log</h3><ol id="i-log"></ol>
+        <h3>Injuries</h3><dl class="stats" id="i-stats"></dl>
+        <h3>Conditions</h3><div class="conds" id="i-conds"></div>
         <div class="acts"><button data-act="heal" type="button">Heal</button><button data-act="ignite" type="button">Ignite</button><button data-act="delete" type="button" class="danger">Delete</button></div>`;
     }
     const st = d.statusText;
@@ -604,32 +605,45 @@ const UI = {
     set('blood', d.blood, Math.round(d.blood) + '%');
     set('cons', d.cons * 100, Math.round(d.cons * 100) + '%');
     set('pain', d.pain / 1.5, Math.round(d.pain));
-    const broken = d.partList.filter((p) => p.broken).length;
-    const lost = d.partList.filter((p) => p.detached && p.joint === null).length;
-    const facts = [];
-    facts.push(['Bleeding', d.bleedRate > 0.05 ? d.bleedRate.toFixed(1) + ' /s' : 'none']);
-    facts.push(['Brain', Math.max(0, Math.round(d.brain)) + '%']);
-    const compound = d.partList.filter((p) => p.fracture && p.fracture.compound).length;
-    facts.push(['Fractures', broken ? broken + (compound ? ` (${compound} open)` : '') : 'none']);
-    const bruises = d.partList.reduce((a, p) => a + (p.bruises ? p.bruises.length : 0), 0);
-    if (bruises) facts.push(['Bruises', bruises]);
-    const scrapes = d.partList.reduce((a, p) => a + (p.scrapes ? p.scrapes.length : 0), 0);
-    if (scrapes) facts.push(['Scrapes', scrapes]);
-    const burnDeg = d.partList.reduce((a, p) => Math.max(a, ...(p.burns || []).map((b) => Math.floor(b.deg))), 0);
-    if (burnDeg) facts.push(['Burns', ['', '1st degree', '2nd degree', '3rd degree'][Math.min(3, burnDeg)]]);
-    if (lost) facts.push(['Severed', lost]);
-    if (d.spineBroken) facts.push(['Spine', 'fractured']);
-    if (d.adrenaline > 0) facts.push(['Adrenaline', Math.ceil(d.adrenaline) + ' s']);
-    if (d.sedated > 0 && d.alive) facts.push(['Sedated', Math.ceil(d.sedated) + ' s']);
+    const P = d.partList;
+    const sum = (fn) => P.reduce((a, p) => a + fn(p), 0);
+    const facts = [['Bleeding', d.bleedRate > 0.05 ? d.bleedRate.toFixed(1) + ' /s' : 'none'], ['Brain', Math.max(0, Math.round(d.brain)) + '%']];
     if (!d.alive) facts.push(['Cause', d.cause]);
-    el.querySelector('#i-facts').innerHTML = facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-    const log = d.injuries.slice(0, 7).map((i) => `<li><span>${i.msg}${i.n > 1 ? ' ×' + i.n : ''}</span><time>${fmtAgo(G.time - i.t)}</time></li>`).join('') || '<li class="empty"><span>No injuries yet</span></li>';
-    const lg = el.querySelector('#i-log');
-    if (lg.innerHTML !== log) lg.innerHTML = log;
+    const fh = facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+    const fe = el.querySelector('#i-facts'); if (fe.innerHTML !== fh) fe.innerHTML = fh;
+    // injury tallies
+    const broken = P.filter((p) => p.broken).length, open = P.filter((p) => p.fracture && p.fracture.compound).length;
+    const burnDeg = P.reduce((a, p) => Math.max(a, ...(p.burns || []).map((b) => Math.floor(b.deg))), 0);
+    const c = d.counts;
+    const stats = [
+      ['Gunshot wounds', c.gunshot], ['Stab wounds', c.stab], ['Cuts', c.cut], ['Shrapnel', c.shrapnel], ['Heavy blows', c.blunt],
+      ['Fractures', broken ? broken + (open ? ` (${open} open)` : '') : 0], ['Severed limbs', P.filter((p) => p.detached && p.joint === null).length],
+      ['Bruises', sum((p) => (p.bruises ? p.bruises.length : 0))], ['Scrapes', sum((p) => (p.scrapes ? p.scrapes.length : 0))],
+      ['Burns', burnDeg ? ['', '1st degree', '2nd degree', '3rd degree'][Math.min(3, burnDeg)] : 0],
+    ].filter(([, v]) => v);
+    const sh = stats.length ? stats.map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('') : '<div class="none">No injuries</div>';
+    const se = el.querySelector('#i-stats'); if (se.innerHTML !== sh) se.innerHTML = sh;
+    // current conditions
+    const conds = [];
+    if (d.alive) {
+      if (d.cons < 0.35) conds.push([d.brain < 35 ? 'Comatose' : 'Unconscious', 'ko']);
+      else if (d.koTimer > 0 || d.brain < 85) conds.push(['Concussed', 'warn']);
+      if (d.pain > 120) conds.push(['In shock', 'bad']);
+      if (d.blood < 60) conds.push(['Severe blood loss', 'bad']); else if (d.blood < 85) conds.push(['Blood loss', 'warn']);
+      if (d.adrenaline > 0) conds.push(['Adrenaline', 'ok']);
+      if (d.sedated > 0) conds.push(['Sedated', 'ko']);
+    }
+    if (d.heartHit) conds.push(['Heart hit', 'bad']);
+    if (d.lungHit) conds.push(['Lung hit', 'bad']);
+    if (d.neckBroken) conds.push(['Broken neck', 'bad']); else if (d.spineBroken) conds.push(['Spinal fracture', 'bad']);
+    if (d.parts.head.broken) conds.push(['Skull fracture', 'bad']);
+    if ((d.parts.head.blackEye || 0) > 0.5) conds.push(['Black eye', 'warn']);
+    if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
+    const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
+    const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;
     drawBodyMap(el.querySelector('#i-body'), d);
   },
 };
-function fmtAgo(s) { return s < 60 ? Math.floor(s) + 's' : Math.floor(s / 60) + 'm'; }
 
 function drawThumb(cv, d) {
   const ctx = cv.getContext('2d');

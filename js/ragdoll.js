@@ -65,6 +65,7 @@ class Dummy extends Entity {
     this.spineBroken = false; this.neckBroken = false;
     this.state = 'stand'; this.fallenT = 0; this.getupT = 0; this.getupCool = 0; this.airT = 0;
     this.injuries = []; this.cause = null;
+    this.counts = { gunshot: 0, stab: 0, cut: 0, shrapnel: 0, blunt: 0 };
     this.phase = rand(0, 100);
     this.spreadT = 0;
     this.lastHurt = -10;
@@ -262,6 +263,7 @@ class Dummy extends Entity {
       if (this.koTimer > 0 || this.sedated > 0) target = 0;
       if (this.brain < 35) target = 0;
       else if (this.brain < 60) target = Math.min(target, 0.85);
+      if (this.lungHit) target = Math.min(target, Math.max(0.2, 1 - this.lungHit * 0.22));
       if (this.blood < 45) target = 0;
       else if (this.blood < 62) target = Math.min(target, (this.blood - 45) / 17);
       if (this.pain > 150 && this.adrenaline <= 0) this.koTimer = Math.max(this.koTimer, 3);
@@ -756,7 +758,7 @@ class Dummy extends Entity {
       if (eff > thr) {
         const d = (eff - thr) * 5;
         this.hurt(p, d, 'blunt');
-        if (d > 6) this.log('Blunt trauma · ' + p.label);
+        if (d > 6) { this.log('Blunt trauma · ' + p.label); this.counts.blunt++; }
         Sound.play('flesh', clamp(eff / 16, 0.1, 1));
         if (eff > 12) bloodSpray(p.body.getPosition().x, p.body.getPosition().y, 0, 1, 3, 1.5, 1.2);
       }
@@ -849,6 +851,8 @@ class Dummy extends Entity {
       if (dmg >= 26) { this.brain = -50; this.log('Gunshot wound to the head'); }
       else this.brain -= dmg * 1.6;
     } else this.log((o.label || 'Gunshot wound') + ' · ' + p.label);
+    if (p.n === 'chest') this.vitalHit(p, pt, dmg);
+    if (o.label === 'Shrapnel wound') this.counts.shrapnel++; else this.counts.gunshot++;
     if ((p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.2 * cal) this.breakBone(p, 0.5 + 0.2 * cal);
     if (p.kind === 'torso' && Math.random() < 0.08 * cal) this.breakBone(p);
     if (o.dismember && p.d.sever && p.n !== 'abdomen' && dmg > p.d.sever * 0.9 && Math.random() < 0.65) this.sever(p);
@@ -858,6 +862,7 @@ class Dummy extends Entity {
 
   cutHit(p, pt, dir, dmg, o = {}) {
     if (dmg <= 0) return;
+    this.counts.cut++;
     // chest cuts near a joint sever that child (e.g. neck)
     let target = p;
     if (p.n === 'chest' && dmg > 18) {
@@ -893,7 +898,25 @@ class Dummy extends Entity {
     return severed;
   }
 
+  /* a round or blade through the chest may reach the heart or a lung */
+  vitalHit(p, pt, dmg) {
+    const chance = clamp(dmg / 110, 0.12, 0.92);
+    if (dmg < 90 && Math.random() > chance) return;
+    if (dmg >= 90 || Math.random() < 0.35) {
+      const w = this.addWound(p, pt, v2(0, 1), 0.001, dmg >= 90 ? 22 : 11, 'entry'); if (w) { w.internal = true; w.clot = 400; }
+      this.heartHit = true;
+      this.log('Heart hit');
+    } else {
+      const w = this.addWound(p, pt, v2(0, 1), 0.001, 3.2, 'entry'); if (w) { w.internal = true; w.clot = 120; }
+      this.lungHit = (this.lungHit || 0) + 1;
+      this.log('Lung hit');
+    }
+    if (this.alive) this.pain += 25;
+  }
+
   stabHit(p, pt, ax, dmg) {
+    this.counts.stab++;
+    if (p.n === 'chest') this.vitalHit(p, pt, dmg * 1.3);
     this.hurt(p, dmg, 'stab');
     const n = v2(-ax.x, -ax.y);
     const w = this.addWound(p, pt, n, 0.02, clamp(dmg * 0.11, 0.5, 4), 'stab', Math.atan2(ax.y, ax.x));
@@ -910,6 +933,7 @@ class Dummy extends Entity {
     this.addBruise(p, null, k * 0.9);
     if (k > 0.12) this.addSoot(p, null, Math.min(1, k * 1.3));
     const n = Math.round(k * 5);
+    this.counts.shrapnel += n;
     for (let i = 0; i < n; i++) {
       const c = p.body.getPosition();
       const a = rand(0, TAU);
@@ -948,7 +972,8 @@ class Dummy extends Entity {
   heal() {
     const revivable = !this.parts.head.detached && !this.parts.abdomen.detached;
     this.blood = 100; this.brain = 100; this.pain = 0; this.koTimer = 0; this.stun = 0; this.sedated = 0;
-    this.spineBroken = false; this.neckBroken = false;
+    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false;
+    this.counts = { gunshot: 0, stab: 0, cut: 0, shrapnel: 0, blunt: 0 };
     this.clearMarks();
     for (const p of this.partList) {
       p.hp = p.maxHp; p.broken = false; p.char = 0; p.burning = 0; p.bruise = 0; p.cutAcc = 0; p.burnTotal = 0; p.burnOutT = null;

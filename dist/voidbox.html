@@ -105,11 +105,17 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .facts div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed #232830; padding-bottom: 4px; }
 .facts dt { color: var(--mute); font-size: 11px; }
 .facts dd { margin: 0; font: 500 11px var(--f-mono); text-align: right; overflow-wrap: anywhere; }
-#i-log { list-style: none; margin: -4px 0 0; padding: 0; display: grid; gap: 4px; }
-#i-log li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 5px 8px; background: var(--panel-2); border-radius: 6px; }
-#i-log li span { min-width: 0; overflow-wrap: anywhere; }
-#i-log time { font: 500 10px var(--f-mono); color: var(--mute); flex: none; }
-#i-log li.empty { color: var(--mute); }
+#inspector h3 + * { margin-top: -6px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 5px 8px; background: var(--panel-2); border-radius: 6px; min-width: 0; }
+.stats dt { font-size: 11px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats dd { margin: 0; font: 500 12px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats .none, .conds .none { grid-column: 1 / -1; color: var(--mute); font-size: 12px; background: none; padding: 0; }
+.conds { display: flex; flex-wrap: wrap; gap: 5px; }
+.cond { padding: 3px 8px; border-radius: 99px; font: 600 11px var(--f-display); letter-spacing: 0.04em; background: #33230f; color: var(--warn); }
+.cond[data-k="bad"] { background: #2e1416; color: var(--bad); }
+.cond[data-k="ko"] { background: #1c2333; color: #8fb3ff; }
+.cond[data-k="ok"] { background: #15301f; color: var(--ok); }
 .acts { display: flex; gap: 6px; }
 .acts button { flex: 1; height: 32px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font: 600 12px var(--f-display); letter-spacing: 0.04em; }
 .acts button:hover { border-color: #3d4450; }
@@ -1235,6 +1241,7 @@ class Dummy extends Entity {
     this.spineBroken = false; this.neckBroken = false;
     this.state = 'stand'; this.fallenT = 0; this.getupT = 0; this.getupCool = 0; this.airT = 0;
     this.injuries = []; this.cause = null;
+    this.counts = { gunshot: 0, stab: 0, cut: 0, shrapnel: 0, blunt: 0 };
     this.phase = rand(0, 100);
     this.spreadT = 0;
     this.lastHurt = -10;
@@ -1432,6 +1439,7 @@ class Dummy extends Entity {
       if (this.koTimer > 0 || this.sedated > 0) target = 0;
       if (this.brain < 35) target = 0;
       else if (this.brain < 60) target = Math.min(target, 0.85);
+      if (this.lungHit) target = Math.min(target, Math.max(0.2, 1 - this.lungHit * 0.22));
       if (this.blood < 45) target = 0;
       else if (this.blood < 62) target = Math.min(target, (this.blood - 45) / 17);
       if (this.pain > 150 && this.adrenaline <= 0) this.koTimer = Math.max(this.koTimer, 3);
@@ -1926,7 +1934,7 @@ class Dummy extends Entity {
       if (eff > thr) {
         const d = (eff - thr) * 5;
         this.hurt(p, d, 'blunt');
-        if (d > 6) this.log('Blunt trauma · ' + p.label);
+        if (d > 6) { this.log('Blunt trauma · ' + p.label); this.counts.blunt++; }
         Sound.play('flesh', clamp(eff / 16, 0.1, 1));
         if (eff > 12) bloodSpray(p.body.getPosition().x, p.body.getPosition().y, 0, 1, 3, 1.5, 1.2);
       }
@@ -2019,6 +2027,8 @@ class Dummy extends Entity {
       if (dmg >= 26) { this.brain = -50; this.log('Gunshot wound to the head'); }
       else this.brain -= dmg * 1.6;
     } else this.log((o.label || 'Gunshot wound') + ' · ' + p.label);
+    if (p.n === 'chest') this.vitalHit(p, pt, dmg);
+    if (o.label === 'Shrapnel wound') this.counts.shrapnel++; else this.counts.gunshot++;
     if ((p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.2 * cal) this.breakBone(p, 0.5 + 0.2 * cal);
     if (p.kind === 'torso' && Math.random() < 0.08 * cal) this.breakBone(p);
     if (o.dismember && p.d.sever && p.n !== 'abdomen' && dmg > p.d.sever * 0.9 && Math.random() < 0.65) this.sever(p);
@@ -2028,6 +2038,7 @@ class Dummy extends Entity {
 
   cutHit(p, pt, dir, dmg, o = {}) {
     if (dmg <= 0) return;
+    this.counts.cut++;
     // chest cuts near a joint sever that child (e.g. neck)
     let target = p;
     if (p.n === 'chest' && dmg > 18) {
@@ -2063,7 +2074,25 @@ class Dummy extends Entity {
     return severed;
   }
 
+  /* a round or blade through the chest may reach the heart or a lung */
+  vitalHit(p, pt, dmg) {
+    const chance = clamp(dmg / 110, 0.12, 0.92);
+    if (dmg < 90 && Math.random() > chance) return;
+    if (dmg >= 90 || Math.random() < 0.35) {
+      const w = this.addWound(p, pt, v2(0, 1), 0.001, dmg >= 90 ? 22 : 11, 'entry'); if (w) { w.internal = true; w.clot = 400; }
+      this.heartHit = true;
+      this.log('Heart hit');
+    } else {
+      const w = this.addWound(p, pt, v2(0, 1), 0.001, 3.2, 'entry'); if (w) { w.internal = true; w.clot = 120; }
+      this.lungHit = (this.lungHit || 0) + 1;
+      this.log('Lung hit');
+    }
+    if (this.alive) this.pain += 25;
+  }
+
   stabHit(p, pt, ax, dmg) {
+    this.counts.stab++;
+    if (p.n === 'chest') this.vitalHit(p, pt, dmg * 1.3);
     this.hurt(p, dmg, 'stab');
     const n = v2(-ax.x, -ax.y);
     const w = this.addWound(p, pt, n, 0.02, clamp(dmg * 0.11, 0.5, 4), 'stab', Math.atan2(ax.y, ax.x));
@@ -2080,6 +2109,7 @@ class Dummy extends Entity {
     this.addBruise(p, null, k * 0.9);
     if (k > 0.12) this.addSoot(p, null, Math.min(1, k * 1.3));
     const n = Math.round(k * 5);
+    this.counts.shrapnel += n;
     for (let i = 0; i < n; i++) {
       const c = p.body.getPosition();
       const a = rand(0, TAU);
@@ -2118,7 +2148,8 @@ class Dummy extends Entity {
   heal() {
     const revivable = !this.parts.head.detached && !this.parts.abdomen.detached;
     this.blood = 100; this.brain = 100; this.pain = 0; this.koTimer = 0; this.stun = 0; this.sedated = 0;
-    this.spineBroken = false; this.neckBroken = false;
+    this.spineBroken = false; this.neckBroken = false; this.lungHit = 0; this.heartHit = false;
+    this.counts = { gunshot: 0, stab: 0, cut: 0, shrapnel: 0, blunt: 0 };
     this.clearMarks();
     for (const p of this.partList) {
       p.hp = p.maxHp; p.broken = false; p.char = 0; p.burning = 0; p.bruise = 0; p.cutAcc = 0; p.burnTotal = 0; p.burnOutT = null;
@@ -3290,7 +3321,7 @@ gunDef({
 gunDef({
   id: 'shotgun', name: 'Pump Shotgun', desc: '12 gauge, nine pellets per shell. Devastating up close.', mass: 3.4,
   fix: [{ box: [0.33, 0.018, 0.32, 0.06] }, { box: [0.12, 0.045, -0.05, 0.045] }, { box: [0.22, 0.04, -0.4, 0.03], mat: 'wood' }, { box: [0.09, 0.022, 0.3, 0.02], mat: 'wood' }],
-  gun: { muzzle: [0.65, 0.06], eject: [-0.02, 0.09], dmg: 13, pen: 20, pellets: 9, spread: 0.075, rate: 0.85, recoil: 6, kick: 0.45, sound: 'shotgun', knock: 4, pump: true, flash: 1.6, shellCol: '#b8322c', shellSize: 0.022 },
+  gun: { muzzle: [0.65, 0.06], eject: [-0.02, 0.09], dmg: 17, pen: 22, pellets: 9, spread: 0.07, rate: 0.85, recoil: 6, kick: 0.45, sound: 'shotgun', knock: 4, pump: true, flash: 1.6, shellCol: '#b8322c', shellSize: 0.022 },
   draw(ctx, it) {
     const pt = clamp((G.time - (it.st.pump || -9)) / 0.3, 0, 1);
     const po = Math.sin(pt * Math.PI) * -0.08;
@@ -3377,7 +3408,7 @@ gunDef({
 /* crossbow + bolt */
 defItem({
   id: 'bolt', name: 'Crossbow Bolt', hidden: true, mat: 'wood', mass: 0.12, bullet: true, life: 90, cat: 'guns',
-  fix: [{ box: [0.2, 0.01, -0.02, 0] }, { poly: [[0.18, 0.016], [0.25, 0], [0.18, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 14, thr: 2.5, depth: 0.36, friction: 160, breakF: 5000 } }],
+  fix: [{ box: [0.2, 0.01, -0.02, 0] }, { poly: [[0.18, 0.016], [0.25, 0], [0.18, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 6, thr: 2.5, depth: 0.36, friction: 160, breakF: 5000 } }],
   update(it, dt) {
     // fly point-first
     const b = it.body, v = b.getLinearVelocity();
@@ -5784,7 +5815,8 @@ const UI = {
         </div>
         <div class="split"><canvas id="i-body" width="180" height="300" aria-label="Body condition diagram"></canvas>
         <div class="facts" id="i-facts"></div></div>
-        <h3>Injury log</h3><ol id="i-log"></ol>
+        <h3>Injuries</h3><dl class="stats" id="i-stats"></dl>
+        <h3>Conditions</h3><div class="conds" id="i-conds"></div>
         <div class="acts"><button data-act="heal" type="button">Heal</button><button data-act="ignite" type="button">Ignite</button><button data-act="delete" type="button" class="danger">Delete</button></div>`;
     }
     const st = d.statusText;
@@ -5795,32 +5827,45 @@ const UI = {
     set('blood', d.blood, Math.round(d.blood) + '%');
     set('cons', d.cons * 100, Math.round(d.cons * 100) + '%');
     set('pain', d.pain / 1.5, Math.round(d.pain));
-    const broken = d.partList.filter((p) => p.broken).length;
-    const lost = d.partList.filter((p) => p.detached && p.joint === null).length;
-    const facts = [];
-    facts.push(['Bleeding', d.bleedRate > 0.05 ? d.bleedRate.toFixed(1) + ' /s' : 'none']);
-    facts.push(['Brain', Math.max(0, Math.round(d.brain)) + '%']);
-    const compound = d.partList.filter((p) => p.fracture && p.fracture.compound).length;
-    facts.push(['Fractures', broken ? broken + (compound ? ` (${compound} open)` : '') : 'none']);
-    const bruises = d.partList.reduce((a, p) => a + (p.bruises ? p.bruises.length : 0), 0);
-    if (bruises) facts.push(['Bruises', bruises]);
-    const scrapes = d.partList.reduce((a, p) => a + (p.scrapes ? p.scrapes.length : 0), 0);
-    if (scrapes) facts.push(['Scrapes', scrapes]);
-    const burnDeg = d.partList.reduce((a, p) => Math.max(a, ...(p.burns || []).map((b) => Math.floor(b.deg))), 0);
-    if (burnDeg) facts.push(['Burns', ['', '1st degree', '2nd degree', '3rd degree'][Math.min(3, burnDeg)]]);
-    if (lost) facts.push(['Severed', lost]);
-    if (d.spineBroken) facts.push(['Spine', 'fractured']);
-    if (d.adrenaline > 0) facts.push(['Adrenaline', Math.ceil(d.adrenaline) + ' s']);
-    if (d.sedated > 0 && d.alive) facts.push(['Sedated', Math.ceil(d.sedated) + ' s']);
+    const P = d.partList;
+    const sum = (fn) => P.reduce((a, p) => a + fn(p), 0);
+    const facts = [['Bleeding', d.bleedRate > 0.05 ? d.bleedRate.toFixed(1) + ' /s' : 'none'], ['Brain', Math.max(0, Math.round(d.brain)) + '%']];
     if (!d.alive) facts.push(['Cause', d.cause]);
-    el.querySelector('#i-facts').innerHTML = facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-    const log = d.injuries.slice(0, 7).map((i) => `<li><span>${i.msg}${i.n > 1 ? ' ×' + i.n : ''}</span><time>${fmtAgo(G.time - i.t)}</time></li>`).join('') || '<li class="empty"><span>No injuries yet</span></li>';
-    const lg = el.querySelector('#i-log');
-    if (lg.innerHTML !== log) lg.innerHTML = log;
+    const fh = facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+    const fe = el.querySelector('#i-facts'); if (fe.innerHTML !== fh) fe.innerHTML = fh;
+    // injury tallies
+    const broken = P.filter((p) => p.broken).length, open = P.filter((p) => p.fracture && p.fracture.compound).length;
+    const burnDeg = P.reduce((a, p) => Math.max(a, ...(p.burns || []).map((b) => Math.floor(b.deg))), 0);
+    const c = d.counts;
+    const stats = [
+      ['Gunshot wounds', c.gunshot], ['Stab wounds', c.stab], ['Cuts', c.cut], ['Shrapnel', c.shrapnel], ['Heavy blows', c.blunt],
+      ['Fractures', broken ? broken + (open ? ` (${open} open)` : '') : 0], ['Severed limbs', P.filter((p) => p.detached && p.joint === null).length],
+      ['Bruises', sum((p) => (p.bruises ? p.bruises.length : 0))], ['Scrapes', sum((p) => (p.scrapes ? p.scrapes.length : 0))],
+      ['Burns', burnDeg ? ['', '1st degree', '2nd degree', '3rd degree'][Math.min(3, burnDeg)] : 0],
+    ].filter(([, v]) => v);
+    const sh = stats.length ? stats.map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('') : '<div class="none">No injuries</div>';
+    const se = el.querySelector('#i-stats'); if (se.innerHTML !== sh) se.innerHTML = sh;
+    // current conditions
+    const conds = [];
+    if (d.alive) {
+      if (d.cons < 0.35) conds.push([d.brain < 35 ? 'Comatose' : 'Unconscious', 'ko']);
+      else if (d.koTimer > 0 || d.brain < 85) conds.push(['Concussed', 'warn']);
+      if (d.pain > 120) conds.push(['In shock', 'bad']);
+      if (d.blood < 60) conds.push(['Severe blood loss', 'bad']); else if (d.blood < 85) conds.push(['Blood loss', 'warn']);
+      if (d.adrenaline > 0) conds.push(['Adrenaline', 'ok']);
+      if (d.sedated > 0) conds.push(['Sedated', 'ko']);
+    }
+    if (d.heartHit) conds.push(['Heart hit', 'bad']);
+    if (d.lungHit) conds.push(['Lung hit', 'bad']);
+    if (d.neckBroken) conds.push(['Broken neck', 'bad']); else if (d.spineBroken) conds.push(['Spinal fracture', 'bad']);
+    if (d.parts.head.broken) conds.push(['Skull fracture', 'bad']);
+    if ((d.parts.head.blackEye || 0) > 0.5) conds.push(['Black eye', 'warn']);
+    if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
+    const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
+    const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;
     drawBodyMap(el.querySelector('#i-body'), d);
   },
 };
-function fmtAgo(s) { return s < 60 ? Math.floor(s) + 's' : Math.floor(s / 60) + 'm'; }
 
 function drawThumb(cv, d) {
   const ctx = cv.getContext('2d');
