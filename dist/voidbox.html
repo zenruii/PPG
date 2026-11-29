@@ -187,6 +187,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
           <div class="row"><span>Place several</span><span><kbd>Shift</kbd> + click</span></div>
           <div class="row"><span>Show / hide a dummy's stats</span><span>Right-click it</span></div>
           <div class="row"><span>Delete under cursor</span><span><kbd>X</kbd> / <kbd>Del</kbd></span></div>
+          <div class="row"><span>Delete tool: drag a box, then delete all</span><span><kbd>Enter</kbd></span></div>
           <div class="row"><span>Tools</span><span><kbd>1</kbd>–<kbd>7</kbd></span></div>
           <div class="row"><span>Pause</span><span><kbd>P</kbd></span></div>
           <div class="row"><span>Slow motion on / off</span><span><kbd>T</kbd></span></div>
@@ -6889,14 +6890,14 @@ const TOOLS = [
   { id: 'explode', name: 'Explode', key: '4', hint: 'Click anywhere to set off an explosion.' },
   { id: 'ignite', name: 'Ignite', key: '5', hint: 'Click a dummy or anything wooden to set it on fire.' },
   { id: 'heal', name: 'Heal', key: '6', hint: 'Click a dummy to fully heal and revive it.' },
-  { id: 'delete', name: 'Delete', key: '7', hint: 'Click anything to delete it.' },
+  { id: 'delete', name: 'Delete', key: '7', hint: 'Click anything to delete it, or drag a box to select everything inside, then press Enter.' },
   { id: 'weld', name: 'Weld', key: '8', hint: 'Click two objects to weld them together. Click a weld to cut it. Building parts weld themselves when placed.' },
 ];
 
 const Input = {
   sx: 0, sy: 0, wx: 0, wy: 0, over: false,
   drag: null, tool: 'drag', placing: null, placeFlip: false, placeAng: 0,
-  ropeStart: null, weldStart: null, pan: null, rmb: null, keys: new Set(), holdEnt: null,
+  ropeStart: null, weldStart: null, box: null, sel: new Set(), pan: null, rmb: null, keys: new Set(), holdEnt: null,
   pointers: new Map(), pinch: null, hoverEnt: null,
 
   isHeld(b) { return !!(this.drag && this.drag.body === b); },
@@ -7017,6 +7018,33 @@ const Input = {
   },
   spawnPlacing(x, y) { this.placeDef(this.placing, x, y); },
 
+  /* ---- box selection (Delete tool) ---- */
+  boxEnts(x0, y0, x1, y1) {
+    const lx = Math.min(x0, x1), hx = Math.max(x0, x1), ly = Math.min(y0, y1), hy = Math.max(y0, y1);
+    const out = new Set();
+    G.world.queryAABB(new PL.AABB(v2(lx, ly), v2(hx, hy)), (fx) => {
+      const b = fx.getBody(), ud = b.getUserData();
+      if (!ud || ud.isGround || !ud.ent || ud.ent.dead || ud.ent === G.groundEnt) return true;
+      const ab = fx.getAABB(0);
+      if (ab.upperBound.x < lx || ab.lowerBound.x > hx || ab.upperBound.y < ly || ab.lowerBound.y > hy) return true;
+      out.add(ud.ent);
+      return true;
+    });
+    return out;
+  },
+  deleteSelection() {
+    const list = [...this.sel].filter((e) => !e.dead);
+    this.sel.clear();
+    if (!list.length) return false;
+    if (G.vehicle && list.includes(G.vehicle)) G.vehicle = null;
+    if (G.selected && list.includes(G.selected)) G.selected = null;
+    if (this.drag && list.includes(this.drag.ent)) this.endDrag();
+    for (const e of list) e.remove();
+    Sound.play('click', 0.7);
+    UI.toast && UI.toast(`Deleted ${list.length} object${list.length > 1 ? 's' : ''}`);
+    return true;
+  },
+
   toolClick(x, y) {
     const p = v2(x, y);
     switch (this.tool) {
@@ -7082,7 +7110,8 @@ const Input = {
       }
       case 'delete': {
         const hit = this.pick(x, y);
-        if (!hit) return;
+        if (!hit) { this.sel.clear(); return; }
+        this.sel.delete(hit.ent);
         if (hit.ent.kind === 'structure') hit.ent.deletePiece(hit.body);
         else hit.ent.remove();
         Sound.play('click', 0.5);
@@ -7117,7 +7146,7 @@ const Input = {
     this.sx = p.x; this.sy = p.y; this.setWorldFromScreen();
     if (this.pointers.size === 2) {
       // start pinch: cancel any single-finger action
-      this.endDrag(); this.pan = null;
+      this.endDrag(); this.pan = null; this.box = null;
       const [a, b] = [...this.pointers.values()];
       this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
       return;
@@ -7144,6 +7173,10 @@ const Input = {
       this.pan = { x: p.x, y: p.y, cx: Cam.tx, cy: Cam.ty };
       return;
     }
+    if (this.tool === 'delete') {
+      this.box = { sx: p.x, sy: p.y, x0: this.wx, y0: this.wy, x1: this.wx, y1: this.wy, add: e.shiftKey, moved: false };
+      return;
+    }
     this.toolClick(this.wx, this.wy);
   },
   onMove(e) {
@@ -7160,6 +7193,10 @@ const Input = {
       return;
     }
     this.sx = p.x; this.sy = p.y; this.setWorldFromScreen();
+    if (this.box) {
+      this.box.x1 = this.wx; this.box.y1 = this.wy;
+      if (Math.abs(p.x - this.box.sx) + Math.abs(p.y - this.box.sy) > 6) this.box.moved = true;
+    }
     const pan = this.pan || (this.rmb && !this.rmb.hit ? this.rmb : null);
     if (pan) {
       if (Math.abs(p.x - pan.x) + Math.abs(p.y - pan.y) > 4) pan.moved = true;
@@ -7174,6 +7211,15 @@ const Input = {
     if (e.button === 2 || (e.pointerType !== 'mouse' && this.rmb)) {
       if (this.holdEnt) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
       this.rmb = null;
+    }
+    if (this.box && (e.button === 0 || e.pointerType !== 'mouse')) {
+      const bx = this.box; this.box = null;
+      if (!bx.moved) this.toolClick(bx.x0, bx.y0);
+      else {
+        if (!bx.add) this.sel.clear();
+        for (const ent of this.boxEnts(bx.x0, bx.y0, bx.x1, bx.y1)) this.sel.add(ent);
+        if (this.sel.size) Sound.play('click', 0.4);
+      }
     }
     if (e.button === 0 || e.pointerType !== 'mouse') { this.endDrag(); this.pan = null; }
     if (e.button === 1) this.pan = null;
@@ -7210,7 +7256,7 @@ const Input = {
       case 'KeyR': this.spawnArmed(); break;
       case 'KeyQ': if (this.placing) this.placeAng += 0.26; break;
       case 'KeyE': if (this.placing) this.placeAng -= 0.26; break;
-      case 'Escape': if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
+      case 'Escape': if (this.box || this.sel.size) { this.box = null; this.sel.clear(); } else if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
       case 'KeyP': UI.togglePause(); break;
       case 'KeyT': UI.toggleSlow(); break;
       case 'KeyG': {
@@ -7223,7 +7269,9 @@ const Input = {
       case 'KeyB': UI.toggleTheme(); break;
       case 'KeyH': UI.toggleHelp(); break;
       case 'KeyC': UI.clearDebris(); break;
+      case 'Enter': case 'NumpadEnter': if (this.sel.size) { this.deleteSelection(); e.preventDefault(); } break;
       case 'Delete': case 'Backspace': case 'KeyX': {
+        if (this.sel.size) { this.deleteSelection(); e.preventDefault(); break; }
         const hit = this.pick(this.wx, this.wy);
         if (hit) { if (hit.ent.kind === 'structure') hit.ent.deletePiece(hit.body); else hit.ent.remove(); }
         break;
@@ -7261,6 +7309,30 @@ const Input = {
     if (h && !h.dead && h.kind !== 'dummy' && !this.placing) {
       ctx.strokeStyle = 'rgba(242,194,48,0.55)'; ctx.lineWidth = 1.5 / Cam.z;
       for (const b of h.kind === 'structure' ? [] : h.bodies) {
+        if (b._dead) continue;
+        const p = b.getPosition();
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); fixturePath(ctx, b); ctx.stroke(); ctx.restore();
+      }
+    }
+    if (this.sel.size) {
+      ctx.strokeStyle = 'rgba(255,70,70,0.95)'; ctx.fillStyle = 'rgba(255,60,60,0.18)'; ctx.lineWidth = 2 / Cam.z;
+      for (const e of this.sel) {
+        if (e.dead) { this.sel.delete(e); continue; }
+        for (const b of e.bodies) {
+          if (b._dead) continue;
+          const p = b.getPosition();
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); fixturePath(ctx, b); ctx.fill(); ctx.stroke(); ctx.restore();
+        }
+      }
+    }
+    if (this.box && this.box.moved) {
+      const bx = this.box, x = Math.min(bx.x0, bx.x1), y = Math.min(bx.y0, bx.y1), w = Math.abs(bx.x1 - bx.x0), h = Math.abs(bx.y1 - bx.y0);
+      ctx.fillStyle = 'rgba(255,70,70,0.08)'; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.lineWidth = 1.5 / Cam.z; ctx.setLineDash([6 / Cam.z, 4 / Cam.z]);
+      ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+      // preview what the box will catch
+      ctx.strokeStyle = 'rgba(255,90,90,0.55)'; ctx.lineWidth = 1.2 / Cam.z;
+      for (const e of this.boxEnts(bx.x0, bx.y0, bx.x1, bx.y1)) for (const b of e.bodies) {
         if (b._dead) continue;
         const p = b.getPosition();
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); fixturePath(ctx, b); ctx.stroke(); ctx.restore();
@@ -7442,7 +7514,7 @@ const UI = {
     }
   },
   setTool(id) {
-    Input.tool = id; Input.ropeStart = null; Input.weldStart = null;
+    Input.tool = id; Input.ropeStart = null; Input.weldStart = null; Input.box = null; if (id !== 'delete') Input.sel.clear();
     this.setPlacing(null);
     for (const b of this.el.tools.children) b.classList.toggle('on', b.dataset.tool === id);
   },
@@ -7492,6 +7564,8 @@ const UI = {
       const e = Input.drag.ent;
       h = e.kind === 'dummy' ? `<b>${e.name}</b> release to throw` : `<b>${e.name}</b> ${e.activatable ? k('Space') + ' use · ' : ''}${k('Q')}${k('E')} rotate · release to throw`;
     } else if (Input.ropeStart) h = `Click a second point to tie the rope · ${k('Esc')} cancel`;
+    else if (Input.sel.size) h = `<b>${Input.sel.size} selected</b> ${k('Enter')} delete all · ${k('Shift')}+drag add more · ${k('Esc')} clear`;
+    else if (Input.box && Input.box.moved) h = `Release to select · hold ${k('Shift')} to add to the selection`;
     else if (Input.weldStart) h = `Click a second object to weld it on · ${k('Esc')} cancel`;
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;

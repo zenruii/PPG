@@ -28,6 +28,7 @@ Runs entirely in the browser. No build step needed to play.
 | Drive a tank | Right-click it, then `A` `D` drive, `W` `S` aim the gun, `Space` fire, `Esc` get out |
 | Clear blood and debris | `C` |
 | Delete under cursor | `X` / `Del` |
+| Delete tool: drag a box to select everything inside (`Shift` adds more), then delete it all | `Enter` / `Del` (`Esc` clears) |
 
 On touch screens a round **Use** button activates the item you are holding.
 
