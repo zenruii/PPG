@@ -279,14 +279,12 @@ const Combat = (() => {
           if (w) w.burnt = true;
           ud.part.char = Math.min(1, ud.part.char + 0.08);
           ud.ent.addBurn(ud.part, h.p, 2.4, 0.035);
-          if (Math.random() < 0.18) ud.ent.ignitePart(ud.part, 4);
           ud.ent.log((p.label || 'Plasma burn') + ' · ' + ud.part.label);
           if (ud.part.n === 'head' && p.dmg > 20) ud.ent.brain -= 25;
           Sound.play('energy_hit', 0.5);
         } else {
           Sound.play('zap', 0.35);
           if (ud.onShot) ud.onShot(h.body, h.p, p.dmg, {});
-          if (Math.random() < 0.1) ignite(h.body, 4);
           addHole(h.body, h.p, 1.5);
         }
       }

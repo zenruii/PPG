@@ -17,7 +17,7 @@ defItem({
     it.body.getUserData().onTouch = () => {
       if (G.time - it.born < 0.05 || it.st.boom) return;
       it.st.boom = true;
-      defer(() => { if (it.dead) return; const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 2.4, power: 55, dmg: 75, fire: true, shrapnel: 6 }); });
+      defer(() => { if (it.dead) return; const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 2.4, power: 55, dmg: 75, shrapnel: 6 }); });
     };
   },
   update(it, dt) {
@@ -29,7 +29,7 @@ defItem({
     const tail = b.getWorldPoint(v2(-0.15, 0));
     if (it.st.t < 0.9) { addP({ type: 'fire', x: tail.x, y: tail.y, vx: -f.x * 2, vy: -f.y * 2, life: rand(0.06, 0.12), size: rand(0.05, 0.08) }); addLight(tail.x, tail.y, 0.7, '255,170,80', 0.3); }
     if (Math.random() < 0.7) smoke(tail.x, tail.y, 1, 0.08, 'rgba(165,165,170,', 1.5, -f.x * 0.4, -f.y * 0.4);
-    if (it.st.t > 5 && !it.st.boom) { it.st.boom = true; const p = b.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 2.4, power: 55, dmg: 75, fire: true }); }
+    if (it.st.t > 5 && !it.st.boom) { it.st.boom = true; const p = b.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 2.4, power: 55, dmg: 75 }); }
   },
   draw(ctx) {
     fillRR(ctx, -0.13, -0.03, 0.26, 0.06, 0.015, '#6b7078', C.rim);

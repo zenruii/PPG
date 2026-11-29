@@ -398,7 +398,7 @@ defItem({
 defItem({
   id: 'rocket', name: 'Rocket', hidden: true, mat: 'metal', mass: 2.2, bullet: true, cat: 'explosives',
   fix: [{ box: [0.2, 0.045, 0, 0] }, { poly: [[0.2, 0.045], [0.32, 0], [0.2, -0.045]] }],
-  init(it) { it.st.t = 0; it.body.setGravityScale(0.35); it.body.getUserData().onTouch = (b, ob) => { if (G.time - it.born > 0.04 && !it.st.boom) { it.st.boom = true; defer(() => { if (!it.dead) { const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 4.5, power: 110, dmg: 120, fire: true, shrapnel: 10 }); } }); } }; },
+  init(it) { it.st.t = 0; it.body.setGravityScale(0.35); it.body.getUserData().onTouch = (b, ob) => { if (G.time - it.born > 0.04 && !it.st.boom) { it.st.boom = true; defer(() => { if (!it.dead) { const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 4.5, power: 110, dmg: 120, shrapnel: 10 }); } }); } }; },
   update(it, dt) {
     it.st.t += dt;
     const b = it.body;
@@ -412,7 +412,7 @@ defItem({
       R.frameLights && addLight(tail.x, tail.y, 1.2, '255,170,80', 0.35);
     }
     if (Math.random() < 0.8) smoke(tail.x, tail.y, 1, 0.12, 'rgba(160,160,165,', 2.2, -f.x * 0.5, -f.y * 0.5);
-    if (it.st.t > 7 && !it.st.boom) { it.st.boom = true; const p = b.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 4.5, power: 110, dmg: 120, fire: true }); }
+    if (it.st.t > 7 && !it.st.boom) { it.st.boom = true; const p = b.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 4.5, power: 110, dmg: 120 }); }
   },
   draw(ctx) {
     fillRR(ctx, -0.2, -0.045, 0.4, 0.09, 0.02, '#5c6b46', C.rim);
@@ -799,7 +799,7 @@ defItem({
   id: 'sticky', name: 'Plasma Grenade', desc: 'Sticks to the first thing it touches once armed.', cat: 'scifi', mat: 'metal', mass: 0.5, bullet: true,
   fix: [{ circle: [0.065, 0, 0] }],
   init(it) { stickOnTouch(it); },
-  activate(it) { fuseItem(it, 3, (x, y) => { Combat.explode(x, y, { r: 4, power: 80, dmg: 110, fire: true }); for (let i = 0; i < 30; i++) addP({ type: 'glow', x, y, vx: rand(-6, 6), vy: rand(-6, 6), life: rand(0.3, 0.8), size: 0.1, col: '110,170,255' }); }); },
+  activate(it) { fuseItem(it, 3, (x, y) => { Combat.explode(x, y, { r: 4, power: 80, dmg: 110 }); for (let i = 0; i < 30; i++) addP({ type: 'glow', x, y, vx: rand(-6, 6), vy: rand(-6, 6), life: rand(0.3, 0.8), size: 0.1, col: '110,170,255' }); }); },
   lightFx(it) { const p = it.body.getPosition(); addLight(p.x, p.y, it.st.armed ? 0.9 : 0.4, '110,170,255', it.st.armed ? 0.5 + 0.3 * Math.sin(G.time * 20) : 0.25); },
   draw(ctx, it) {
     fillCircle(ctx, 0, 0, 0.066, '#26365a', C.rim);
@@ -856,13 +856,13 @@ defItem({
 });
 
 defItem({
-  id: 'barrel', name: 'Explosive Barrel', desc: 'Shoot it, burn it, or hit it hard.', cat: 'explosives', mat: 'metal', mass: 30, z: 12, minY: 0.45,
+  id: 'barrel', name: 'Explosive Barrel', desc: 'Shoot it, set it alight, or hit it hard.', cat: 'explosives', mat: 'metal', mass: 30, z: 12, minY: 0.45,
   fix: [{ box: [0.29, 0.44, 0, 0] }],
   init(it) {
     const ud = it.body.getUserData();
     ud.hp = 45;
-    const boom = (delay) => { if (it.st.boom) return; it.st.boom = true; defer(() => { if (!it.dead) { const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 5.5, power: 130, dmg: 120, fire: true, shrapnel: 15 }); Combat.addFirePool(p.x, Math.max(0.02, p.y - 0.4), 1.4, 7); } }, delay); };
-    ud.onShot = (b, p, dmg) => { ud.hp -= dmg; if (ud.hp <= 0) boom(0.05); else if (Math.random() < 0.3) Combat.ignite(b, 3); };
+    const boom = (delay) => { if (it.st.boom) return; it.st.boom = true; defer(() => { if (!it.dead) { const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y, { r: 5.5, power: 130, dmg: 120, shrapnel: 15 }); } }, delay); };
+    ud.onShot = (b, p, dmg) => { ud.hp -= dmg; if (ud.hp <= 0) boom(0.05); };
     ud.onBlast = (b, k) => { if (k > 0.15) boom(rand(0.08, 0.3)); };
     ud.onImpact = (b, dv) => { if (dv > 15) boom(0.02); };
     ud.flammable = true;

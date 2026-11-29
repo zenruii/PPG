@@ -215,7 +215,7 @@ class PlasmaOrb extends Entity {
     if (h || this.t > 6) {
       const p = h ? h.p : v2(this.x, this.y);
       this.remove();
-      Combat.explode(p.x, p.y, { r: 5.5, power: 110, dmg: 150, fire: true });
+      Combat.explode(p.x, p.y, { r: 5.5, power: 110, dmg: 150 });
       for (let i = 0; i < 40; i++) addP({ type: 'glow', x: p.x, y: p.y, vx: rand(-8, 8), vy: rand(-8, 8), life: rand(0.3, 0.9), size: rand(0.1, 0.25), col: '120,255,140' });
       G.lights.push({ x: p.x, y: p.y, r: 9, col: '120,255,140', a: 1, life: 0.4, max: 0.4 });
     }

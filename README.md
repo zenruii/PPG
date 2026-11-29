@@ -42,7 +42,7 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 - **Blades.** Lacerations, stab wounds, impalement (weapons stay stuck and can be pulled out) and dismemberment.
 - **Blunt trauma.** Concussions and knockouts, skull fractures, broken necks, fractured limbs and ribs.
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
-- **Fire.** Spreads between limbs and wood, chars skin and causes shock.
+- **Fire.** Started only by real fire (flamethrower, Molotov, flares, the Ignite tool, burning fuel); explosions scorch but don't set things alight. Spreads between limbs and wood, chars skin and causes shock.
 - **Blood loss.** Pulses with the heartbeat, clots over time and leads to fainting and death.
 
 Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy to open its stats: vitals, a body map, injury counts and current conditions.
@@ -57,7 +57,7 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Gadgets.** Life syringe (heals and revives), adrenaline, sedative, hanging lamp, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
 
-**Tanks.** M4 Sherman, Tiger I and Leopard 2, each spawned with a crew of four. Hulls are bolted together from separate armour plates on a frame with sprung road wheels and treads, so plates dent, get holed and fall off. Every plate has a real thickness (Sherman 63 mm sloped glacis, Tiger 100 mm flat front, Leopard 600 mm composite), and shells compare their penetration against the plate's thickness and impact angle. A penetrating shell explodes inside, can set the crew on fire and sometimes cooks off the ammunition and throws the turret off. Shallow hits ricochet. A tank needs its driver to move and a gunner to fire.
+**Tanks.** M4 Sherman, Tiger I and Leopard 2, each spawned with a crew of four. Hulls are bolted together from separate armour plates on a frame with sprung road wheels and treads, so plates dent, get holed and fall off. Every plate has a real thickness (Sherman 63 mm sloped glacis, Tiger 100 mm flat front, Leopard 600 mm composite), and shells compare their penetration against the plate's thickness and impact angle. A penetrating shell explodes inside and sometimes cooks off the ammunition and throws the turret off. Shallow hits ricochet. A tank needs its driver to move and a gunner to fire.
 
 **Props.** Crates (breakable, flammable), steel crate, plank, brick, concrete block, steel ball, tyre, table, chair, sofa, bed, hay bale, sandbags, park bench, street lamp, glass pane (shatters into sharp shards), ramp, fixed platform, wall, spike strip.
 

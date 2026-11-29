@@ -171,9 +171,9 @@ defItem({
     ud.hp = 60; ud.flammable = true;
     const boom = (delay) => {
       if (it.st.boom) return; it.st.boom = true;
-      defer(() => { if (it.dead) return; const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y + 0.8, { r: 6, power: 140, dmg: 130, fire: true, shrapnel: 18 }); Combat.addFirePool(p.x, 0.02, 2.2, 14); }, delay);
+      defer(() => { if (it.dead) return; const p = it.body.getPosition(); it.remove(); Combat.explode(p.x, p.y + 0.8, { r: 6, power: 140, dmg: 130, shrapnel: 18 }); Combat.addFirePool(p.x, 0.02, 2.2, 14); }, delay);
     };
-    ud.onShot = (b, p, dmg) => { ud.hp -= dmg; if (ud.hp <= 0) boom(0.05); else { it.st.leak = (it.st.leak || 0) + 1; if (Math.random() < 0.35) Combat.ignite(b, 4); } };
+    ud.onShot = (b, p, dmg) => { ud.hp -= dmg; if (ud.hp <= 0) boom(0.05); else { it.st.leak = (it.st.leak || 0) + 1; } };
     ud.onBlast = (b, k) => { if (k > 0.15) boom(rand(0.1, 0.4)); };
     ud.onBreak = () => boom(0.05);
   },

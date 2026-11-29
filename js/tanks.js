@@ -9,7 +9,7 @@ const box4 = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
 const TANK_SPECS = {
   sherman: {
-    name: 'M4 Sherman', short: 'Sherman', desc: 'US medium tank. Sloped but thin armour, quick 75 mm gun. Catches fire easily.',
+    name: 'M4 Sherman', short: 'Sherman', desc: 'US medium tank. Sloped but thin armour, quick 75 mm gun. Prone to ammo cook-offs.',
     col: { base: '#5c6138', dark: '#3d4124', light: '#7a8050', inner: '#23251a', track: '#262729' },
     insignia: 'star', camo: false,
     core: [-2.55, 2.55, 0.52, 0.66], coreMass: 1700, turretMass: 650, gunMass: 260,
@@ -262,14 +262,13 @@ class Tank extends Entity {
 
   onPenetrated(p) {
     this.hits++;
-    for (const d of this.crew) if (!d.dead && Math.random() < 0.3) d.ignitePart(pick(d.partList), 6);
-    if (Math.random() < 0.45) this.burnT = Math.max(this.burnT, rand(12, 25));
+    this.burnT = Math.max(this.burnT, rand(6, 12));
     if (!this.cooking && Math.random() < this.S.cookoff) {
       this.cooking = true;
       defer(() => {
         if (this.dead) return;
         const c = this.core.getWorldCenter();
-        Combat.explode(c.x, c.y + 0.8, { r: 4.5, power: 120, dmg: 220, fire: true, shrapnel: 20 });
+        Combat.explode(c.x, c.y + 0.8, { r: 4.5, power: 120, dmg: 220, shrapnel: 20 });
         this.popTurret();
         this.burnT = 40;
         for (const r of this.plates) { r.hp -= rand(150, 450); if (r.hp <= 0) this.detach(r, 1); }
@@ -318,14 +317,11 @@ class Tank extends Entity {
       const ex = this.core.getWorldPoint(v2(S.core[0] * this.f - 0.1 * this.f, S.core[3] + 0.9));
       smoke(ex.x, ex.y, 1, 0.12, 'rgba(60,60,64,', 1.8, -this.f * 0.6, 0.8);
     }
-    // burning wreck
+    // smouldering wreck: smoke only, explosions don't start fires
     if (this.burnT > 0) {
       this.burnT -= dt;
       const c = this.core.getWorldPoint(v2(rand(-1.5, 1.5), 1.3));
-      if (Math.random() < 0.6) addP({ type: 'fire', x: c.x, y: c.y, vx: rand(-0.3, 0.3), vy: rand(0.8, 2), life: rand(0.4, 0.9), size: rand(0.15, 0.35) });
       if (Math.random() < 0.5) smoke(c.x, c.y + 0.6, 1, 0.35, 'rgba(30,30,32,', 4, 0, 1.4);
-      addLight(c.x, c.y, 3, '255,140,60', 0.25);
-      if (Math.random() < dt * 2) { const d = pick(this.crew); if (d && !d.dead) d.ignitePart(pick(d.partList), 5); }
     }
   }
 
@@ -575,10 +571,10 @@ function tankShell(tank, m, dir, g) {
   G.tracers.push({ x1: m.x, y1: m.y, x2: end.x, y2: end.y, life: 0.12, max: 0.12, col: '255,215,150', w: 0.07 });
   if (through) {
     const bp = v2(through.p.x + dir.x * 0.45, through.p.y + dir.y * 0.45);
-    Combat.explode(bp.x, bp.y, { r: g.he.r * 0.75, power: g.he.power * 0.8, dmg: g.he.dmg * 0.9, fire: true, shrapnel: 16 });
+    Combat.explode(bp.x, bp.y, { r: g.he.r * 0.75, power: g.he.power * 0.8, dmg: g.he.dmg * 0.9, shrapnel: 16 });
     if (through.tank && through.tank.onPenetrated) through.tank.onPenetrated(bp);
   } else if (stopped && !bounced) {
-    Combat.explode(end.x - dir.x * 0.1, end.y - dir.y * 0.1, { r: g.he.r * 0.8, power: g.he.power, dmg: g.he.dmg * 0.6, fire: true });
+    Combat.explode(end.x - dir.x * 0.1, end.y - dir.y * 0.1, { r: g.he.r * 0.8, power: g.he.power, dmg: g.he.dmg * 0.6 });
   }
 }
 
