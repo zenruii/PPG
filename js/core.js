@@ -29,8 +29,8 @@ const MAT = {
 
 const CAT = { DEFAULT: 0x0001, FLESH: 0x0002, DEBRIS: 0x0004, ITEM: 0x0008, CREW: 0x0010 };
 
-const BLOOD = ['#9b30d0', '#8526b8', '#7a1fa8', '#6c1896'];
-const BLOOD_DARK = '#3b0b52';
+const BLOOD = ['#b3121b', '#9e0f17', '#8a0c13', '#740a10'];
+const BLOOD_DARK = '#3d0507';
 
 const G = {
   world: null, ground: null, groundEnt: null,
@@ -462,7 +462,7 @@ function gore(x, y, dx, dy, n, sp = 3) {
   const a0 = Math.atan2(dy, dx);
   for (let i = 0; i < n; i++) {
     const a = a0 + rand(-0.9, 0.9), s = sp * rand(0.4, 1.2);
-    addP({ type: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 1, life: rand(2.5, 5), size: rand(0.018, 0.04), color: pick(['#5b1f72', '#6d2a86', '#4a1a5c', '#7d3a8a']), rot: rand(0, TAU), w: rand(-14, 14), bloody: true });
+    addP({ type: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 1, life: rand(2.5, 5), size: rand(0.018, 0.04), color: pick(['#6e1414', '#82201c', '#5a0f10', '#93302a']), rot: rand(0, TAU), w: rand(-14, 14), bloody: true });
   }
 }
 

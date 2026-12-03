@@ -1158,15 +1158,15 @@ function drawWound(ctx, w) {
   ctx.translate(w.lx, w.ly);
   switch (w.type) {
     case 'entry':
-      ctx.fillStyle = 'rgba(120,40,160,0.55)';
+      ctx.fillStyle = 'rgba(150,30,30,0.55)';
       ctx.beginPath(); ctx.arc(0, 0, w.r * 1.6, 0, TAU); ctx.fill();
       ctx.fillStyle = BLOOD_DARK;
       ctx.beginPath(); ctx.arc(0, 0, w.r, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#16041f';
+      ctx.fillStyle = '#1f0405';
       ctx.beginPath(); ctx.arc(0, 0, w.r * 0.5, 0, TAU); ctx.fill();
       break;
     case 'exit':
-      ctx.fillStyle = 'rgba(130,40,170,0.6)';
+      ctx.fillStyle = 'rgba(160,28,30,0.6)';
       ctx.beginPath(); ctx.arc(0, 0, w.r * 1.5, 0, TAU); ctx.fill();
       ctx.fillStyle = BLOOD_DARK;
       for (let i = 0; i < 5; i++) { const a = i * 1.3 + w.r * 100; ctx.beginPath(); ctx.arc(Math.cos(a) * w.r * 0.5, Math.sin(a) * w.r * 0.5, w.r * 0.6, 0, TAU); ctx.fill(); }
@@ -1177,7 +1177,7 @@ function drawWound(ctx, w) {
       ctx.rotate(w.ang);
       const L = w.type === 'stab' ? w.r * 1.2 : w.r * 2.6;
       ctx.lineCap = 'round';
-      ctx.strokeStyle = w.burnt ? 'rgba(255,140,60,0.5)' : 'rgba(130,40,170,0.6)';
+      ctx.strokeStyle = w.burnt ? 'rgba(255,140,60,0.5)' : 'rgba(160,28,30,0.6)';
       ctx.lineWidth = w.r * 0.9;
       ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L, 0); ctx.stroke();
       ctx.strokeStyle = w.burnt ? '#1c1410' : BLOOD_DARK;
@@ -1193,7 +1193,7 @@ function drawWound(ctx, w) {
       for (let i = 0; i < 5; i++) { const a = w.lx * 900 + i * 1.9; ctx.beginPath(); ctx.arc(Math.cos(a) * w.r * 0.8, Math.sin(a) * w.r * 0.8, w.r * 0.22, 0, TAU); ctx.fill(); }
       break;
     case 'compound':
-      ctx.fillStyle = 'rgba(130,40,170,0.6)';
+      ctx.fillStyle = 'rgba(160,28,30,0.6)';
       ctx.beginPath(); ctx.ellipse(0, 0, w.r * 1.2, w.r * 1.6, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = BLOOD_DARK;
       ctx.beginPath(); ctx.ellipse(0, 0, w.r * 0.6, w.r, 0, 0, TAU); ctx.fill();
@@ -1203,7 +1203,7 @@ function drawWound(ctx, w) {
       ctx.rotate(a);
       ctx.fillStyle = w.ice ? '#7fb8dc' : w.cut ? '#2a1a14' : BLOOD_DARK;
       ctx.beginPath(); ctx.ellipse(0, 0, w.r * 0.5, w.r * 1.15, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = w.ice ? '#e4f5ff' : w.cut ? '#ff8a3a' : '#7d1fae';
+      ctx.fillStyle = w.ice ? '#e4f5ff' : w.cut ? '#ff8a3a' : '#a3262a';
       ctx.beginPath(); ctx.ellipse(0.004, 0, w.r * 0.28, w.r * 0.95, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#ece4dc';
       ctx.beginPath(); ctx.arc(0.006, 0, w.r * 0.32, 0, TAU); ctx.fill();

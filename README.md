@@ -1,6 +1,6 @@
 # Voidbox
 
-A 2D physics ragdoll sandbox in the spirit of People Playground. Grey crash-test dummies stand in a black void. Throw them, shoot them, stab them, set them on fire and blow them up, and they react: they bleed (purple), break bones, get concussed, black out, clutch their wounds and try to get back on their feet.
+A 2D physics ragdoll sandbox in the spirit of People Playground. Grey crash-test dummies stand in a black void. Throw them, shoot them, stab them, set them on fire and blow them up, and they react: they bleed, break bones, get concussed, black out, clutch their wounds and try to get back on their feet.
 
 Runs entirely in the browser. No build step needed to play.
 

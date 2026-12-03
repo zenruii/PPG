@@ -247,12 +247,12 @@ Object.assign(Dummy.prototype, {
     // blood soaking around wounds and running downward
     for (const w of p.wounds) {
       if (w.internal) continue;
-      if (w.soak) blob(ctx, w.lx, w.ly, w.soak, w.soak * 0.85, '96,22,128', 0.42);
+      if (w.soak) blob(ctx, w.lx, w.ly, w.soak, w.soak * 0.85, '128,14,18', 0.42);
       if (!w.trails) continue;
       for (const tr of w.trails) {
         if (tr.len < 0.006) continue;
         const dried = G.time - tr.t > 20;
-        const col = dried ? 'rgba(72,18,84,0.8)' : 'rgba(126,34,168,0.88)';
+        const col = dried ? 'rgba(78,10,12,0.8)' : 'rgba(150,18,24,0.88)';
         const dx = Math.cos(tr.ang), dy = Math.sin(tr.ang), nx = -dy, ny = dx;
         const w0 = Math.max(0.006, w.r * 0.85), w1 = Math.max(0.004, w.r * 0.35);
         const wob = Math.sin(tr.wob) * 0.012;

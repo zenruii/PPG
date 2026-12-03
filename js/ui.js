@@ -951,7 +951,7 @@ function drawBodyMap(cv, d) {
     ctx.stroke(); ctx.setLineDash([]);
     if (p.burning > 0) { ctx.fillStyle = 'rgba(255,140,50,0.6)'; ctx.fill(); }
     const bleed = p.wounds.reduce((a, w) => a + w.bleed, 0);
-    if (bleed > 0.2) { ctx.fillStyle = '#b04ae0'; ctx.beginPath(); ctx.arc(L[0], L[1], clamp(0.02 + bleed * 0.01, 0.02, 0.05), 0, TAU); ctx.fill(); }
+    if (bleed > 0.2) { ctx.fillStyle = '#e0343a'; ctx.beginPath(); ctx.arc(L[0], L[1], clamp(0.02 + bleed * 0.01, 0.02, 0.05), 0, TAU); ctx.fill(); }
   }
   ctx.restore();
   ctx.fillStyle = '#7d8390'; ctx.font = '10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
