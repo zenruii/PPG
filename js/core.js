@@ -79,6 +79,37 @@ class Entity {
   }
 }
 
+/* Anchoring: an anchored object is fixed in place. Props, sentries and tanks turn their main body
+   static (moving parts such as a sentry head or a door leaf still swing); a dummy is welded to the
+   world at the chest so its limbs hang. Items that start out fixed (spikes, ramps) can be freed. */
+const ANCHOR_KINDS = ['item', 'turret', 'tank', 'dummy'];
+function canAnchor(e) { return !!(e && !e.dead && ANCHOR_KINDS.includes(e.kind) && e.body && !e.body._dead); }
+function isAnchored(e) {
+  if (!canAnchor(e)) return false;
+  if (e.kind === 'dummy') return !!(e.anchorJ && !e.anchorJ._dead);
+  return e.body.isStatic();
+}
+function setAnchored(e, on) {
+  if (!canAnchor(e) || isAnchored(e) === on) return;
+  if (typeof Input !== 'undefined' && Input.drag && Input.drag.ent === e && on) Input.endDrag();
+  if (e.kind === 'dummy') {
+    const c = e.parts.chest.body;
+    if (on) { c.setLinearVelocity(v2(0, 0)); e.anchorJ = G.world.createJoint(new PL.WeldJoint({ frequencyHz: 0, dampingRatio: 0 }, G.ground, c, c.getWorldCenter())); }
+    else { killJoint(e.anchorJ); e.anchorJ = null; c.setAwake(true); }
+    return;
+  }
+  const b = e.body;
+  if (on) {
+    b.setLinearVelocity(v2(0, 0)); b.setAngularVelocity(0);
+    b.setType('static');
+  } else {
+    b.setType('dynamic');
+    if (e.def && e.def.mass && !e.def.static) setMass(b, e.def.mass);
+    b.setAwake(true);
+  }
+  e.anchoredByUser = on;
+}
+
 function killJoint(j) {
   if (!j || j._dead) return;
   j._dead = true;
@@ -185,6 +216,17 @@ function onPreSolve(contact) {
   if ((ua.passFlesh && ub.mat === 'flesh') || (ub.passFlesh && ua.mat === 'flesh')) { contact.setEnabled(false); return; }
   // a blade tip arriving fast enough to stab in: let it through, the impale joint takes over after the step
   const da = fa.getUserData(), db = fb.getUserData();
+  // a running chainsaw chews into flesh rather than resting on it
+  if ((da && da.saw && ub.part && ua.ent && ua.ent.st && ua.ent.st.on) || (db && db.saw && ua.part && ub.ent && ub.ent.st && ub.ent.st.on)) { contact.setEnabled(false); return; }
+  if ((da && da.sharp === 'edge' && ub.part) || (db && db.sharp === 'edge' && ua.part)) {
+    const wm = contact.getWorldManifold(null);
+    if (wm && wm.points && wm.points.length) {
+      const p = v2(wm.points[0].x, wm.points[0].y);
+      const va = ba.getLinearVelocityFromWorldPoint(p), vb = bb.getLinearVelocityFromWorldPoint(p);
+      const rv = v2(va.x - vb.x, va.y - vb.y);
+      if ((da && da.sharp === 'edge' && Combat.edgeWouldCut(fa, fb, p, rv)) || (db && db.sharp === 'edge' && Combat.edgeWouldCut(fb, fa, p, v2(-rv.x, -rv.y)))) { contact.setEnabled(false); return; }
+    }
+  }
   if ((da && da.sharp === 'tip') || (db && db.sharp === 'tip')) {
     const wm = contact.getWorldManifold(null);
     if (!wm || !wm.points || !wm.points.length) return;
@@ -335,19 +377,98 @@ function addStain(body, wx, wy, r, color) {
   const maxR = isG ? 0.7 : 0.1;
   for (let i = st.length - 1; i >= Math.max(0, st.length - 40); i--) {
     const s = st[i];
-    if (Math.abs(s.x - lp.x) < s.r * 0.9 && Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05) {
-      if (s.r < maxR) s.r += r * (isG ? 0.18 : 0.12);
+    if (s.hole) continue;
+    const reach = isG ? Math.max(s.r, s.tr || 0) * 1.5 : s.r * 0.9;
+    if (Math.abs(s.x - lp.x) < reach && (isG || Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05)) {
+      if (isG) { s.tr = Math.min(maxR, Math.sqrt((s.tr || s.r) ** 2 + r * r * 0.9)); if (Math.abs(s.x - lp.x) > s.r * 0.5) s.x += (lp.x - s.x) * 0.08; }
+      else if (s.r < maxR) s.r += r * 0.12;
       return;
     }
   }
-  st.push({ x: lp.x, y: isG ? 2 : lp.y, r, c: color, a: rand(0, TAU) });
-  if (st.length > (isG ? 450 : 30)) st.shift();
+  st.push(isG ? { x: lp.x, y: 2, r: r * 0.35, tr: r, c: color, a: rand(0, TAU) } : { x: lp.x, y: lp.y, r, c: color, a: rand(0, TAU) });
+  if (st.length > (isG ? 450 : 48)) st.shift();
   G.stainBodies.add(body);
+}
+
+/* ---- blood as a liquid ----
+   droplets fly ballistically; when they land they splash, pool on the ground, and on walls and
+   bodies they run downhill along the surface as drips that leave a trail, then fall off edges */
+let dripCount = 0;
+function bloodLand(p, h) {
+  const b = h.body, ud = b.getUserData();
+  const sp = Math.hypot(p.vx, p.vy);
+  if (ud.isGround) {
+    addStain(b, h.p.x, h.p.y, p.size * rand(1.6, 2.8), p.color);
+    if (sp > 3.2 && !p.splash && Math.random() < 0.45) bloodSplash(h.p.x, 0.01, p.vx * 0.25, 1, randi(1, 3), sp * 0.22, p.color);
+    return;
+  }
+  addStain(b, h.p.x, h.p.y, p.size * rand(1.2, 2.2), p.color);
+  // bigger drops on a sloped or vertical face run down it
+  if (p.size > 0.014 && dripCount < 90 && Math.random() < (p.splash ? 0.15 : 0.5)) {
+    const lp = b.getLocalPoint(h.p), ln = b.getLocalVector(h.n);
+    addP({ type: 'drip', body: b, fx: h.fx, lx: lp.x, ly: lp.y, nx: ln.x, ny: ln.y, life: rand(1.5, 4.5), size: p.size * rand(0.8, 1.1), color: p.color, x: h.p.x, y: h.p.y, sp: rand(0.12, 0.3), trail: 0, vol: rand(0.6, 1) });
+    dripCount++;
+  } else if (sp > 4 && !p.splash && Math.random() < 0.3) bloodSplash(h.p.x + h.n.x * 0.01, h.p.y + h.n.y * 0.01, h.n.x, h.n.y, 2, sp * 0.18, p.color);
+}
+function bloodSplash(x, y, nx, ny, n, sp, col) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.atan2(ny, nx) + rand(-0.9, 0.9), s = sp * rand(0.4, 1);
+    addP({ type: 'blood', x, y, vx: Math.cos(a) * s + nx * 0.2, vy: Math.sin(a) * s, life: rand(0.5, 1), size: rand(0.006, 0.011), color: col || pick(BLOOD), splash: true });
+  }
+}
+/* move a drip one step down its surface; false when it has fallen off or dried up */
+function stepDrip(p, dt) {
+  const b = p.body;
+  if (!b || b._dead) return false;
+  const n = b.getWorldVector(v2(p.nx, p.ny));
+  // gravity's pull along the surface: zero on a flat top, full on a wall
+  let tx = n.x * n.y, ty = n.y * n.y - 1;
+  const tl = Math.hypot(tx, ty);
+  const wp = b.getWorldPoint(v2(p.lx, p.ly));
+  p.x = wp.x; p.y = wp.y;
+  if (tl < 0.12 || n.y < -0.6) {
+    // resting on a ledge: soak in; hanging underneath: drop off
+    if (n.y < -0.6) { dripFall(p, b, wp); return false; }
+    p.vol -= dt * 0.5;
+    if (p.vol <= 0 || p.life < 0.05) { addStain(b, wp.x, wp.y, p.size * 2, p.color); return false; }
+    return true;
+  }
+  tx /= tl; ty /= tl;
+  const v = p.sp * tl * Math.min(1, p.vol + 0.3), d = v * dt;
+  const nx = wp.x + tx * d, ny = wp.y + ty * d;
+  // re-find the surface under the moved point
+  const out = {};
+  const a1 = v2(nx + n.x * 0.04, ny + n.y * 0.04), a2 = v2(nx - n.x * 0.04, ny - n.y * 0.04);
+  let hit = null;
+  for (let f = b.getFixtureList(); f; f = f.getNext()) {
+    if (f.isSensor()) continue;
+    if (f.rayCast(out, { p1: a1, p2: a2, maxFraction: 1 }, 0)) { hit = { x: a1.x + (a2.x - a1.x) * out.fraction, y: a1.y + (a2.y - a1.y) * out.fraction, n: out.normal }; break; }
+  }
+  // ran off an edge: it falls as a drop
+  if (!hit) { dripFall(p, b, v2(nx, ny)); return false; }
+  const lp = b.getLocalPoint(v2(hit.x, hit.y)), ln = b.getLocalVector(hit.n);
+  p.lx = lp.x; p.ly = lp.y; p.nx = ln.x; p.ny = ln.y;
+  p.trail += d;
+  if (p.trail > 0.03) { p.trail = 0; addStain(b, hit.x, hit.y, p.size * 0.9, p.color); p.vol -= 0.03; }
+  if (p.vol <= 0) return false;
+  return true;
+}
+function dripFall(p, b, wp) {
+  const v = b.getLinearVelocityFromWorldPoint(wp);
+  addP({ type: 'blood', x: wp.x, y: wp.y - 0.01, vx: v.x, vy: Math.min(v.y, -0.2), life: 2, size: p.size * 1.05, color: p.color, src: b });
+}
+/* bits of meat thrown from a messy wound */
+function gore(x, y, dx, dy, n, sp = 3) {
+  const a0 = Math.atan2(dy, dx);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + rand(-0.9, 0.9), s = sp * rand(0.4, 1.2);
+    addP({ type: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 1, life: rand(2.5, 5), size: rand(0.018, 0.04), color: pick(['#5b1f72', '#6d2a86', '#4a1a5c', '#7d3a8a']), rot: rand(0, TAU), w: rand(-14, 14), bloody: true });
+  }
 }
 
 function updateParticles(dt) {
   const ps = G.particles;
-  let w = 0;
+  let w = 0, nd = 0;
   for (let i = 0; i < ps.length; i++) {
     const p = ps[i];
     p.life -= dt;
@@ -358,12 +479,13 @@ function updateParticles(dt) {
         p.vy -= 9.8 * dt; p.vx *= 0.995;
         p.x += p.vx * dt; p.y += p.vy * dt;
         {
-          const h = rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => !fx.getBody().getUserData().noStain);
-          if (h) {
-            addStain(h.body, h.p.x, h.p.y, p.size * rand(1.4, 2.6), p.color);
-            continue;
-          }
+          const h = rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => !fx.getBody().getUserData().noStain && fx.getBody() !== p.src);
+          if (h) { bloodLand(p, h); p.dead = true; continue; }
         }
+        break;
+      case 'drip':
+        if (!stepDrip(p, dt)) { p.dead = true; continue; }
+        nd++;
         break;
       case 'spark':
         p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
@@ -371,6 +493,7 @@ function updateParticles(dt) {
         break;
       case 'debris': case 'shell':
         p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt;
+        if (p.bloody && p.y < p.size * 0.5 && p.vy < -1) { addStain(G.ground, p.x, 0, p.size * 1.6, pick(BLOOD)); if (p.vy < -3) bloodSplash(p.x, 0.01, 0, 1, 2, p.vy * -0.25); }
         if (p.y < p.size * 0.5) { p.y = p.size * 0.5; p.vy *= -0.35; p.vx *= 0.6; p.w *= 0.6; if (p.type === 'shell' && Math.abs(p.vy) > 0.8 && Math.random() < 0.5) Sound.play('shell', 0.15); }
         break;
       case 'smoke':
@@ -409,6 +532,10 @@ function updateParticles(dt) {
     ps[w++] = p;
   }
   ps.length = w;
+  dripCount = nd;
+  // ground pools spread out to their full size instead of appearing at once
+  const gst = G.ground.getUserData().stains;
+  for (let i = 0; i < gst.length; i++) { const st = gst[i]; if (st.tr && st.r < st.tr) st.r = Math.min(st.tr, st.r + (st.tr - st.r) * Math.min(1, dt * 1.6) + dt * 0.004); }
   for (const t of G.tracers) t.life -= dt;
   G.tracers = G.tracers.filter((t) => t.life > 0);
   for (const b of G.beams) b.life -= dt;

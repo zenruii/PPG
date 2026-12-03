@@ -15,7 +15,8 @@ Runs entirely in the browser. No build step needed to play.
 | --- | --- |
 | Grab and throw | Left-drag |
 | Use held item (fire, toggle blade, pull pin) | `Space` / `F` (hold for automatic weapons) |
-| Use item under the cursor / inspect a dummy | Right-click |
+| Object menu: use, anchor, flip, straighten, duplicate, ignite or extinguish, delete (dummies: inspect, heal) | Right-click |
+| Anchor or free the object under the cursor (fixes it in place; anchored dummies hang by the chest) | `Z` |
 | Rotate held item or item being placed | `Q` `E` |
 | Pan / zoom | Right-drag or drag empty space, `WASD` / wheel, pinch on touch |
 | Flip / rotate before placing | `F` / `Q` `E` |
@@ -25,7 +26,7 @@ Runs entirely in the browser. No build step needed to play.
 | Light or dark background (remembered between visits) | `B` |
 | Spawn a dummy at the cursor | `G` |
 | Spawn the last item you picked from the catalog again | `R` |
-| Drive a tank | Right-click it, then `A` `D` drive, `W` `S` aim the gun, `Space` fire, `Esc` get out |
+| Drive a tank | Right-click › Drive, then `A` `D` drive, `W` `S` aim the gun, `Space` fire, `Esc` get out |
 | Clear blood and debris | `C` |
 | Delete under cursor | `X` / `Del` |
 | Delete tool: drag a box to select everything inside (`Shift` adds more), then delete it all | `Enter` / `Del` (`Esc` clears) |
@@ -40,17 +41,18 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 
 - **Gunshots.** Entry and exit wounds, penetration through several bodies, chance of fractures, headshots. Chest hits can reach the heart (death in seconds) or a lung (blood loss and fading consciousness); bigger rounds hit something vital more often.
 - **Visible damage.** Bruises land where the hit did and stay purple, deepening as they age. Bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, and blasts leave soot.
-- **Blades.** Lacerations, stab wounds, impalement (weapons stay stuck and can be pulled out) and dismemberment.
+- **Blades.** Lacerations, stab wounds, impalement and dismemberment. A swing that lands edge-first bites in and the blade sticks in the wound; pull it back out, or shove it further to cut through a limb. Stabs need less force than before. A running chainsaw or chainsword grinds into flesh and saws through limbs.
 - **Blunt trauma.** Concussions and knockouts, skull fractures, broken necks, fractured limbs and ribs.
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
 - **Fire.** Started only by real fire (flamethrower, Molotov, flares, the Ignite tool, burning fuel); explosions scorch but don't set things alight. Spreads between limbs and wood, chars skin and causes shock.
 - **Blood loss.** Pulses with the heartbeat, clots over time and leads to fainting and death.
+- **Liquid blood.** Wounds pour connected streams, fresh stumps spurt in time with the heart for several seconds, drops splash, run down walls and bodies as drips and spread into pools on the floor.
 
-Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy to open its stats: vitals, a body map, injury counts and current conditions.
+Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy and pick Inspect to open its stats: vitals, a body map, injury counts and current conditions.
 
 **Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, thunder hammer, baseball bat, crowbar, chainsaw, chainsword, shuriken.
 
-**Firearms.** Pistol, .44 revolver, SMG, assault rifle, lever-action rifle, pump shotgun, double-barrel shotgun, .50 cal sniper, minigun (spin-up), crossbow (pins targets), compound bow (hold to draw), flare gun, harpoon gun (tethered; hold Use to reel in), taser (makes the target convulse), flamethrower.
+**Firearms.** Pistol, .44 revolver, SMG, assault rifle, lever-action rifle, pump shotgun, double-barrel shotgun, .50 cal sniper, minigun (spin-up), crossbow (pins targets), compound bow (hold to draw), flare gun, harpoon gun (tethered; use again to reel in on its own, it drops the catch and reloads when it gets back, a third press cuts loose), taser (makes the target convulse), flamethrower.
 
 **Explosives.** Frag grenade (shrapnel), C4 (sticky, timed), landmine, claymore (directional, tripped by anyone in front), RPG, explosive barrel and fuel pump (chain reactions), Molotov.
 

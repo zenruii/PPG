@@ -290,13 +290,13 @@ ITEM.laserstaff.fix = [{ box: [0.2, 0.022, 0, 0] }];
 /* ---------- Chainsword ---------- */
 defItem({
   id: 'chainsword', name: 'Chainsword', desc: 'A sword with a motorised chain edge. Activate to rev it up.', cat: 'melee', mat: 'metal', mass: 4.2, bullet: true,
-  fix: [{ box: [0.12, 0.025, -0.13, 0] }, { box: [0.03, 0.09, 0.0, 0.0] }, { box: [0.4, 0.05, 0.43, 0.0] }],
+  fix: [{ box: [0.12, 0.025, -0.13, 0] }, { box: [0.03, 0.09, 0.0, 0.0] }, { box: [0.4, 0.05, 0.43, 0.0], ud: { saw: true } }],
   init(it) { it.st.on = false; it.st.chain = 0; },
   activate(it) { it.st.on = !it.st.on; Sound.play(it.st.on ? 'energy_on' : 'energy_off', 0.5); if (it.st.on && !it.hum) it.hum = Sound.hum(52, 0.07); if (!it.st.on && it.hum) { it.hum.stop(); it.hum = null; } },
   update(it, dt) {
     if (!it.st.on) { it.st.inside = null; return; }
     it.st.chain += dt * 10;
-    bladeCut(it, [[0.06, 0.055, 0.82, 0.055], [0.06, -0.055, 0.82, -0.055], [0.85, 0.035, 0.85, -0.035]], 'saw', dt);
+    bladeCut(it, [[0.06, 0.055, 0.82, 0.055], [0.06, 0, 0.86, 0], [0.06, -0.055, 0.82, -0.055], [0.85, 0.035, 0.85, -0.035]], 'saw', dt, 80);
     it.body.applyForceToCenter(v2(rand(-10, 10), rand(-10, 10)), true);
   },
   draw(ctx, it) {

@@ -82,6 +82,18 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #hint { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); color: var(--mute); font-size: 12px; text-align: center; pointer-events: none; z-index: 3; text-wrap: balance; }
 #hint b { color: var(--fg); font: 600 12px var(--f-display); letter-spacing: 0.03em; margin-right: 4px; }
 
+/* right-click object menu */
+#ctx { position: absolute; z-index: 6; min-width: 176px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 10px 28px rgba(0,0,0,0.55); backdrop-filter: blur(6px); }
+#ctx header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 7px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+#ctx header b { font: 600 12px var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+#ctx .tag { font: 500 10px var(--f-mono); color: #7cc4ff; border: 1px solid rgba(124,196,255,0.4); border-radius: 4px; padding: 0 5px; }
+#ctx button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; font-size: 13px; }
+#ctx button:hover, #ctx button:focus-visible { background: var(--panel-2); }
+#ctx button[aria-pressed="true"] span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #7cc4ff; margin-right: 7px; vertical-align: middle; }
+#ctx button.danger { color: var(--bad); }
+#toast { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 6px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font: 500 12px var(--f-mono); z-index: 6; pointer-events: none; }
+#toast.show { animation: toastIn .16s ease-out; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -4px); } }
 /* inspector */
 #inspector { position: absolute; top: calc(62px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: 300px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; z-index: 4; display: flex; flex-direction: column; gap: 12px; }
 #inspector header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -171,6 +183,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
     </div>
     <section id="inspector" hidden aria-label="Dummy inspector"></section>
     <div id="hint" aria-live="polite"></div>
+    <div id="ctx" role="menu" hidden></div>
+    <div id="toast" role="status" hidden></div>
     <button id="use" type="button" hidden>Use</button>
     <div id="help" hidden>
       <div class="card" role="dialog" aria-label="Controls">
@@ -179,27 +193,28 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
         <div class="grid">
           <div class="row"><span>Grab &amp; throw</span><span>Left-drag</span></div>
           <div class="row"><span>Use held item (fire, toggle, pull pin)</span><span><kbd>Space</kbd> / <kbd>F</kbd></span></div>
-          <div class="row"><span>Use item under cursor</span><span>Right-click</span></div>
+          <div class="row"><span>Object menu (use, anchor, flip, duplicate…)</span><span>Right-click</span></div>
+          <div class="row"><span>Anchor / unanchor under cursor</span><span><kbd>Z</kbd></span></div>
           <div class="row"><span>Rotate held or placed item</span><span><kbd>Q</kbd> <kbd>E</kbd></span></div>
           <div class="row"><span>Pan camera</span><span>Right-drag, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
           <div class="row"><span>Zoom</span><span>Wheel / pinch</span></div>
           <div class="row"><span>Flip before placing</span><span><kbd>F</kbd></span></div>
           <div class="row"><span>Place several</span><span><kbd>Shift</kbd> + click</span></div>
-          <div class="row"><span>Show / hide a dummy's stats</span><span>Right-click it</span></div>
+          <div class="row"><span>Show / hide a dummy's stats</span><span>Right-click › Inspect</span></div>
           <div class="row"><span>Delete under cursor</span><span><kbd>X</kbd> / <kbd>Del</kbd></span></div>
           <div class="row"><span>Delete tool: drag a box, then delete all</span><span><kbd>Enter</kbd></span></div>
-          <div class="row"><span>Tools</span><span><kbd>1</kbd>–<kbd>7</kbd></span></div>
+          <div class="row"><span>Tools</span><span><kbd>1</kbd>–<kbd>8</kbd></span></div>
           <div class="row"><span>Pause</span><span><kbd>P</kbd></span></div>
           <div class="row"><span>Slow motion on / off</span><span><kbd>T</kbd></span></div>
           <div class="row"><span>Spawn a dummy at the cursor</span><span><kbd>G</kbd></span></div>
           <div class="row"><span>Spawn the last picked item again</span><span><kbd>R</kbd></span></div>
-          <div class="row"><span>Drive a tank</span><span>Right-click it, <kbd>A</kbd><kbd>D</kbd> drive</span></div>
+          <div class="row"><span>Drive a tank</span><span>Right-click › Drive, <kbd>A</kbd><kbd>D</kbd></span></div>
           <div class="row"><span>Aim / fire the tank gun</span><span><kbd>W</kbd><kbd>S</kbd> / <kbd>Space</kbd>, <kbd>Esc</kbd> get out</span></div>
           <div class="row"><span>Health overlay</span><span><kbd>L</kbd></span></div>
           <div class="row"><span>Light / dark background</span><span><kbd>B</kbd></span></div>
           <div class="row"><span>Clear blood &amp; debris</span><span><kbd>C</kbd></span></div>
         </div>
-        <div class="foot"><small>Automatic weapons fire while <kbd>Space</kbd> or the right button is held.</small><button id="help-close" type="button">Got it</button></div>
+        <div class="foot"><small>Automatic weapons fire while <kbd>Space</kbd> or <kbd>F</kbd> is held.</small><button id="help-close" type="button">Got it</button></div>
       </div>
     </div>
   </main>
@@ -310,6 +325,37 @@ class Entity {
   }
 }
 
+/* Anchoring: an anchored object is fixed in place. Props, sentries and tanks turn their main body
+   static (moving parts such as a sentry head or a door leaf still swing); a dummy is welded to the
+   world at the chest so its limbs hang. Items that start out fixed (spikes, ramps) can be freed. */
+const ANCHOR_KINDS = ['item', 'turret', 'tank', 'dummy'];
+function canAnchor(e) { return !!(e && !e.dead && ANCHOR_KINDS.includes(e.kind) && e.body && !e.body._dead); }
+function isAnchored(e) {
+  if (!canAnchor(e)) return false;
+  if (e.kind === 'dummy') return !!(e.anchorJ && !e.anchorJ._dead);
+  return e.body.isStatic();
+}
+function setAnchored(e, on) {
+  if (!canAnchor(e) || isAnchored(e) === on) return;
+  if (typeof Input !== 'undefined' && Input.drag && Input.drag.ent === e && on) Input.endDrag();
+  if (e.kind === 'dummy') {
+    const c = e.parts.chest.body;
+    if (on) { c.setLinearVelocity(v2(0, 0)); e.anchorJ = G.world.createJoint(new PL.WeldJoint({ frequencyHz: 0, dampingRatio: 0 }, G.ground, c, c.getWorldCenter())); }
+    else { killJoint(e.anchorJ); e.anchorJ = null; c.setAwake(true); }
+    return;
+  }
+  const b = e.body;
+  if (on) {
+    b.setLinearVelocity(v2(0, 0)); b.setAngularVelocity(0);
+    b.setType('static');
+  } else {
+    b.setType('dynamic');
+    if (e.def && e.def.mass && !e.def.static) setMass(b, e.def.mass);
+    b.setAwake(true);
+  }
+  e.anchoredByUser = on;
+}
+
 function killJoint(j) {
   if (!j || j._dead) return;
   j._dead = true;
@@ -416,6 +462,17 @@ function onPreSolve(contact) {
   if ((ua.passFlesh && ub.mat === 'flesh') || (ub.passFlesh && ua.mat === 'flesh')) { contact.setEnabled(false); return; }
   // a blade tip arriving fast enough to stab in: let it through, the impale joint takes over after the step
   const da = fa.getUserData(), db = fb.getUserData();
+  // a running chainsaw chews into flesh rather than resting on it
+  if ((da && da.saw && ub.part && ua.ent && ua.ent.st && ua.ent.st.on) || (db && db.saw && ua.part && ub.ent && ub.ent.st && ub.ent.st.on)) { contact.setEnabled(false); return; }
+  if ((da && da.sharp === 'edge' && ub.part) || (db && db.sharp === 'edge' && ua.part)) {
+    const wm = contact.getWorldManifold(null);
+    if (wm && wm.points && wm.points.length) {
+      const p = v2(wm.points[0].x, wm.points[0].y);
+      const va = ba.getLinearVelocityFromWorldPoint(p), vb = bb.getLinearVelocityFromWorldPoint(p);
+      const rv = v2(va.x - vb.x, va.y - vb.y);
+      if ((da && da.sharp === 'edge' && Combat.edgeWouldCut(fa, fb, p, rv)) || (db && db.sharp === 'edge' && Combat.edgeWouldCut(fb, fa, p, v2(-rv.x, -rv.y)))) { contact.setEnabled(false); return; }
+    }
+  }
   if ((da && da.sharp === 'tip') || (db && db.sharp === 'tip')) {
     const wm = contact.getWorldManifold(null);
     if (!wm || !wm.points || !wm.points.length) return;
@@ -566,19 +623,98 @@ function addStain(body, wx, wy, r, color) {
   const maxR = isG ? 0.7 : 0.1;
   for (let i = st.length - 1; i >= Math.max(0, st.length - 40); i--) {
     const s = st[i];
-    if (Math.abs(s.x - lp.x) < s.r * 0.9 && Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05) {
-      if (s.r < maxR) s.r += r * (isG ? 0.18 : 0.12);
+    if (s.hole) continue;
+    const reach = isG ? Math.max(s.r, s.tr || 0) * 1.5 : s.r * 0.9;
+    if (Math.abs(s.x - lp.x) < reach && (isG || Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05)) {
+      if (isG) { s.tr = Math.min(maxR, Math.sqrt((s.tr || s.r) ** 2 + r * r * 0.9)); if (Math.abs(s.x - lp.x) > s.r * 0.5) s.x += (lp.x - s.x) * 0.08; }
+      else if (s.r < maxR) s.r += r * 0.12;
       return;
     }
   }
-  st.push({ x: lp.x, y: isG ? 2 : lp.y, r, c: color, a: rand(0, TAU) });
-  if (st.length > (isG ? 450 : 30)) st.shift();
+  st.push(isG ? { x: lp.x, y: 2, r: r * 0.35, tr: r, c: color, a: rand(0, TAU) } : { x: lp.x, y: lp.y, r, c: color, a: rand(0, TAU) });
+  if (st.length > (isG ? 450 : 48)) st.shift();
   G.stainBodies.add(body);
+}
+
+/* ---- blood as a liquid ----
+   droplets fly ballistically; when they land they splash, pool on the ground, and on walls and
+   bodies they run downhill along the surface as drips that leave a trail, then fall off edges */
+let dripCount = 0;
+function bloodLand(p, h) {
+  const b = h.body, ud = b.getUserData();
+  const sp = Math.hypot(p.vx, p.vy);
+  if (ud.isGround) {
+    addStain(b, h.p.x, h.p.y, p.size * rand(1.6, 2.8), p.color);
+    if (sp > 3.2 && !p.splash && Math.random() < 0.45) bloodSplash(h.p.x, 0.01, p.vx * 0.25, 1, randi(1, 3), sp * 0.22, p.color);
+    return;
+  }
+  addStain(b, h.p.x, h.p.y, p.size * rand(1.2, 2.2), p.color);
+  // bigger drops on a sloped or vertical face run down it
+  if (p.size > 0.014 && dripCount < 90 && Math.random() < (p.splash ? 0.15 : 0.5)) {
+    const lp = b.getLocalPoint(h.p), ln = b.getLocalVector(h.n);
+    addP({ type: 'drip', body: b, fx: h.fx, lx: lp.x, ly: lp.y, nx: ln.x, ny: ln.y, life: rand(1.5, 4.5), size: p.size * rand(0.8, 1.1), color: p.color, x: h.p.x, y: h.p.y, sp: rand(0.12, 0.3), trail: 0, vol: rand(0.6, 1) });
+    dripCount++;
+  } else if (sp > 4 && !p.splash && Math.random() < 0.3) bloodSplash(h.p.x + h.n.x * 0.01, h.p.y + h.n.y * 0.01, h.n.x, h.n.y, 2, sp * 0.18, p.color);
+}
+function bloodSplash(x, y, nx, ny, n, sp, col) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.atan2(ny, nx) + rand(-0.9, 0.9), s = sp * rand(0.4, 1);
+    addP({ type: 'blood', x, y, vx: Math.cos(a) * s + nx * 0.2, vy: Math.sin(a) * s, life: rand(0.5, 1), size: rand(0.006, 0.011), color: col || pick(BLOOD), splash: true });
+  }
+}
+/* move a drip one step down its surface; false when it has fallen off or dried up */
+function stepDrip(p, dt) {
+  const b = p.body;
+  if (!b || b._dead) return false;
+  const n = b.getWorldVector(v2(p.nx, p.ny));
+  // gravity's pull along the surface: zero on a flat top, full on a wall
+  let tx = n.x * n.y, ty = n.y * n.y - 1;
+  const tl = Math.hypot(tx, ty);
+  const wp = b.getWorldPoint(v2(p.lx, p.ly));
+  p.x = wp.x; p.y = wp.y;
+  if (tl < 0.12 || n.y < -0.6) {
+    // resting on a ledge: soak in; hanging underneath: drop off
+    if (n.y < -0.6) { dripFall(p, b, wp); return false; }
+    p.vol -= dt * 0.5;
+    if (p.vol <= 0 || p.life < 0.05) { addStain(b, wp.x, wp.y, p.size * 2, p.color); return false; }
+    return true;
+  }
+  tx /= tl; ty /= tl;
+  const v = p.sp * tl * Math.min(1, p.vol + 0.3), d = v * dt;
+  const nx = wp.x + tx * d, ny = wp.y + ty * d;
+  // re-find the surface under the moved point
+  const out = {};
+  const a1 = v2(nx + n.x * 0.04, ny + n.y * 0.04), a2 = v2(nx - n.x * 0.04, ny - n.y * 0.04);
+  let hit = null;
+  for (let f = b.getFixtureList(); f; f = f.getNext()) {
+    if (f.isSensor()) continue;
+    if (f.rayCast(out, { p1: a1, p2: a2, maxFraction: 1 }, 0)) { hit = { x: a1.x + (a2.x - a1.x) * out.fraction, y: a1.y + (a2.y - a1.y) * out.fraction, n: out.normal }; break; }
+  }
+  // ran off an edge: it falls as a drop
+  if (!hit) { dripFall(p, b, v2(nx, ny)); return false; }
+  const lp = b.getLocalPoint(v2(hit.x, hit.y)), ln = b.getLocalVector(hit.n);
+  p.lx = lp.x; p.ly = lp.y; p.nx = ln.x; p.ny = ln.y;
+  p.trail += d;
+  if (p.trail > 0.03) { p.trail = 0; addStain(b, hit.x, hit.y, p.size * 0.9, p.color); p.vol -= 0.03; }
+  if (p.vol <= 0) return false;
+  return true;
+}
+function dripFall(p, b, wp) {
+  const v = b.getLinearVelocityFromWorldPoint(wp);
+  addP({ type: 'blood', x: wp.x, y: wp.y - 0.01, vx: v.x, vy: Math.min(v.y, -0.2), life: 2, size: p.size * 1.05, color: p.color, src: b });
+}
+/* bits of meat thrown from a messy wound */
+function gore(x, y, dx, dy, n, sp = 3) {
+  const a0 = Math.atan2(dy, dx);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + rand(-0.9, 0.9), s = sp * rand(0.4, 1.2);
+    addP({ type: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 1, life: rand(2.5, 5), size: rand(0.018, 0.04), color: pick(['#5b1f72', '#6d2a86', '#4a1a5c', '#7d3a8a']), rot: rand(0, TAU), w: rand(-14, 14), bloody: true });
+  }
 }
 
 function updateParticles(dt) {
   const ps = G.particles;
-  let w = 0;
+  let w = 0, nd = 0;
   for (let i = 0; i < ps.length; i++) {
     const p = ps[i];
     p.life -= dt;
@@ -589,12 +725,13 @@ function updateParticles(dt) {
         p.vy -= 9.8 * dt; p.vx *= 0.995;
         p.x += p.vx * dt; p.y += p.vy * dt;
         {
-          const h = rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => !fx.getBody().getUserData().noStain);
-          if (h) {
-            addStain(h.body, h.p.x, h.p.y, p.size * rand(1.4, 2.6), p.color);
-            continue;
-          }
+          const h = rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => !fx.getBody().getUserData().noStain && fx.getBody() !== p.src);
+          if (h) { bloodLand(p, h); p.dead = true; continue; }
         }
+        break;
+      case 'drip':
+        if (!stepDrip(p, dt)) { p.dead = true; continue; }
+        nd++;
         break;
       case 'spark':
         p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
@@ -602,6 +739,7 @@ function updateParticles(dt) {
         break;
       case 'debris': case 'shell':
         p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt;
+        if (p.bloody && p.y < p.size * 0.5 && p.vy < -1) { addStain(G.ground, p.x, 0, p.size * 1.6, pick(BLOOD)); if (p.vy < -3) bloodSplash(p.x, 0.01, 0, 1, 2, p.vy * -0.25); }
         if (p.y < p.size * 0.5) { p.y = p.size * 0.5; p.vy *= -0.35; p.vx *= 0.6; p.w *= 0.6; if (p.type === 'shell' && Math.abs(p.vy) > 0.8 && Math.random() < 0.5) Sound.play('shell', 0.15); }
         break;
       case 'smoke':
@@ -640,6 +778,10 @@ function updateParticles(dt) {
     ps[w++] = p;
   }
   ps.length = w;
+  dripCount = nd;
+  // ground pools spread out to their full size instead of appearing at once
+  const gst = G.ground.getUserData().stains;
+  for (let i = 0; i < gst.length; i++) { const st = gst[i]; if (st.tr && st.r < st.tr) st.r = Math.min(st.tr, st.r + (st.tr - st.r) * Math.min(1, dt * 1.6) + dt * 0.004); }
   for (const t of G.tracers) t.life -= dt;
   G.tracers = G.tracers.filter((t) => t.life > 0);
   for (const b of G.beams) b.life -= dt;
@@ -1110,11 +1252,28 @@ function drawParticles(ctx) {
     switch (p.type) {
       case 'blood': {
         ctx.fillStyle = p.color;
+        const L = p.link;
+        if (L && !L.dead && L.life > 0) {
+          const dx = L.x - p.x, dy = L.y - p.y;
+          if (dx * dx + dy * dy < 0.03) {
+            ctx.strokeStyle = p.color; ctx.lineWidth = (p.size + L.size) * 1.05; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(L.x, L.y); ctx.stroke(); ctx.lineCap = 'butt';
+            break;
+          }
+        }
         const sp = Math.hypot(p.vx, p.vy);
         if (sp > 2.5) {
           ctx.strokeStyle = p.color; ctx.lineWidth = p.size * 1.4; ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.012, p.y - p.vy * 0.012); ctx.stroke(); ctx.lineCap = 'butt';
         } else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill(); }
+        break;
+      }
+      case 'drip': {
+        // a bead with a short tail where it has been
+        const r = p.size * (0.7 + 0.3 * Math.min(1, p.vol));
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.9, r * 0.6, 0, TAU); ctx.fill();
         break;
       }
       case 'debris':
@@ -1436,6 +1595,14 @@ class Dummy extends Entity {
           w.acc += b * dt * 9;
           while (w.acc > 1) { w.acc -= 1; this.emitBlood(p, w, pump); }
         }
+        // a fresh stump spurts in time with the heart for a few seconds, even just after death
+        if (w.gush > 0 && this.frozen <= 0) {
+          w.gush -= dt;
+          const k = w.gush / w.gushMax;
+          const gp = (0.4 + 0.8 * beat) * (0.3 + 0.7 * k);
+          w.gacc = (w.gacc || 0) + dt * 60 * gp;
+          while (w.gacc > 1) { w.gacc -= 1; this.emitBlood(p, w, 0.7 + gp, true); }
+        }
         w.bleed *= Math.exp(-dt / w.clot);
       }
       if (p.burning > 0) this.burnTick(p, dt);
@@ -1480,15 +1647,20 @@ class Dummy extends Entity {
     }
   }
 
-  emitBlood(p, w, pump) {
+  emitBlood(p, w, pump, gush) {
     const b = p.body;
     const wp = b.getWorldPoint(v2(w.lx, w.ly));
     const n = b.getWorldVector(v2(w.nx, w.ny));
-    const v = b.getLinearVelocity();
-    const arterial = w.bleed > 1.6;
-    const sp = arterial ? rand(1.0, 3.0) * pump + 0.3 : rand(0.1, 0.6);
-    addP({ type: 'blood', x: wp.x + n.x * 0.01, y: wp.y + n.y * 0.01, vx: v.x + n.x * sp + rand(-0.2, 0.2), vy: v.y + n.y * sp + rand(-0.2, 0.2),
-      life: 2.5, size: rand(0.012, arterial ? 0.028 : 0.02), color: pick(BLOOD) });
+    const v = b.getLinearVelocityFromWorldPoint(wp);
+    const arterial = gush || w.bleed > 1.6;
+    const sp = gush ? rand(1.6, 2.6) * pump : arterial ? rand(1.0, 3.0) * pump + 0.3 : rand(0.1, 0.6);
+    const j = gush ? 0.12 : 0.2;
+    const q = addP({ type: 'blood', x: wp.x + n.x * 0.01, y: wp.y + n.y * 0.01, vx: v.x + n.x * sp + rand(-j, j), vy: v.y + n.y * sp + rand(-j, j),
+      life: 2.5, size: gush ? rand(0.018, 0.032) : rand(0.012, arterial ? 0.028 : 0.02), color: pick(BLOOD), src: b });
+    // consecutive drops from one wound are drawn as a connected stream
+    const last = w.lastP;
+    if (last && !last.dead && last.life > 0 && G.time - w.lastT < (gush ? 0.08 : 0.16)) q.link = last;
+    w.lastP = q; w.lastT = G.time;
   }
 
   burnTick(p, dt) {
@@ -2040,12 +2212,18 @@ class Dummy extends Entity {
     const w2 = this.addWound(p, a, nCh, r, bleed * 0.5, 'stump');
     if (w1) { w1.cut = !!o.cauterize; w1.ice = !!o.ice; w1.clot = 120; }
     if (w2) { w2.cut = !!o.cauterize; w2.ice = !!o.ice; w2.clot = 30; }
+    if (!o.ice && !o.cauterize) {
+      if (w1) w1.gush = w1.gushMax = p.n === 'head' ? 5 : p.kind === 'leg' || p.n === 'abdomen' ? 4.5 : 3.5;
+      if (w2) w2.gush = w2.gushMax = 1.4;
+      gore(a.x, a.y, nPar.x, nPar.y, p.n === 'abdomen' ? 7 : 4, 2.6);
+    }
     if (o.ice) {
       debrisBurst(a.x, a.y, nPar.x, nPar.y, 22, 'rgba(200,235,255,0.9)', 3.5, 0.035);
       Sound.play('glass', 0.9);
     } else if (!o.cauterize) {
-      bloodSpray(a.x, a.y, nPar.x, nPar.y, 22, 3.5, 0.7, 1.3);
-      bloodSpray(a.x, a.y, nCh.x, nCh.y, 12, 2.5, 0.8, 1.2);
+      bloodSpray(a.x, a.y, nPar.x, nPar.y, 30, 3.8, 0.6, 1.4);
+      bloodSpray(a.x, a.y, nCh.x, nCh.y, 16, 2.6, 0.8, 1.2);
+      bloodSpray(a.x, a.y, 0, 1, 10, 1.4, 1.4, 0.8);
     } else {
       smoke(a.x, a.y, 4, 0.08, 'rgba(60,60,70,', 1);
     }
@@ -2121,7 +2299,9 @@ class Dummy extends Entity {
     const sv = target.d.sever;
     if (sv && target.n !== 'chest') {
       target.cutAcc = (target.cutAcc || 0) * 0.5 + dmg;
-      if (dmg > sv * rand(0.85, 1.25) || (o.energy && target.cutAcc > sv)) severed = this.sever(target, { cauterize: o.energy });
+      // a saw chews through over a fraction of a second
+      if (o.saw) target.sawAcc = (target.sawAcc || 0) * (G.time - (target.sawT || 0) > 0.6 ? 0 : 0.94) + dmg, target.sawT = G.time;
+      if (dmg > sv * rand(0.85, 1.25) || (o.energy && target.cutAcc > sv) || (o.saw && target.sawAcc > sv * 1.15)) severed = this.sever(target, { cauterize: o.energy });
     }
     if (!severed) {
       if (dmg > 22 && (p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.35) this.breakBone(p, 0.8);
@@ -2762,7 +2942,28 @@ const Combat = (() => {
     const ax = b.getWorldVector(v2(d.ax != null ? d.ax : 1, (d.ay || 0) * (ud.sy || 1)));
     const along = rv.x * ax.x + rv.y * ax.y;
     const held = typeof Input !== 'undefined' && Input.isHeld(b);
-    return along > (d.thr || 4) * (held ? 0.45 : 1) && along / sp > 0.55;
+    return along > (d.thr || 4) * (held ? 0.32 : 1) && along / sp > (held ? 0.4 : 0.5);
+  }
+
+  /* blade edges: a swing that lands edge-first bites in. Returns the bite axis and speed, or null. */
+  function edgeBite(fx, ofx, rv) {
+    const d = fx.getUserData();
+    if (!d || d.sharp !== 'edge' || ofx.isSensor()) return null;
+    const b = fx.getBody(), ud = b.getUserData();
+    let nrm = b.getWorldVector(v2(d.nx || 0, (d.ny || 1) * (ud.sy || 1)));
+    let into = rv.x * nrm.x + rv.y * nrm.y;
+    if (d.both && into < 0) { into = -into; nrm = v2(-nrm.x, -nrm.y); }
+    const held = typeof Input !== 'undefined' && Input.isHeld(b);
+    const thr = (d.thr || 4.5) * (held ? 0.55 : 1);
+    return into > thr ? { nrm, into, thr, held } : null;
+  }
+  /* would this edge contact cut in? Then pre-solve lets the blade sink instead of bouncing off */
+  function edgeWouldCut(fx, ofx, p, rv) {
+    const ob = ofx.getBody(), oud = ob.getUserData();
+    if (!oud || !oud.part || oud.part.body._dead) return false;
+    const ud = fx.getBody().getUserData();
+    if (ud.impales && ud.impales.some((i) => i.tb === ob)) return true;
+    return !!edgeBite(fx, ofx, rv);
   }
 
   function sharpHit(fx, ofx, p, rv) {
@@ -2777,7 +2978,7 @@ const Combat = (() => {
       const ax = b.getWorldVector(v2(d.ax != null ? d.ax : 1, (d.ay || 0) * (ud.sy || 1)));
       const along = rv.x * ax.x + rv.y * ax.y;
       const held = typeof Input !== 'undefined' && Input.isHeld(b);
-      if (along > (d.thr || 4) * (held ? 0.45 : 1) && along / sp > 0.55) {
+      if (along > (d.thr || 4) * (held ? 0.32 : 1) && along / sp > (held ? 0.4 : 0.5)) {
         if (oud.part) {
           const dm = (along - 2) * (d.stab || 4) * massF * 0.6;
           oud.ent.stabHit(oud.part, p, ax, dm);
@@ -2790,20 +2991,24 @@ const Combat = (() => {
         if (d.depth && canImpale(ob)) impale(b, ob, p, ax, d);
       }
     } else if (d.sharp === 'edge') {
-      const nrm = b.getWorldVector(v2(d.nx || 0, (d.ny || 1) * (ud.sy || 1)));
-      let into = rv.x * nrm.x + rv.y * nrm.y;
-      if (d.both) into = Math.abs(into);
-      if (into > (d.thr || 4.5)) {
+      const bite = edgeBite(fx, ofx, rv);
+      if (bite) {
+        const { nrm, into, thr, held } = bite;
         if (oud.part) {
-          const dm = (into - 2.6) * (d.cut || 3) * massF;
+          if (ud.impales && ud.impales.some((i) => i.tb === ob)) return;
+          // swings are scored on how hard the edge lands and the weight behind it
+          const dm = Math.max(2, into - thr * 0.45) * (d.cut || 3) * massF * (held ? 1.35 : 1);
           const dir = v2(rv.x / sp, rv.y / sp);
-          oud.ent.cutHit(oud.part, p, dir, dm, {});
+          const severed = oud.ent.cutHit(oud.part, p, dir, dm, {});
           addStain(b, p.x, p.y, 0.035, pick(BLOOD));
-          if (dm > 7) noCollide(b, ob, 0.12);
+          // a solid hit that does not go clean through sticks in the wound
+          if (!severed && !oud.part.body._dead && into > thr * 1.12 && d.lodge !== false && lodgeEdge(b, ob, p, nrm, d, massF)) return;
+          noCollide(b, ob, 0.15);
         } else if (oud.mat === 'wood') {
           Sound.play('wood', 0.6);
           impactFx('wood', p.x, p.y, -nrm.x, -nrm.y, 1);
           if (oud.onShot) oud.onShot(ob, p, into * 3 * massF, {});
+          if (into > thr * 1.4 && d.lodge !== false && !ob.isStatic()) lodgeEdge(b, ob, p, nrm, d, massF);
         } else if (oud.mat === 'metal' || oud.mat === 'stone') {
           sparks(p.x, p.y, -nrm.x, -nrm.y, 5);
         }
@@ -2832,6 +3037,22 @@ const Combat = (() => {
     }
     wud.impales.push(rec);
     impales.push(rec);
+  }
+  /* an edge that bites in: the blade can keep sinking along the cut (pushing it through a limb
+     severs it) or be pulled back out the way it came */
+  function lodgeEdge(wb, tb, p, nrm, d, massF) {
+    const u = tb.getUserData();
+    // a stuck blade only goes further with a real shove: thick parts grip harder
+    const part = u.part;
+    const grip = !part ? 3000 : part.kind === 'torso' ? 5200 : part.n === 'head' ? 3800 : part.kind === 'leg' ? 3000 : 2400;
+    const ld = { edge: true, depth: 0.6, friction: grip * (d.lodgeGrip || 1), breakF: d.breakF || 9000 };
+    const n0 = (wb.getUserData().impales || []).length;
+    impale(wb, tb, p, nrm, ld);
+    const rec = (wb.getUserData().impales || [])[n0];
+    if (!rec) return false;
+    rec.edgeAx = wb.getLocalVector(nrm);
+    Sound.play(u.part ? 'stab' : 'wood', 0.7);
+    return true;
   }
   function a0(r) { return r.j.getAnchorA(); }
   function ax0(r) { return r.wb.getWorldVector(v2(1, 0)); }
@@ -3093,6 +3314,31 @@ const Combat = (() => {
       if (r.j._dead || r.wb._dead || r.tb._dead) { impales.splice(i, 1); const wud = r.wb.getUserData(); if (wud && wud.impales) wud.impales = wud.impales.filter((q) => q !== r); continue; }
       const t = r.j.getJointTranslation();
       if (!r.d.barbed && t < -0.035 && G.time - r.t > 0.05) { unimpale(r, false); continue; }
+      if (r.d.edge) {
+        if (t > r.depth + 0.01) {
+          // the edge is being pushed further through
+          const dd = t - r.depth;
+          r.depth = t;
+          if (r.part) {
+            const dm = r.part.dummy || r.tb.getUserData().ent;
+            dm.hurt(r.part, dd * 70, 'cut');
+            if (r.w) r.w.bleed = Math.min(r.w.bleed + dd * 8, 6);
+            const ax = r.wb.getWorldVector(r.edgeAx), a = r.j.getAnchorA();
+            if (Math.random() < dd * 40) bloodSpray(a.x, a.y, -ax.x, -ax.y, 3, 1.6, 0.8);
+            const sv = r.part.d.sever;
+            if (sv && r.part.n !== 'chest' && t > r.thick * (r.part.n === 'abdomen' ? 0.9 : 0.72)) {
+              unimpale(r, false);
+              const pp = r.part;
+              dm.sever(pp);
+              if (pp.wounds.length) bloodSpray(a.x + ax.x * t, a.y + ax.y * t, ax.x, ax.y, 14, 3, 0.6, 1.2);
+              continue;
+            }
+          } else if (r.tb.getUserData().onShot && Math.random() < dd * 30) r.tb.getUserData().onShot(r.tb, r.j.getAnchorA(), 20, {});
+        }
+        const F = r.j.getReactionForce(1 / DT);
+        if (Math.hypot(F.x, F.y) > r.d.breakF) unimpale(r, true);
+        continue;
+      }
       if (t > r.depth + 0.015) {
         // the blade is being driven deeper: tissue damage scales with distance travelled
         const dd = t - r.depth;
@@ -3128,7 +3374,7 @@ const Combat = (() => {
 
   function reset() { impales.length = 0; projectiles.length = 0; firePools.length = 0; burning.clear(); G.lights.length = 0; }
 
-  return { addHole, tipWouldImpale, update, onImpact, handleContact, fireBullet, fireBeam, explode, ignite, addFirePool, addProjectile, impale, releaseAll, reset,
+  return { addHole, tipWouldImpale, edgeWouldCut, update, onImpact, handleContact, fireBullet, fireBeam, explode, ignite, addFirePool, addProjectile, impale, releaseAll, reset,
     get projectiles() { return projectiles; }, get firePools() { return firePools; }, get impales() { return impales; }, burning };
 })();
 
@@ -3756,7 +4002,7 @@ defItem({
 });
 
 /* energy blades: virtual blade sampled every step */
-function bladeCut(it, segs, mode, dt) {
+function bladeCut(it, segs, mode, dt, drag = 0) {
   const b = it.body;
   const touched = new Map();
   for (const s of segs) {
@@ -3784,9 +4030,18 @@ function bladeCut(it, segs, mode, dt) {
         else { touched.set(ob, last.p); }
       } else {
         if (!last || G.time - last.t > 0.07) {
-          ud.ent.cutHit(ud.part, p, dir, 6 + sp * 0.8, {});
-          bloodSpray(p.x, p.y, rand(-1, 1), 1, 6, 3, 1.2);
+          ud.ent.cutHit(ud.part, p, dir, 5 + sp * 0.7, { saw: true });
+          // chewed flesh flies off the chain in the direction it runs
+          const f = it.fwd(), side = Math.random() < 0.5 ? 1 : -1;
+          bloodSpray(p.x, p.y, f.x * 0.6 - f.y * side, f.y * 0.6 + f.x * side, 9, 4.2, 0.7, 1.2);
+          if (Math.random() < 0.35) gore(p.x, p.y, f.x, f.y, 1);
         } else touched.set(ob, last.p);
+        // flesh drags on a running chain: the saw grinds through instead of sliding freely
+        if (drag && ob.isDynamic()) {
+          const k = drag * dt;
+          b.applyLinearImpulse(v2(-rv.x * k, -rv.y * k), p, true);
+          ob.applyLinearImpulse(v2(rv.x * k * 0.6, rv.y * k * 0.6), p, true);
+        }
       }
       if (!last) Sound.play(mode === 'energy' ? 'energy_hit' : 'slice', 0.8);
     } else if (!ud.isGround) {
@@ -3865,13 +4120,13 @@ energyBlade('saber', 'Laser Sword', 'A humming beam of red light. Activate to ig
 
 defItem({
   id: 'chainsaw', name: 'Chainsaw', desc: 'Activate to rev. Rips through anything soft.', cat: 'melee', mat: 'plastic', mass: 6, bullet: true,
-  fix: [{ box: [0.18, 0.11, -0.06, 0.02] }, { box: [0.36, 0.04, 0.46, 0.0], mat: 'metal' }],
+  fix: [{ box: [0.18, 0.11, -0.06, 0.02] }, { box: [0.36, 0.04, 0.46, 0.0], mat: 'metal', ud: { saw: true } }],
   init(it) { it.st.on = false; it.st.chain = 0; },
   activate(it) { it.st.on = !it.st.on; Sound.play(it.st.on ? 'energy_on' : 'energy_off', 0.5); if (it.st.on && !it.hum) it.hum = Sound.hum(48, 0.07); if (!it.st.on && it.hum) { it.hum.stop(); it.hum = null; } },
   update(it, dt) {
     if (!it.st.on) { it.st.inside = null; return; }
     it.st.chain += dt * 8;
-    bladeCut(it, [[0.12, 0.045, 0.82, 0.045], [0.12, -0.045, 0.82, -0.045], [0.84, 0.03, 0.84, -0.03]], 'saw', dt);
+    bladeCut(it, [[0.12, 0.045, 0.82, 0.045], [0.12, 0, 0.84, 0], [0.12, -0.045, 0.82, -0.045], [0.84, 0.03, 0.84, -0.03]], 'saw', dt, 110);
     it.body.applyForceToCenter(v2(rand(-15, 15), rand(-15, 15)), true);
     if (it.st.inside && it.st.inside.size && it.hum) it.hum.set(38, 0.1); else if (it.hum) it.hum.set(52, 0.06);
   },
@@ -4744,7 +4999,17 @@ defItem({
   },
 });
 
-/* harpoon gun: the harpoon stays tethered; hold Use to reel in */
+/* harpoon gun: the harpoon stays tethered. Use again winches it in on its own; once it is back,
+   the catch is let go and the gun reloads. */
+function harpoonHome(it) {
+  const h = it.st.harpoon;
+  if (h && !h.dead) { Combat.releaseAll(h.body); h.remove(); }
+  if (it.st.rope) killJoint(it.st.rope);
+  G.ropes = G.ropes.filter((q) => !q.j._dead);
+  it.st.rope = null; it.st.harpoon = null; it.st.reel = false;
+  it.st.loaded = true; it.st.reloadT = 0;
+  Sound.play('pump', 0.6);
+}
 defItem({
   id: 'harpoon', name: 'Harpoon', hidden: true, cat: 'guns', mat: 'metal', mass: 0.6, bullet: true, life: 120, noSheen: true,
   fix: [{ box: [0.32, 0.012, -0.05, 0] }, { poly: [[0.27, 0.025], [0.38, 0], [0.27, -0.025]], ud: { sharp: 'tip', stab: 7, thr: 2.5, depth: 0.32, friction: 900, breakF: 16000, barbed: true } }],
@@ -4757,12 +5022,12 @@ defItem({
   },
 });
 defItem({
-  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Press and hold Use again to reel the catch in.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
+  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Use again to reel the catch in automatically; use once more to cut it loose.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
   fix: [{ box: [0.36, 0.035, 0.08, 0.04] }, { box: [0.03, 0.07, -0.08, -0.05] }, { box: [0.16, 0.04, -0.4, 0.02], mat: 'wood' }],
   init(it) { it.st.loaded = true; },
   activate(it) {
     if (it.st.loaded) {
-      it.st.loaded = false;
+      it.st.loaded = false; it.st.reel = false;
       const m = it.wp(0.46, 0.04), f = it.fwd(), v = it.body.getLinearVelocity();
       const h = new Item(ITEM.harpoon, m.x + f.x * 0.3, m.y + f.y * 0.3, false, Math.atan2(f.y, f.x));
       h.body.setLinearVelocity(v2(v.x + f.x * 42, v.y + f.y * 42));
@@ -4771,29 +5036,34 @@ defItem({
       it.st.harpoon = h;
       it.st.rope = makeRope(it.body, h.body, m, h.body.getWorldPoint(v2(-0.36, 0)), 14, false);
       Sound.play('crossbow', 1); Sound.play('rocket', 0.3);
-      it.st.firePress = true; // the press that fired must be released before reeling
       return;
     }
-    if (!it.st.firePress) it.st.reel = true;
+    if (!it.st.harpoon || it.st.harpoon.dead) return;
+    // second press: winch it home on its own. third press: let go of the catch and snap the harpoon back
+    if (!it.st.reel) { it.st.reel = true; Sound.play('pump', 0.4); }
+    else harpoonHome(it);
   },
-  hold(it) { if (!it.st.loaded && !it.st.firePress) it.st.reel = true; },
-  release(it) { it.st.reel = false; it.st.firePress = false; },
   update(it, dt) {
     const rope = it.st.rope;
     if (!it.st.loaded && (!rope || rope._dead || !it.st.harpoon || it.st.harpoon.dead)) {
-      it.st.rope = null; it.st.harpoon = null;
+      it.st.rope = null; it.st.harpoon = null; it.st.reel = false;
       if (!it.st.reloadT) it.st.reloadT = G.time + 1;
       if (G.time > it.st.reloadT) { it.st.loaded = true; it.st.reloadT = 0; Sound.play('pump', 0.5); }
       return;
     }
     if (it.st.reel && rope && !rope._dead) {
+      const h = it.st.harpoon;
       const a = rope.getAnchorA(), bq = rope.getAnchorB();
-      const taut = Math.min(rope.getMaxLength(), Math.hypot(a.x - bq.x, a.y - bq.y) + 0.05);
-      const L = Math.max(0.5, taut - dt * 3.5);
+      const d = Math.hypot(a.x - bq.x, a.y - bq.y);
+      // close enough: drop whatever is on the hook and reload
+      if (d < 0.85) { harpoonHome(it); return; }
+      const caught = (h.body.getUserData().impales || []).length > 0;
+      const taut = Math.min(rope.getMaxLength(), d + 0.05);
+      const L = Math.max(0.5, taut - dt * (caught ? 4.5 : 9));
       rope.setMaxLength(L);
       const r = G.ropes.find((q) => q.j === rope); if (r) r.len = L;
-      if (Math.random() < dt * 20) Sound.play('click', 0.15, 0.05);
-      if (L <= 0.55 && it.st.harpoon && !(it.st.harpoon.body.getUserData().impales || []).length) { it.st.harpoon.remove(); }
+      h.body.setAwake(true);
+      if (Math.random() < dt * 22) Sound.play('click', 0.15, 0.05);
     }
   },
   draw(ctx, it) {
@@ -5143,13 +5413,13 @@ ITEM.laserstaff.fix = [{ box: [0.2, 0.022, 0, 0] }];
 /* ---------- Chainsword ---------- */
 defItem({
   id: 'chainsword', name: 'Chainsword', desc: 'A sword with a motorised chain edge. Activate to rev it up.', cat: 'melee', mat: 'metal', mass: 4.2, bullet: true,
-  fix: [{ box: [0.12, 0.025, -0.13, 0] }, { box: [0.03, 0.09, 0.0, 0.0] }, { box: [0.4, 0.05, 0.43, 0.0] }],
+  fix: [{ box: [0.12, 0.025, -0.13, 0] }, { box: [0.03, 0.09, 0.0, 0.0] }, { box: [0.4, 0.05, 0.43, 0.0], ud: { saw: true } }],
   init(it) { it.st.on = false; it.st.chain = 0; },
   activate(it) { it.st.on = !it.st.on; Sound.play(it.st.on ? 'energy_on' : 'energy_off', 0.5); if (it.st.on && !it.hum) it.hum = Sound.hum(52, 0.07); if (!it.st.on && it.hum) { it.hum.stop(); it.hum = null; } },
   update(it, dt) {
     if (!it.st.on) { it.st.inside = null; return; }
     it.st.chain += dt * 10;
-    bladeCut(it, [[0.06, 0.055, 0.82, 0.055], [0.06, -0.055, 0.82, -0.055], [0.85, 0.035, 0.85, -0.035]], 'saw', dt);
+    bladeCut(it, [[0.06, 0.055, 0.82, 0.055], [0.06, 0, 0.86, 0], [0.06, -0.055, 0.82, -0.055], [0.85, 0.035, 0.85, -0.035]], 'saw', dt, 80);
     it.body.applyForceToCenter(v2(rand(-10, 10), rand(-10, 10)), true);
   },
   draw(ctx, it) {
@@ -7192,14 +7462,16 @@ const Input = {
     }
     if (e.button === 1) { this.pan = { x: p.x, y: p.y, cx: Cam.tx, cy: Cam.ty }; e.preventDefault(); return; }
     if (e.button === 2) {
+      Menu.close();
       if (this.placing) { UI.setPlacing(null); return; }
       if (this.ropeStart) { this.ropeStart = null; return; }
       if (this.weldStart) { this.weldStart = null; return; }
+      // right-click opens the object menu (on release, so right-drag still pans)
       const hit = this.pick(this.wx, this.wy);
       this.rmb = { x: p.x, y: p.y, moved: false, cx: Cam.tx, cy: Cam.ty, hit };
-      if (hit) this.activateEnt(hit.ent);
       return;
     }
+    Menu.close();
     if (e.button !== 0) return;
     if (this.placing) {
       this.spawnPlacing(this.wx, this.wy);
@@ -7236,7 +7508,7 @@ const Input = {
       this.box.x1 = this.wx; this.box.y1 = this.wy;
       if (Math.abs(p.x - this.box.sx) + Math.abs(p.y - this.box.sy) > 6) this.box.moved = true;
     }
-    const pan = this.pan || (this.rmb && !this.rmb.hit ? this.rmb : null);
+    const pan = this.pan || this.rmb;
     if (pan) {
       if (Math.abs(p.x - pan.x) + Math.abs(p.y - pan.y) > 4) pan.moved = true;
       Cam.tx = pan.cx - (p.x - pan.x) / Cam.z;
@@ -7248,8 +7520,9 @@ const Input = {
     this.pointers.delete(e.pointerId);
     if (this.pinch) { if (this.pointers.size < 2) this.pinch = null; return; }
     if (e.button === 2 || (e.pointerType !== 'mouse' && this.rmb)) {
-      if (this.holdEnt) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
+      const r = this.rmb;
       this.rmb = null;
+      if (r && !r.moved && r.hit && !r.hit.ent.dead && r.hit.ent.kind !== 'structure') Menu.open(r.hit.ent, r.x, r.y);
     }
     if (this.box && (e.button === 0 || e.pointerType !== 'mouse')) {
       const bx = this.box; this.box = null;
@@ -7293,9 +7566,15 @@ const Input = {
         break;
       }
       case 'KeyR': this.spawnArmed(); break;
+      case 'KeyZ': {
+        // anchor / free whatever is under the cursor (or held)
+        const t = this.drag ? this.drag.ent : this.hoverEnt;
+        if (canAnchor(t)) { setAnchored(t, !isAnchored(t)); Sound.play('click', 0.6); UI.toast(`${t.name} ${isAnchored(t) ? 'anchored' : 'freed'}`); }
+        break;
+      }
       case 'KeyQ': if (this.placing) this.placeAng += 0.26; break;
       case 'KeyE': if (this.placing) this.placeAng -= 0.26; break;
-      case 'Escape': if (this.box || this.sel.size) { this.box = null; this.sel.clear(); } else if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
+      case 'Escape': if (Menu.ent) Menu.close(); else if (this.box || this.sel.size) { this.box = null; this.sel.clear(); } else if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
       case 'KeyP': UI.togglePause(); break;
       case 'KeyT': UI.toggleSlow(); break;
       case 'KeyG': {
@@ -7343,6 +7622,13 @@ const Input = {
   },
 
   drawOverlay(ctx) {
+    // anchor markers: always on things you anchored, on hover for props that start out fixed
+    for (const e of G.entities) {
+      if (e.dead || !ANCHOR_KINDS.includes(e.kind) || !isAnchored(e)) continue;
+      if (!e.anchoredByUser && e.kind !== 'dummy' && e !== this.hoverEnt && e !== Menu.ent) continue;
+      const c = e.kind === 'dummy' ? e.parts.chest.body.getPosition() : e.body.getWorldCenter();
+      drawAnchorGlyph(ctx, c.x, c.y, 1 / Cam.z);
+    }
     // hover outline
     const h = this.hoverEnt;
     if (h && !h.dead && h.kind !== 'dummy' && !this.placing) {
@@ -7430,6 +7716,111 @@ const Input = {
   },
 };
 
+/* ------------------------------------------------------------ right-click object menu */
+const Menu = {
+  el: null, ent: null,
+  init() {
+    this.el = document.getElementById('ctx');
+    this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.el.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-i]');
+      if (!b || !this.ent || this.ent.dead) { this.close(); return; }
+      const it = this.items[+b.dataset.i];
+      Sound.init();
+      const keep = it.fn(this.ent);
+      if (keep && !this.ent.dead) this.render(); else this.close();
+    });
+  },
+  entries(e) {
+    const L = [];
+    const anchored = isAnchored(e);
+    const burning = e.kind === 'dummy' ? e.partList.some((p) => p.burning > 0) : e.bodies.some((b) => !b._dead && b.getUserData().burning > 0);
+    if (e.kind === 'dummy') {
+      L.push({ t: G.selected === e ? 'Hide stats' : 'Inspect', fn: (d) => { G.selected = G.selected === d ? null : d; } });
+      L.push({ t: 'Heal', fn: (d) => { d.heal(); Sound.play('heal', 0.5); } });
+    } else if (e.kind === 'tank') {
+      L.push({ t: G.vehicle === e ? 'Get out' : 'Drive', fn: (t) => { G.vehicle = G.vehicle === t ? null : t; } });
+      L.push({ t: 'Fire main gun', k: 'F', fn: (t) => { t.fire(); return true; } });
+    } else if (e.activatable) {
+      L.push({ t: e.kind === 'turret' ? (e.active ? 'Switch off' : 'Switch on') : 'Use', k: 'F', fn: (x) => { x.activate(); x.releaseActivate(); return e.kind === 'turret'; } });
+    }
+    if (canAnchor(e)) L.push({ t: anchored ? 'Unanchor' : 'Anchor', k: 'Z', on: anchored, fn: (x) => { setAnchored(x, !isAnchored(x)); Sound.play('click', 0.6); return true; } });
+    if (e.kind === 'item' && !e.def.spawn) {
+      L.push({ t: 'Flip', fn: (x) => { flipItem(x); } });
+      L.push({ t: 'Straighten', fn: (x) => { const b = x.body; b.setTransform(b.getPosition(), x.sy < 0 ? Math.PI : 0); b.setAngularVelocity(0); b.setAwake(true); return true; } });
+    }
+    if ((e.kind === 'item' && !e.def.spawn) || e.kind === 'dummy') L.push({ t: 'Duplicate', fn: (x) => { duplicateEnt(x); } });
+    if (e.kind === 'dummy' || e.kind === 'item') {
+      if (burning) L.push({ t: 'Extinguish', fn: (x) => { extinguish(x); } });
+      else if (e.kind === 'dummy' || e.bodies.some((b) => { const m = MAT[b.getUserData().mat]; return m && m.flammable; })) L.push({ t: 'Ignite', fn: (x) => { Combat.ignite(x.kind === 'dummy' ? x.parts.chest.body : x.body, 8); Sound.play('fire', 0.5); } });
+    }
+    L.push({ t: 'Delete', k: 'X', danger: true, fn: (x) => { if (G.vehicle === x) G.vehicle = null; Input.sel.delete(x); x.remove(); Sound.play('click', 0.5); } });
+    return L;
+  },
+  open(e, sx, sy) {
+    this.ent = e; this.sx = sx; this.sy = sy;
+    this.render();
+  },
+  render() {
+    const e = this.ent, el = this.el;
+    this.items = this.entries(e);
+    const tag = isAnchored(e) ? '<span class="tag">Anchored</span>' : '';
+    el.innerHTML = `<header><b>${e.name}</b>${tag}</header>` + this.items.map((it, i) =>
+      `<button type="button" role="menuitem" data-i="${i}"${it.danger ? ' class="danger"' : ''}${it.on != null ? ` aria-pressed="${it.on}"` : ''}><span>${it.t}</span>${it.k ? `<kbd>${it.k}</kbd>` : ''}</button>`).join('');
+    el.hidden = false;
+    const st = R.cv.getBoundingClientRect(), W = el.offsetWidth, H = el.offsetHeight;
+    el.style.left = clamp(this.sx + 4, 6, st.width - W - 6) + 'px';
+    el.style.top = clamp(this.sy + 4, 6, st.height - H - 6) + 'px';
+  },
+  close() { if (!this.ent && this.el.hidden) return; this.ent = null; this.el.hidden = true; },
+  frame() { if (this.ent && this.ent.dead) this.close(); },
+};
+
+function drawAnchorGlyph(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, -s);
+  ctx.fillStyle = 'rgba(8,12,18,0.78)'; ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#7cc4ff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, -5, 1.7, 0, TAU);
+  ctx.moveTo(0, -3.3); ctx.lineTo(0, 5.4); ctx.moveTo(-3, -1.2); ctx.lineTo(3, -1.2);
+  ctx.moveTo(-4.6, 2.4); ctx.arc(0, 1.2, 4.6, Math.PI * 0.97, Math.PI * 0.03, true);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* mirror an item: same place, facing the other way */
+function flipItem(e) {
+  const b = e.body, p = b.getPosition(), A = b.getAngle(), v = b.getLinearVelocity(), w = b.getAngularVelocity();
+  const nsy = -e.sy, flip = nsy < 0;
+  const anchored = isAnchored(e), held = Input.drag && Input.drag.ent === e;
+  if (held) Input.endDrag();
+  e.remove();
+  const n = new Item(e.def, p.x, p.y, flip, Math.PI - A - (flip ? Math.PI : 0));
+  if (anchored && !e.def.static) setAnchored(n, true);
+  else if (!anchored && e.def.static) setAnchored(n, false);
+  if (!isAnchored(n)) { n.body.setLinearVelocity(v); n.body.setAngularVelocity(-w); }
+  Sound.play('click', 0.5);
+  return n;
+}
+function duplicateEnt(e) {
+  if (e.kind === 'dummy') {
+    const c = e.parts.chest.body.getPosition();
+    new Dummy(c.x + 0.7, Math.max(0, c.y - 1.37), e.f || 1);
+  } else {
+    const b = e.body, p = b.getPosition();
+    const bb = e.def.bb || fixBounds(e.def.fix);
+    const n = new Item(e.def, p.x + Math.max(0.3, (bb[2] - bb[0]) + 0.1), p.y + 0.05, e.sy < 0, b.getAngle() - (e.sy < 0 ? Math.PI : 0));
+    if (isAnchored(e) !== isAnchored(n)) setAnchored(n, isAnchored(e));
+  }
+  Sound.play('spawn', 0.5);
+}
+function extinguish(e) {
+  if (e.kind === 'dummy') { for (const p of e.partList) if (p.burning > 0) { p.burning = 0; p.burnOutT = G.time; } }
+  else for (const b of e.bodies) { const ud = b.getUserData(); if (ud.burning > 0) { ud.burning = 0; Combat.burning.delete(b); } }
+  smoke(e.body.getPosition().x, e.body.getPosition().y, 6, 0.15, 'rgba(170,170,180,', 1.2);
+  Sound.play('fire', 0.2);
+}
+
 /* ------------------------------------------------------------ HTML UI */
 const ICONS = {
   drag: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 1 1 3 0V12m0-1a1.5 1.5 0 1 1 3 0v1m0 0a1.5 1.5 0 1 1 3 0v3.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L5 15.6a1.6 1.6 0 0 1 2.6-1.8L8 14.5"/>',
@@ -7512,6 +7903,8 @@ const UI = {
       if (a.dataset.act === 'delete') d.remove();
       if (a.dataset.act === 'ignite') Combat.ignite(d.parts.chest.body, 8);
     });
+    Menu.init();
+    this.el.toast = document.getElementById('toast');
     this.setCat('people');
     this.setTool('drag');
     this.renderInspector(true);
@@ -7584,7 +7977,15 @@ const UI = {
     const s = q('sound'); s.innerHTML = svg(Sound.enabled ? 'sound' : 'mute'); s.classList.toggle('on', !Sound.enabled);
   },
 
+  toast(msg) {
+    const t = this.el.toast;
+    if (!t) return;
+    t.textContent = msg; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+    clearTimeout(this.toastT);
+    this.toastT = setTimeout(() => { t.hidden = true; }, 1600);
+  },
   frame(dt) {
+    Menu.frame();
     this.updateHint();
     this.inspT -= dt;
     if (this.inspT <= 0) { this.inspT = 0.15; this.renderInspector(); }
@@ -7608,7 +8009,8 @@ const UI = {
     else if (Input.weldStart) h = `Click a second object to weld it on · ${k('Esc')} cancel`;
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;
-      h = e.kind === 'tank' ? `<b>${e.name}</b> · ${e.statusText} · right-click to drive` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText} · right-click to inspect` : `<b>${e.name}</b>${e.activatable ? ' · right-click or ' + k('Space') + ' to use' : ''}`;
+      const anc = isAnchored(e) ? ' · anchored' : '';
+      h = e.kind === 'tank' ? `<b>${e.name}</b> · ${e.statusText}${anc} · right-click for options` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText}${anc} · right-click for options` : `<b>${e.name}</b>${anc}${e.activatable ? ' · ' + k('F') + ' to use' : ''} · right-click for options · ${k('Z')} ${isAnchored(e) ? 'unanchor' : 'anchor'}`;
     } else h = TOOLS.find((t) => t.id === Input.tool).hint + (this.coarse ? ' · Pinch to zoom' : ` · Right-drag to pan · Wheel to zoom`);
     if (this.armed && !Input.placing && !Input.drag && !this.coarse) h += ` · ${k('R')} spawn ${this.armed.name}`;
     if (h !== this.lastHint) { this.el.hint.innerHTML = h; this.lastHint = h; }

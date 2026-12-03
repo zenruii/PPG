@@ -621,7 +621,7 @@ defItem({
 });
 
 /* energy blades: virtual blade sampled every step */
-function bladeCut(it, segs, mode, dt) {
+function bladeCut(it, segs, mode, dt, drag = 0) {
   const b = it.body;
   const touched = new Map();
   for (const s of segs) {
@@ -649,9 +649,18 @@ function bladeCut(it, segs, mode, dt) {
         else { touched.set(ob, last.p); }
       } else {
         if (!last || G.time - last.t > 0.07) {
-          ud.ent.cutHit(ud.part, p, dir, 6 + sp * 0.8, {});
-          bloodSpray(p.x, p.y, rand(-1, 1), 1, 6, 3, 1.2);
+          ud.ent.cutHit(ud.part, p, dir, 5 + sp * 0.7, { saw: true });
+          // chewed flesh flies off the chain in the direction it runs
+          const f = it.fwd(), side = Math.random() < 0.5 ? 1 : -1;
+          bloodSpray(p.x, p.y, f.x * 0.6 - f.y * side, f.y * 0.6 + f.x * side, 9, 4.2, 0.7, 1.2);
+          if (Math.random() < 0.35) gore(p.x, p.y, f.x, f.y, 1);
         } else touched.set(ob, last.p);
+        // flesh drags on a running chain: the saw grinds through instead of sliding freely
+        if (drag && ob.isDynamic()) {
+          const k = drag * dt;
+          b.applyLinearImpulse(v2(-rv.x * k, -rv.y * k), p, true);
+          ob.applyLinearImpulse(v2(rv.x * k * 0.6, rv.y * k * 0.6), p, true);
+        }
       }
       if (!last) Sound.play(mode === 'energy' ? 'energy_hit' : 'slice', 0.8);
     } else if (!ud.isGround) {
@@ -730,13 +739,13 @@ energyBlade('saber', 'Laser Sword', 'A humming beam of red light. Activate to ig
 
 defItem({
   id: 'chainsaw', name: 'Chainsaw', desc: 'Activate to rev. Rips through anything soft.', cat: 'melee', mat: 'plastic', mass: 6, bullet: true,
-  fix: [{ box: [0.18, 0.11, -0.06, 0.02] }, { box: [0.36, 0.04, 0.46, 0.0], mat: 'metal' }],
+  fix: [{ box: [0.18, 0.11, -0.06, 0.02] }, { box: [0.36, 0.04, 0.46, 0.0], mat: 'metal', ud: { saw: true } }],
   init(it) { it.st.on = false; it.st.chain = 0; },
   activate(it) { it.st.on = !it.st.on; Sound.play(it.st.on ? 'energy_on' : 'energy_off', 0.5); if (it.st.on && !it.hum) it.hum = Sound.hum(48, 0.07); if (!it.st.on && it.hum) { it.hum.stop(); it.hum = null; } },
   update(it, dt) {
     if (!it.st.on) { it.st.inside = null; return; }
     it.st.chain += dt * 8;
-    bladeCut(it, [[0.12, 0.045, 0.82, 0.045], [0.12, -0.045, 0.82, -0.045], [0.84, 0.03, 0.84, -0.03]], 'saw', dt);
+    bladeCut(it, [[0.12, 0.045, 0.82, 0.045], [0.12, 0, 0.84, 0], [0.12, -0.045, 0.82, -0.045], [0.84, 0.03, 0.84, -0.03]], 'saw', dt, 110);
     it.body.applyForceToCenter(v2(rand(-15, 15), rand(-15, 15)), true);
     if (it.st.inside && it.st.inside.size && it.hum) it.hum.set(38, 0.1); else if (it.hum) it.hum.set(52, 0.06);
   },

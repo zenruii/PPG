@@ -73,7 +73,28 @@ const Combat = (() => {
     const ax = b.getWorldVector(v2(d.ax != null ? d.ax : 1, (d.ay || 0) * (ud.sy || 1)));
     const along = rv.x * ax.x + rv.y * ax.y;
     const held = typeof Input !== 'undefined' && Input.isHeld(b);
-    return along > (d.thr || 4) * (held ? 0.45 : 1) && along / sp > 0.55;
+    return along > (d.thr || 4) * (held ? 0.32 : 1) && along / sp > (held ? 0.4 : 0.5);
+  }
+
+  /* blade edges: a swing that lands edge-first bites in. Returns the bite axis and speed, or null. */
+  function edgeBite(fx, ofx, rv) {
+    const d = fx.getUserData();
+    if (!d || d.sharp !== 'edge' || ofx.isSensor()) return null;
+    const b = fx.getBody(), ud = b.getUserData();
+    let nrm = b.getWorldVector(v2(d.nx || 0, (d.ny || 1) * (ud.sy || 1)));
+    let into = rv.x * nrm.x + rv.y * nrm.y;
+    if (d.both && into < 0) { into = -into; nrm = v2(-nrm.x, -nrm.y); }
+    const held = typeof Input !== 'undefined' && Input.isHeld(b);
+    const thr = (d.thr || 4.5) * (held ? 0.55 : 1);
+    return into > thr ? { nrm, into, thr, held } : null;
+  }
+  /* would this edge contact cut in? Then pre-solve lets the blade sink instead of bouncing off */
+  function edgeWouldCut(fx, ofx, p, rv) {
+    const ob = ofx.getBody(), oud = ob.getUserData();
+    if (!oud || !oud.part || oud.part.body._dead) return false;
+    const ud = fx.getBody().getUserData();
+    if (ud.impales && ud.impales.some((i) => i.tb === ob)) return true;
+    return !!edgeBite(fx, ofx, rv);
   }
 
   function sharpHit(fx, ofx, p, rv) {
@@ -88,7 +109,7 @@ const Combat = (() => {
       const ax = b.getWorldVector(v2(d.ax != null ? d.ax : 1, (d.ay || 0) * (ud.sy || 1)));
       const along = rv.x * ax.x + rv.y * ax.y;
       const held = typeof Input !== 'undefined' && Input.isHeld(b);
-      if (along > (d.thr || 4) * (held ? 0.45 : 1) && along / sp > 0.55) {
+      if (along > (d.thr || 4) * (held ? 0.32 : 1) && along / sp > (held ? 0.4 : 0.5)) {
         if (oud.part) {
           const dm = (along - 2) * (d.stab || 4) * massF * 0.6;
           oud.ent.stabHit(oud.part, p, ax, dm);
@@ -101,20 +122,24 @@ const Combat = (() => {
         if (d.depth && canImpale(ob)) impale(b, ob, p, ax, d);
       }
     } else if (d.sharp === 'edge') {
-      const nrm = b.getWorldVector(v2(d.nx || 0, (d.ny || 1) * (ud.sy || 1)));
-      let into = rv.x * nrm.x + rv.y * nrm.y;
-      if (d.both) into = Math.abs(into);
-      if (into > (d.thr || 4.5)) {
+      const bite = edgeBite(fx, ofx, rv);
+      if (bite) {
+        const { nrm, into, thr, held } = bite;
         if (oud.part) {
-          const dm = (into - 2.6) * (d.cut || 3) * massF;
+          if (ud.impales && ud.impales.some((i) => i.tb === ob)) return;
+          // swings are scored on how hard the edge lands and the weight behind it
+          const dm = Math.max(2, into - thr * 0.45) * (d.cut || 3) * massF * (held ? 1.35 : 1);
           const dir = v2(rv.x / sp, rv.y / sp);
-          oud.ent.cutHit(oud.part, p, dir, dm, {});
+          const severed = oud.ent.cutHit(oud.part, p, dir, dm, {});
           addStain(b, p.x, p.y, 0.035, pick(BLOOD));
-          if (dm > 7) noCollide(b, ob, 0.12);
+          // a solid hit that does not go clean through sticks in the wound
+          if (!severed && !oud.part.body._dead && into > thr * 1.12 && d.lodge !== false && lodgeEdge(b, ob, p, nrm, d, massF)) return;
+          noCollide(b, ob, 0.15);
         } else if (oud.mat === 'wood') {
           Sound.play('wood', 0.6);
           impactFx('wood', p.x, p.y, -nrm.x, -nrm.y, 1);
           if (oud.onShot) oud.onShot(ob, p, into * 3 * massF, {});
+          if (into > thr * 1.4 && d.lodge !== false && !ob.isStatic()) lodgeEdge(b, ob, p, nrm, d, massF);
         } else if (oud.mat === 'metal' || oud.mat === 'stone') {
           sparks(p.x, p.y, -nrm.x, -nrm.y, 5);
         }
@@ -143,6 +168,22 @@ const Combat = (() => {
     }
     wud.impales.push(rec);
     impales.push(rec);
+  }
+  /* an edge that bites in: the blade can keep sinking along the cut (pushing it through a limb
+     severs it) or be pulled back out the way it came */
+  function lodgeEdge(wb, tb, p, nrm, d, massF) {
+    const u = tb.getUserData();
+    // a stuck blade only goes further with a real shove: thick parts grip harder
+    const part = u.part;
+    const grip = !part ? 3000 : part.kind === 'torso' ? 5200 : part.n === 'head' ? 3800 : part.kind === 'leg' ? 3000 : 2400;
+    const ld = { edge: true, depth: 0.6, friction: grip * (d.lodgeGrip || 1), breakF: d.breakF || 9000 };
+    const n0 = (wb.getUserData().impales || []).length;
+    impale(wb, tb, p, nrm, ld);
+    const rec = (wb.getUserData().impales || [])[n0];
+    if (!rec) return false;
+    rec.edgeAx = wb.getLocalVector(nrm);
+    Sound.play(u.part ? 'stab' : 'wood', 0.7);
+    return true;
   }
   function a0(r) { return r.j.getAnchorA(); }
   function ax0(r) { return r.wb.getWorldVector(v2(1, 0)); }
@@ -404,6 +445,31 @@ const Combat = (() => {
       if (r.j._dead || r.wb._dead || r.tb._dead) { impales.splice(i, 1); const wud = r.wb.getUserData(); if (wud && wud.impales) wud.impales = wud.impales.filter((q) => q !== r); continue; }
       const t = r.j.getJointTranslation();
       if (!r.d.barbed && t < -0.035 && G.time - r.t > 0.05) { unimpale(r, false); continue; }
+      if (r.d.edge) {
+        if (t > r.depth + 0.01) {
+          // the edge is being pushed further through
+          const dd = t - r.depth;
+          r.depth = t;
+          if (r.part) {
+            const dm = r.part.dummy || r.tb.getUserData().ent;
+            dm.hurt(r.part, dd * 70, 'cut');
+            if (r.w) r.w.bleed = Math.min(r.w.bleed + dd * 8, 6);
+            const ax = r.wb.getWorldVector(r.edgeAx), a = r.j.getAnchorA();
+            if (Math.random() < dd * 40) bloodSpray(a.x, a.y, -ax.x, -ax.y, 3, 1.6, 0.8);
+            const sv = r.part.d.sever;
+            if (sv && r.part.n !== 'chest' && t > r.thick * (r.part.n === 'abdomen' ? 0.9 : 0.72)) {
+              unimpale(r, false);
+              const pp = r.part;
+              dm.sever(pp);
+              if (pp.wounds.length) bloodSpray(a.x + ax.x * t, a.y + ax.y * t, ax.x, ax.y, 14, 3, 0.6, 1.2);
+              continue;
+            }
+          } else if (r.tb.getUserData().onShot && Math.random() < dd * 30) r.tb.getUserData().onShot(r.tb, r.j.getAnchorA(), 20, {});
+        }
+        const F = r.j.getReactionForce(1 / DT);
+        if (Math.hypot(F.x, F.y) > r.d.breakF) unimpale(r, true);
+        continue;
+      }
       if (t > r.depth + 0.015) {
         // the blade is being driven deeper: tissue damage scales with distance travelled
         const dd = t - r.depth;
@@ -439,6 +505,6 @@ const Combat = (() => {
 
   function reset() { impales.length = 0; projectiles.length = 0; firePools.length = 0; burning.clear(); G.lights.length = 0; }
 
-  return { addHole, tipWouldImpale, update, onImpact, handleContact, fireBullet, fireBeam, explode, ignite, addFirePool, addProjectile, impale, releaseAll, reset,
+  return { addHole, tipWouldImpale, edgeWouldCut, update, onImpact, handleContact, fireBullet, fireBeam, explode, ignite, addFirePool, addProjectile, impale, releaseAll, reset,
     get projectiles() { return projectiles; }, get firePools() { return firePools; }, get impales() { return impales; }, burning };
 })();

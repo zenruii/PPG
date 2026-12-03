@@ -241,6 +241,14 @@ class Dummy extends Entity {
           w.acc += b * dt * 9;
           while (w.acc > 1) { w.acc -= 1; this.emitBlood(p, w, pump); }
         }
+        // a fresh stump spurts in time with the heart for a few seconds, even just after death
+        if (w.gush > 0 && this.frozen <= 0) {
+          w.gush -= dt;
+          const k = w.gush / w.gushMax;
+          const gp = (0.4 + 0.8 * beat) * (0.3 + 0.7 * k);
+          w.gacc = (w.gacc || 0) + dt * 60 * gp;
+          while (w.gacc > 1) { w.gacc -= 1; this.emitBlood(p, w, 0.7 + gp, true); }
+        }
         w.bleed *= Math.exp(-dt / w.clot);
       }
       if (p.burning > 0) this.burnTick(p, dt);
@@ -285,15 +293,20 @@ class Dummy extends Entity {
     }
   }
 
-  emitBlood(p, w, pump) {
+  emitBlood(p, w, pump, gush) {
     const b = p.body;
     const wp = b.getWorldPoint(v2(w.lx, w.ly));
     const n = b.getWorldVector(v2(w.nx, w.ny));
-    const v = b.getLinearVelocity();
-    const arterial = w.bleed > 1.6;
-    const sp = arterial ? rand(1.0, 3.0) * pump + 0.3 : rand(0.1, 0.6);
-    addP({ type: 'blood', x: wp.x + n.x * 0.01, y: wp.y + n.y * 0.01, vx: v.x + n.x * sp + rand(-0.2, 0.2), vy: v.y + n.y * sp + rand(-0.2, 0.2),
-      life: 2.5, size: rand(0.012, arterial ? 0.028 : 0.02), color: pick(BLOOD) });
+    const v = b.getLinearVelocityFromWorldPoint(wp);
+    const arterial = gush || w.bleed > 1.6;
+    const sp = gush ? rand(1.6, 2.6) * pump : arterial ? rand(1.0, 3.0) * pump + 0.3 : rand(0.1, 0.6);
+    const j = gush ? 0.12 : 0.2;
+    const q = addP({ type: 'blood', x: wp.x + n.x * 0.01, y: wp.y + n.y * 0.01, vx: v.x + n.x * sp + rand(-j, j), vy: v.y + n.y * sp + rand(-j, j),
+      life: 2.5, size: gush ? rand(0.018, 0.032) : rand(0.012, arterial ? 0.028 : 0.02), color: pick(BLOOD), src: b });
+    // consecutive drops from one wound are drawn as a connected stream
+    const last = w.lastP;
+    if (last && !last.dead && last.life > 0 && G.time - w.lastT < (gush ? 0.08 : 0.16)) q.link = last;
+    w.lastP = q; w.lastT = G.time;
   }
 
   burnTick(p, dt) {
@@ -845,12 +858,18 @@ class Dummy extends Entity {
     const w2 = this.addWound(p, a, nCh, r, bleed * 0.5, 'stump');
     if (w1) { w1.cut = !!o.cauterize; w1.ice = !!o.ice; w1.clot = 120; }
     if (w2) { w2.cut = !!o.cauterize; w2.ice = !!o.ice; w2.clot = 30; }
+    if (!o.ice && !o.cauterize) {
+      if (w1) w1.gush = w1.gushMax = p.n === 'head' ? 5 : p.kind === 'leg' || p.n === 'abdomen' ? 4.5 : 3.5;
+      if (w2) w2.gush = w2.gushMax = 1.4;
+      gore(a.x, a.y, nPar.x, nPar.y, p.n === 'abdomen' ? 7 : 4, 2.6);
+    }
     if (o.ice) {
       debrisBurst(a.x, a.y, nPar.x, nPar.y, 22, 'rgba(200,235,255,0.9)', 3.5, 0.035);
       Sound.play('glass', 0.9);
     } else if (!o.cauterize) {
-      bloodSpray(a.x, a.y, nPar.x, nPar.y, 22, 3.5, 0.7, 1.3);
-      bloodSpray(a.x, a.y, nCh.x, nCh.y, 12, 2.5, 0.8, 1.2);
+      bloodSpray(a.x, a.y, nPar.x, nPar.y, 30, 3.8, 0.6, 1.4);
+      bloodSpray(a.x, a.y, nCh.x, nCh.y, 16, 2.6, 0.8, 1.2);
+      bloodSpray(a.x, a.y, 0, 1, 10, 1.4, 1.4, 0.8);
     } else {
       smoke(a.x, a.y, 4, 0.08, 'rgba(60,60,70,', 1);
     }
@@ -926,7 +945,9 @@ class Dummy extends Entity {
     const sv = target.d.sever;
     if (sv && target.n !== 'chest') {
       target.cutAcc = (target.cutAcc || 0) * 0.5 + dmg;
-      if (dmg > sv * rand(0.85, 1.25) || (o.energy && target.cutAcc > sv)) severed = this.sever(target, { cauterize: o.energy });
+      // a saw chews through over a fraction of a second
+      if (o.saw) target.sawAcc = (target.sawAcc || 0) * (G.time - (target.sawT || 0) > 0.6 ? 0 : 0.94) + dmg, target.sawT = G.time;
+      if (dmg > sv * rand(0.85, 1.25) || (o.energy && target.cutAcc > sv) || (o.saw && target.sawAcc > sv * 1.15)) severed = this.sever(target, { cauterize: o.energy });
     }
     if (!severed) {
       if (dmg > 22 && (p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.35) this.breakBone(p, 0.8);

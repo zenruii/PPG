@@ -279,11 +279,28 @@ function drawParticles(ctx) {
     switch (p.type) {
       case 'blood': {
         ctx.fillStyle = p.color;
+        const L = p.link;
+        if (L && !L.dead && L.life > 0) {
+          const dx = L.x - p.x, dy = L.y - p.y;
+          if (dx * dx + dy * dy < 0.03) {
+            ctx.strokeStyle = p.color; ctx.lineWidth = (p.size + L.size) * 1.05; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(L.x, L.y); ctx.stroke(); ctx.lineCap = 'butt';
+            break;
+          }
+        }
         const sp = Math.hypot(p.vx, p.vy);
         if (sp > 2.5) {
           ctx.strokeStyle = p.color; ctx.lineWidth = p.size * 1.4; ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.012, p.y - p.vy * 0.012); ctx.stroke(); ctx.lineCap = 'butt';
         } else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill(); }
+        break;
+      }
+      case 'drip': {
+        // a bead with a short tail where it has been
+        const r = p.size * (0.7 + 0.3 * Math.min(1, p.vol));
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.9, r * 0.6, 0, TAU); ctx.fill();
         break;
       }
       case 'debris':

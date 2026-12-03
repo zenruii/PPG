@@ -272,14 +272,16 @@ const Input = {
     }
     if (e.button === 1) { this.pan = { x: p.x, y: p.y, cx: Cam.tx, cy: Cam.ty }; e.preventDefault(); return; }
     if (e.button === 2) {
+      Menu.close();
       if (this.placing) { UI.setPlacing(null); return; }
       if (this.ropeStart) { this.ropeStart = null; return; }
       if (this.weldStart) { this.weldStart = null; return; }
+      // right-click opens the object menu (on release, so right-drag still pans)
       const hit = this.pick(this.wx, this.wy);
       this.rmb = { x: p.x, y: p.y, moved: false, cx: Cam.tx, cy: Cam.ty, hit };
-      if (hit) this.activateEnt(hit.ent);
       return;
     }
+    Menu.close();
     if (e.button !== 0) return;
     if (this.placing) {
       this.spawnPlacing(this.wx, this.wy);
@@ -316,7 +318,7 @@ const Input = {
       this.box.x1 = this.wx; this.box.y1 = this.wy;
       if (Math.abs(p.x - this.box.sx) + Math.abs(p.y - this.box.sy) > 6) this.box.moved = true;
     }
-    const pan = this.pan || (this.rmb && !this.rmb.hit ? this.rmb : null);
+    const pan = this.pan || this.rmb;
     if (pan) {
       if (Math.abs(p.x - pan.x) + Math.abs(p.y - pan.y) > 4) pan.moved = true;
       Cam.tx = pan.cx - (p.x - pan.x) / Cam.z;
@@ -328,8 +330,9 @@ const Input = {
     this.pointers.delete(e.pointerId);
     if (this.pinch) { if (this.pointers.size < 2) this.pinch = null; return; }
     if (e.button === 2 || (e.pointerType !== 'mouse' && this.rmb)) {
-      if (this.holdEnt) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
+      const r = this.rmb;
       this.rmb = null;
+      if (r && !r.moved && r.hit && !r.hit.ent.dead && r.hit.ent.kind !== 'structure') Menu.open(r.hit.ent, r.x, r.y);
     }
     if (this.box && (e.button === 0 || e.pointerType !== 'mouse')) {
       const bx = this.box; this.box = null;
@@ -373,9 +376,15 @@ const Input = {
         break;
       }
       case 'KeyR': this.spawnArmed(); break;
+      case 'KeyZ': {
+        // anchor / free whatever is under the cursor (or held)
+        const t = this.drag ? this.drag.ent : this.hoverEnt;
+        if (canAnchor(t)) { setAnchored(t, !isAnchored(t)); Sound.play('click', 0.6); UI.toast(`${t.name} ${isAnchored(t) ? 'anchored' : 'freed'}`); }
+        break;
+      }
       case 'KeyQ': if (this.placing) this.placeAng += 0.26; break;
       case 'KeyE': if (this.placing) this.placeAng -= 0.26; break;
-      case 'Escape': if (this.box || this.sel.size) { this.box = null; this.sel.clear(); } else if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
+      case 'Escape': if (Menu.ent) Menu.close(); else if (this.box || this.sel.size) { this.box = null; this.sel.clear(); } else if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
       case 'KeyP': UI.togglePause(); break;
       case 'KeyT': UI.toggleSlow(); break;
       case 'KeyG': {
@@ -423,6 +432,13 @@ const Input = {
   },
 
   drawOverlay(ctx) {
+    // anchor markers: always on things you anchored, on hover for props that start out fixed
+    for (const e of G.entities) {
+      if (e.dead || !ANCHOR_KINDS.includes(e.kind) || !isAnchored(e)) continue;
+      if (!e.anchoredByUser && e.kind !== 'dummy' && e !== this.hoverEnt && e !== Menu.ent) continue;
+      const c = e.kind === 'dummy' ? e.parts.chest.body.getPosition() : e.body.getWorldCenter();
+      drawAnchorGlyph(ctx, c.x, c.y, 1 / Cam.z);
+    }
     // hover outline
     const h = this.hoverEnt;
     if (h && !h.dead && h.kind !== 'dummy' && !this.placing) {
@@ -510,6 +526,111 @@ const Input = {
   },
 };
 
+/* ------------------------------------------------------------ right-click object menu */
+const Menu = {
+  el: null, ent: null,
+  init() {
+    this.el = document.getElementById('ctx');
+    this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.el.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-i]');
+      if (!b || !this.ent || this.ent.dead) { this.close(); return; }
+      const it = this.items[+b.dataset.i];
+      Sound.init();
+      const keep = it.fn(this.ent);
+      if (keep && !this.ent.dead) this.render(); else this.close();
+    });
+  },
+  entries(e) {
+    const L = [];
+    const anchored = isAnchored(e);
+    const burning = e.kind === 'dummy' ? e.partList.some((p) => p.burning > 0) : e.bodies.some((b) => !b._dead && b.getUserData().burning > 0);
+    if (e.kind === 'dummy') {
+      L.push({ t: G.selected === e ? 'Hide stats' : 'Inspect', fn: (d) => { G.selected = G.selected === d ? null : d; } });
+      L.push({ t: 'Heal', fn: (d) => { d.heal(); Sound.play('heal', 0.5); } });
+    } else if (e.kind === 'tank') {
+      L.push({ t: G.vehicle === e ? 'Get out' : 'Drive', fn: (t) => { G.vehicle = G.vehicle === t ? null : t; } });
+      L.push({ t: 'Fire main gun', k: 'F', fn: (t) => { t.fire(); return true; } });
+    } else if (e.activatable) {
+      L.push({ t: e.kind === 'turret' ? (e.active ? 'Switch off' : 'Switch on') : 'Use', k: 'F', fn: (x) => { x.activate(); x.releaseActivate(); return e.kind === 'turret'; } });
+    }
+    if (canAnchor(e)) L.push({ t: anchored ? 'Unanchor' : 'Anchor', k: 'Z', on: anchored, fn: (x) => { setAnchored(x, !isAnchored(x)); Sound.play('click', 0.6); return true; } });
+    if (e.kind === 'item' && !e.def.spawn) {
+      L.push({ t: 'Flip', fn: (x) => { flipItem(x); } });
+      L.push({ t: 'Straighten', fn: (x) => { const b = x.body; b.setTransform(b.getPosition(), x.sy < 0 ? Math.PI : 0); b.setAngularVelocity(0); b.setAwake(true); return true; } });
+    }
+    if ((e.kind === 'item' && !e.def.spawn) || e.kind === 'dummy') L.push({ t: 'Duplicate', fn: (x) => { duplicateEnt(x); } });
+    if (e.kind === 'dummy' || e.kind === 'item') {
+      if (burning) L.push({ t: 'Extinguish', fn: (x) => { extinguish(x); } });
+      else if (e.kind === 'dummy' || e.bodies.some((b) => { const m = MAT[b.getUserData().mat]; return m && m.flammable; })) L.push({ t: 'Ignite', fn: (x) => { Combat.ignite(x.kind === 'dummy' ? x.parts.chest.body : x.body, 8); Sound.play('fire', 0.5); } });
+    }
+    L.push({ t: 'Delete', k: 'X', danger: true, fn: (x) => { if (G.vehicle === x) G.vehicle = null; Input.sel.delete(x); x.remove(); Sound.play('click', 0.5); } });
+    return L;
+  },
+  open(e, sx, sy) {
+    this.ent = e; this.sx = sx; this.sy = sy;
+    this.render();
+  },
+  render() {
+    const e = this.ent, el = this.el;
+    this.items = this.entries(e);
+    const tag = isAnchored(e) ? '<span class="tag">Anchored</span>' : '';
+    el.innerHTML = `<header><b>${e.name}</b>${tag}</header>` + this.items.map((it, i) =>
+      `<button type="button" role="menuitem" data-i="${i}"${it.danger ? ' class="danger"' : ''}${it.on != null ? ` aria-pressed="${it.on}"` : ''}><span>${it.t}</span>${it.k ? `<kbd>${it.k}</kbd>` : ''}</button>`).join('');
+    el.hidden = false;
+    const st = R.cv.getBoundingClientRect(), W = el.offsetWidth, H = el.offsetHeight;
+    el.style.left = clamp(this.sx + 4, 6, st.width - W - 6) + 'px';
+    el.style.top = clamp(this.sy + 4, 6, st.height - H - 6) + 'px';
+  },
+  close() { if (!this.ent && this.el.hidden) return; this.ent = null; this.el.hidden = true; },
+  frame() { if (this.ent && this.ent.dead) this.close(); },
+};
+
+function drawAnchorGlyph(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, -s);
+  ctx.fillStyle = 'rgba(8,12,18,0.78)'; ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#7cc4ff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, -5, 1.7, 0, TAU);
+  ctx.moveTo(0, -3.3); ctx.lineTo(0, 5.4); ctx.moveTo(-3, -1.2); ctx.lineTo(3, -1.2);
+  ctx.moveTo(-4.6, 2.4); ctx.arc(0, 1.2, 4.6, Math.PI * 0.97, Math.PI * 0.03, true);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* mirror an item: same place, facing the other way */
+function flipItem(e) {
+  const b = e.body, p = b.getPosition(), A = b.getAngle(), v = b.getLinearVelocity(), w = b.getAngularVelocity();
+  const nsy = -e.sy, flip = nsy < 0;
+  const anchored = isAnchored(e), held = Input.drag && Input.drag.ent === e;
+  if (held) Input.endDrag();
+  e.remove();
+  const n = new Item(e.def, p.x, p.y, flip, Math.PI - A - (flip ? Math.PI : 0));
+  if (anchored && !e.def.static) setAnchored(n, true);
+  else if (!anchored && e.def.static) setAnchored(n, false);
+  if (!isAnchored(n)) { n.body.setLinearVelocity(v); n.body.setAngularVelocity(-w); }
+  Sound.play('click', 0.5);
+  return n;
+}
+function duplicateEnt(e) {
+  if (e.kind === 'dummy') {
+    const c = e.parts.chest.body.getPosition();
+    new Dummy(c.x + 0.7, Math.max(0, c.y - 1.37), e.f || 1);
+  } else {
+    const b = e.body, p = b.getPosition();
+    const bb = e.def.bb || fixBounds(e.def.fix);
+    const n = new Item(e.def, p.x + Math.max(0.3, (bb[2] - bb[0]) + 0.1), p.y + 0.05, e.sy < 0, b.getAngle() - (e.sy < 0 ? Math.PI : 0));
+    if (isAnchored(e) !== isAnchored(n)) setAnchored(n, isAnchored(e));
+  }
+  Sound.play('spawn', 0.5);
+}
+function extinguish(e) {
+  if (e.kind === 'dummy') { for (const p of e.partList) if (p.burning > 0) { p.burning = 0; p.burnOutT = G.time; } }
+  else for (const b of e.bodies) { const ud = b.getUserData(); if (ud.burning > 0) { ud.burning = 0; Combat.burning.delete(b); } }
+  smoke(e.body.getPosition().x, e.body.getPosition().y, 6, 0.15, 'rgba(170,170,180,', 1.2);
+  Sound.play('fire', 0.2);
+}
+
 /* ------------------------------------------------------------ HTML UI */
 const ICONS = {
   drag: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 1 1 3 0V12m0-1a1.5 1.5 0 1 1 3 0v1m0 0a1.5 1.5 0 1 1 3 0v3.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L5 15.6a1.6 1.6 0 0 1 2.6-1.8L8 14.5"/>',
@@ -592,6 +713,8 @@ const UI = {
       if (a.dataset.act === 'delete') d.remove();
       if (a.dataset.act === 'ignite') Combat.ignite(d.parts.chest.body, 8);
     });
+    Menu.init();
+    this.el.toast = document.getElementById('toast');
     this.setCat('people');
     this.setTool('drag');
     this.renderInspector(true);
@@ -664,7 +787,15 @@ const UI = {
     const s = q('sound'); s.innerHTML = svg(Sound.enabled ? 'sound' : 'mute'); s.classList.toggle('on', !Sound.enabled);
   },
 
+  toast(msg) {
+    const t = this.el.toast;
+    if (!t) return;
+    t.textContent = msg; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+    clearTimeout(this.toastT);
+    this.toastT = setTimeout(() => { t.hidden = true; }, 1600);
+  },
   frame(dt) {
+    Menu.frame();
     this.updateHint();
     this.inspT -= dt;
     if (this.inspT <= 0) { this.inspT = 0.15; this.renderInspector(); }
@@ -688,7 +819,8 @@ const UI = {
     else if (Input.weldStart) h = `Click a second object to weld it on · ${k('Esc')} cancel`;
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;
-      h = e.kind === 'tank' ? `<b>${e.name}</b> · ${e.statusText} · right-click to drive` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText} · right-click to inspect` : `<b>${e.name}</b>${e.activatable ? ' · right-click or ' + k('Space') + ' to use' : ''}`;
+      const anc = isAnchored(e) ? ' · anchored' : '';
+      h = e.kind === 'tank' ? `<b>${e.name}</b> · ${e.statusText}${anc} · right-click for options` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText}${anc} · right-click for options` : `<b>${e.name}</b>${anc}${e.activatable ? ' · ' + k('F') + ' to use' : ''} · right-click for options · ${k('Z')} ${isAnchored(e) ? 'unanchor' : 'anchor'}`;
     } else h = TOOLS.find((t) => t.id === Input.tool).hint + (this.coarse ? ' · Pinch to zoom' : ` · Right-drag to pan · Wheel to zoom`);
     if (this.armed && !Input.placing && !Input.drag && !this.coarse) h += ` · ${k('R')} spawn ${this.armed.name}`;
     if (h !== this.lastHint) { this.el.hint.innerHTML = h; this.lastHint = h; }

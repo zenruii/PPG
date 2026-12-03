@@ -83,6 +83,18 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #hint { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); color: var(--mute); font-size: 12px; text-align: center; pointer-events: none; z-index: 3; text-wrap: balance; }
 #hint b { color: var(--fg); font: 600 12px var(--f-display); letter-spacing: 0.03em; margin-right: 4px; }
 
+/* right-click object menu */
+#ctx { position: absolute; z-index: 6; min-width: 176px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 10px 28px rgba(0,0,0,0.55); backdrop-filter: blur(6px); }
+#ctx header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 7px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+#ctx header b { font: 600 12px var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+#ctx .tag { font: 500 10px var(--f-mono); color: #7cc4ff; border: 1px solid rgba(124,196,255,0.4); border-radius: 4px; padding: 0 5px; }
+#ctx button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; font-size: 13px; }
+#ctx button:hover, #ctx button:focus-visible { background: var(--panel-2); }
+#ctx button[aria-pressed="true"] span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #7cc4ff; margin-right: 7px; vertical-align: middle; }
+#ctx button.danger { color: var(--bad); }
+#toast { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 6px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font: 500 12px var(--f-mono); z-index: 6; pointer-events: none; }
+#toast.show { animation: toastIn .16s ease-out; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -4px); } }
 /* inspector */
 #inspector { position: absolute; top: calc(62px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: 300px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; z-index: 4; display: flex; flex-direction: column; gap: 12px; }
 #inspector header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -174,6 +186,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
     </div>
     <section id="inspector" hidden aria-label="Dummy inspector"></section>
     <div id="hint" aria-live="polite"></div>
+    <div id="ctx" role="menu" hidden></div>
+    <div id="toast" role="status" hidden></div>
     <button id="use" type="button" hidden>Use</button>
     <div id="help" hidden>
       <div class="card" role="dialog" aria-label="Controls">
@@ -182,27 +196,28 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
         <div class="grid">
           <div class="row"><span>Grab &amp; throw</span><span>Left-drag</span></div>
           <div class="row"><span>Use held item (fire, toggle, pull pin)</span><span><kbd>Space</kbd> / <kbd>F</kbd></span></div>
-          <div class="row"><span>Use item under cursor</span><span>Right-click</span></div>
+          <div class="row"><span>Object menu (use, anchor, flip, duplicate…)</span><span>Right-click</span></div>
+          <div class="row"><span>Anchor / unanchor under cursor</span><span><kbd>Z</kbd></span></div>
           <div class="row"><span>Rotate held or placed item</span><span><kbd>Q</kbd> <kbd>E</kbd></span></div>
           <div class="row"><span>Pan camera</span><span>Right-drag, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
           <div class="row"><span>Zoom</span><span>Wheel / pinch</span></div>
           <div class="row"><span>Flip before placing</span><span><kbd>F</kbd></span></div>
           <div class="row"><span>Place several</span><span><kbd>Shift</kbd> + click</span></div>
-          <div class="row"><span>Show / hide a dummy's stats</span><span>Right-click it</span></div>
+          <div class="row"><span>Show / hide a dummy's stats</span><span>Right-click › Inspect</span></div>
           <div class="row"><span>Delete under cursor</span><span><kbd>X</kbd> / <kbd>Del</kbd></span></div>
           <div class="row"><span>Delete tool: drag a box, then delete all</span><span><kbd>Enter</kbd></span></div>
-          <div class="row"><span>Tools</span><span><kbd>1</kbd>–<kbd>7</kbd></span></div>
+          <div class="row"><span>Tools</span><span><kbd>1</kbd>–<kbd>8</kbd></span></div>
           <div class="row"><span>Pause</span><span><kbd>P</kbd></span></div>
           <div class="row"><span>Slow motion on / off</span><span><kbd>T</kbd></span></div>
           <div class="row"><span>Spawn a dummy at the cursor</span><span><kbd>G</kbd></span></div>
           <div class="row"><span>Spawn the last picked item again</span><span><kbd>R</kbd></span></div>
-          <div class="row"><span>Drive a tank</span><span>Right-click it, <kbd>A</kbd><kbd>D</kbd> drive</span></div>
+          <div class="row"><span>Drive a tank</span><span>Right-click › Drive, <kbd>A</kbd><kbd>D</kbd></span></div>
           <div class="row"><span>Aim / fire the tank gun</span><span><kbd>W</kbd><kbd>S</kbd> / <kbd>Space</kbd>, <kbd>Esc</kbd> get out</span></div>
           <div class="row"><span>Health overlay</span><span><kbd>L</kbd></span></div>
           <div class="row"><span>Light / dark background</span><span><kbd>B</kbd></span></div>
           <div class="row"><span>Clear blood &amp; debris</span><span><kbd>C</kbd></span></div>
         </div>
-        <div class="foot"><small>Automatic weapons fire while <kbd>Space</kbd> or the right button is held.</small><button id="help-close" type="button">Got it</button></div>
+        <div class="foot"><small>Automatic weapons fire while <kbd>Space</kbd> or <kbd>F</kbd> is held.</small><button id="help-close" type="button">Got it</button></div>
       </div>
     </div>
   </main>

@@ -225,7 +225,17 @@ defItem({
   },
 });
 
-/* harpoon gun: the harpoon stays tethered; hold Use to reel in */
+/* harpoon gun: the harpoon stays tethered. Use again winches it in on its own; once it is back,
+   the catch is let go and the gun reloads. */
+function harpoonHome(it) {
+  const h = it.st.harpoon;
+  if (h && !h.dead) { Combat.releaseAll(h.body); h.remove(); }
+  if (it.st.rope) killJoint(it.st.rope);
+  G.ropes = G.ropes.filter((q) => !q.j._dead);
+  it.st.rope = null; it.st.harpoon = null; it.st.reel = false;
+  it.st.loaded = true; it.st.reloadT = 0;
+  Sound.play('pump', 0.6);
+}
 defItem({
   id: 'harpoon', name: 'Harpoon', hidden: true, cat: 'guns', mat: 'metal', mass: 0.6, bullet: true, life: 120, noSheen: true,
   fix: [{ box: [0.32, 0.012, -0.05, 0] }, { poly: [[0.27, 0.025], [0.38, 0], [0.27, -0.025]], ud: { sharp: 'tip', stab: 7, thr: 2.5, depth: 0.32, friction: 900, breakF: 16000, barbed: true } }],
@@ -238,12 +248,12 @@ defItem({
   },
 });
 defItem({
-  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Press and hold Use again to reel the catch in.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
+  id: 'harpoongun', name: 'Harpoon Gun', desc: 'Fires a barbed harpoon on a cable. Use again to reel the catch in automatically; use once more to cut it loose.', cat: 'guns', mat: 'metal', mass: 4.2, bullet: true,
   fix: [{ box: [0.36, 0.035, 0.08, 0.04] }, { box: [0.03, 0.07, -0.08, -0.05] }, { box: [0.16, 0.04, -0.4, 0.02], mat: 'wood' }],
   init(it) { it.st.loaded = true; },
   activate(it) {
     if (it.st.loaded) {
-      it.st.loaded = false;
+      it.st.loaded = false; it.st.reel = false;
       const m = it.wp(0.46, 0.04), f = it.fwd(), v = it.body.getLinearVelocity();
       const h = new Item(ITEM.harpoon, m.x + f.x * 0.3, m.y + f.y * 0.3, false, Math.atan2(f.y, f.x));
       h.body.setLinearVelocity(v2(v.x + f.x * 42, v.y + f.y * 42));
@@ -252,29 +262,34 @@ defItem({
       it.st.harpoon = h;
       it.st.rope = makeRope(it.body, h.body, m, h.body.getWorldPoint(v2(-0.36, 0)), 14, false);
       Sound.play('crossbow', 1); Sound.play('rocket', 0.3);
-      it.st.firePress = true; // the press that fired must be released before reeling
       return;
     }
-    if (!it.st.firePress) it.st.reel = true;
+    if (!it.st.harpoon || it.st.harpoon.dead) return;
+    // second press: winch it home on its own. third press: let go of the catch and snap the harpoon back
+    if (!it.st.reel) { it.st.reel = true; Sound.play('pump', 0.4); }
+    else harpoonHome(it);
   },
-  hold(it) { if (!it.st.loaded && !it.st.firePress) it.st.reel = true; },
-  release(it) { it.st.reel = false; it.st.firePress = false; },
   update(it, dt) {
     const rope = it.st.rope;
     if (!it.st.loaded && (!rope || rope._dead || !it.st.harpoon || it.st.harpoon.dead)) {
-      it.st.rope = null; it.st.harpoon = null;
+      it.st.rope = null; it.st.harpoon = null; it.st.reel = false;
       if (!it.st.reloadT) it.st.reloadT = G.time + 1;
       if (G.time > it.st.reloadT) { it.st.loaded = true; it.st.reloadT = 0; Sound.play('pump', 0.5); }
       return;
     }
     if (it.st.reel && rope && !rope._dead) {
+      const h = it.st.harpoon;
       const a = rope.getAnchorA(), bq = rope.getAnchorB();
-      const taut = Math.min(rope.getMaxLength(), Math.hypot(a.x - bq.x, a.y - bq.y) + 0.05);
-      const L = Math.max(0.5, taut - dt * 3.5);
+      const d = Math.hypot(a.x - bq.x, a.y - bq.y);
+      // close enough: drop whatever is on the hook and reload
+      if (d < 0.85) { harpoonHome(it); return; }
+      const caught = (h.body.getUserData().impales || []).length > 0;
+      const taut = Math.min(rope.getMaxLength(), d + 0.05);
+      const L = Math.max(0.5, taut - dt * (caught ? 4.5 : 9));
       rope.setMaxLength(L);
       const r = G.ropes.find((q) => q.j === rope); if (r) r.len = L;
-      if (Math.random() < dt * 20) Sound.play('click', 0.15, 0.05);
-      if (L <= 0.55 && it.st.harpoon && !(it.st.harpoon.body.getUserData().impales || []).length) { it.st.harpoon.remove(); }
+      h.body.setAwake(true);
+      if (Math.random() < dt * 22) Sound.play('click', 0.15, 0.05);
     }
   },
   draw(ctx, it) {
