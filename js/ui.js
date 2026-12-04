@@ -391,7 +391,7 @@ const Input = {
       case 'KeyY': TimeStop.toggle(); break;
       case 'KeyG': {
         // spawn a dummy with its feet at the cursor (it drops if the cursor is in mid-air)
-        new Dummy(this.wx, Math.max(0, this.wy), this.placeFlip ? -1 : 1);
+        new Dummy(this.wx, Math.max(0, this.wy), this.placeFlip ? 1 : -1);
         Sound.play('spawn', 0.5);
         break;
       }

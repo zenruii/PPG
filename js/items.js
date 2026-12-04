@@ -1140,8 +1140,8 @@ defItem({ id: 'spikes', name: 'Spike Strip', desc: 'Fixed spikes. Drop dummies o
 
 /* ============================================================ PEOPLE */
 defItem({ id: 'dummy', name: 'Dummy', desc: 'A grey crash-test dummy. Feels pain, bleeds, breaks bones and tries to stand.', cat: 'people',
-  spawn: (x, y, f) => new Dummy(x, Math.max(0.0, y), f ? -1 : 1), bb: [-0.25, 0, 0.25, 1.8],
-  ghost(ctx, flip) { drawDummyIcon(ctx, flip ? -1 : 1); }, icon(ctx) { drawDummyIcon(ctx, 1); } });
+  spawn: (x, y, f) => new Dummy(x, Math.max(0.0, y), f ? 1 : -1), bb: [-0.25, 0, 0.25, 1.8],
+  ghost(ctx, flip) { drawDummyIcon(ctx, flip ? 1 : -1); }, icon(ctx) { drawDummyIcon(ctx, 1); } });
 function drawDummyIcon(ctx, f) {
   ctx.save(); ctx.scale(f, 1);
   const g = SKIN, r = 0.012;

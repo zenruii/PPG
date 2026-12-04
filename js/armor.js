@@ -84,7 +84,7 @@ function armorBullet(ent, p, h, dir, o, dmg) {
   const K = ARMOR_KIND[a.kind];
   if (threat <= a.r) {
     armorMark(a, lp, 0.008 + 0.003 * Math.sqrt(o.caliber || 1));
-    ent.armorStop(p, h.p, h.n, dmg, K);
+    ent.armorStop(p, h.p, h.n, dmg, K, threat);
     return { stop: true };
   }
   armorMark(a, lp, 0.006);
@@ -92,10 +92,11 @@ function armorBullet(ent, p, h, dir, o, dmg) {
   return { mul: clamp(1.4 - a.r / threat, 0.5, 1) };       // only just defeated: the round loses about half its punch
 }
 
-Dummy.prototype.armorStop = function (p, pt, n, dmg, K) {
+Dummy.prototype.armorStop = function (p, pt, n, dmg, K, threat = 0) {
   this.hurt(p, dmg * K.blunt, 'armor');
   if (dmg > 14) this.addBruise(p, pt, clamp(dmg / 90, 0.1, 0.6));
-  if (p.n === 'head' && dmg > 60) { this.koTimer = Math.max(this.koTimer, dmg / 30); this.log('Concussion'); }
+  // only a full-power rifle round ringing the helmet stuns; handgun-class rounds just sting
+  if (p.n === 'head' && threat > 3000) { this.koTimer = Math.max(this.koTimer, Math.min(2.5, threat / 2500)); this.log('Concussion'); }
   if (K.hard) { sparks(pt.x, pt.y, n.x, n.y, 7); Sound.play('metal', 0.5, 0.05); }
   else { smoke(pt.x, pt.y, 2, 0.03, 'rgba(120,108,84,', 0.4, n.x * 0.3, n.y * 0.3); Sound.play('flesh', 0.35); }
   this.log('Round stopped by ' + K.label + ' · ' + p.label);
@@ -391,6 +392,6 @@ for (const [id, kit, name, desc] of [
   ['dummy_heavy', 'heavy', 'Heavy Armor Dummy', 'Russian-style assault kit: titanium helmet with a slotted steel face shield, a high-collared assault vest, and armour on every limb, down to armoured gloves and boots. Only heavy rifles and explosives hurt it.'],
 ]) {
   defItem({ id, name, desc, cat: 'people', bb: [-0.25, 0, 0.25, 1.85],
-    spawn: (x, y, f) => { const d = new Dummy(x, Math.max(0.0, y), f ? -1 : 1); d.setArmor(kit); return d; },
-    ghost(ctx, flip) { drawArmoredIcon(ctx, flip ? -1 : 1, kit); }, icon(ctx) { drawArmoredIcon(ctx, 1, kit); } });
+    spawn: (x, y, f) => { const d = new Dummy(x, Math.max(0.0, y), f ? 1 : -1); d.setArmor(kit); return d; },
+    ghost(ctx, flip) { drawArmoredIcon(ctx, flip ? 1 : -1, kit); }, icon(ctx) { drawArmoredIcon(ctx, 1, kit); } });
 }
