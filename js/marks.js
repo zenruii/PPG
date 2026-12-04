@@ -231,18 +231,7 @@ Object.assign(Dummy.prototype, {
       for (let i = 1; i <= 4; i++) ctx.lineTo(-d.hw + i * d.hw * 0.5, fr.ly + (i % 2 ? -0.012 : 0.01));
       ctx.stroke(); ctx.lineJoin = 'miter';
     }
-    if ((p.soot && p.soot.length) || (p.burns && p.burns.length)) {
-      // burns only change while the part is alight; afterwards they are drawn from a cached image
-      drawCachedLayer(ctx, p, this);
-      if (p.burning > 0) this.drawBurnGlow(ctx, p);
-    }
-    if (this.frozen > 0 || this.frost > 0.05) {
-      // frost crust and ice glints
-      const k = this.frozen > 0 ? 1 : this.frost;
-      ctx.fillStyle = `rgba(225,242,255,${0.25 * k})`; ctx.fillRect(-d.hw - 0.01, -d.hh - 0.01, d.hw * 2 + 0.02, d.hh * 2 + 0.02);
-      ctx.fillStyle = `rgba(255,255,255,${0.8 * k})`;
-      for (let i = 0; i < 6; i++) ctx.fillRect((hash(p.n.length, i) - 0.5) * d.hw * 1.8, (hash(p.n.length, i + 6) - 0.5) * d.hh * 1.8, 0.012, 0.012);
-    }
+    if ((p.soot && p.soot.length) || (p.burns && p.burns.length)) this.drawBurnLayer(ctx, p);
     if (p.n === 'head' && p.broken) blob(ctx, -f * 0.03, 0.05, 0.05, 0.04, '40,36,48', 0.45);
     // blood soaking around wounds and running downward
     for (const w of p.wounds) {
@@ -266,6 +255,56 @@ Object.assign(Dummy.prototype, {
         ctx.closePath(); ctx.fill();
         ctx.beginPath(); ctx.arc(ex, ey, w1 * 0.9, 0, TAU); ctx.fill();
       }
+    }
+  },
+
+  /* Everything painted on a part's skin (bruises, burns, blood, stains, wounds) is rendered into one
+     small offscreen image per part and reused until it changes. A crowd of wounded dummies then costs
+     one drawImage per part instead of hundreds of clipped fills per frame. */
+  drawDamage(ctx, p) {
+    const b = p.body, st = b.getUserData().stains, d = p.d;
+    const has = p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
+      (p.burns && p.burns.length) || (p.soot && p.soot.length) || (p.n === 'head' && p.broken);
+    if (has) {
+      const S = Math.min(480, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
+      let h = S;
+      const mix = (v) => { h = (Math.imul(h, 31) + Math.round(v)) | 0; };
+      if (p.bruises) for (const q of p.bruises) { const age = G.time - q.t; mix(age > 400 ? 9999 : Math.floor(age / 2)); mix(q.sev * 60); mix(q.r * 2000); mix(q.lx * 2000); }
+      if (p.fracture) mix(77 + p.fracture.ly * 2000);
+      if (p.burns) for (const q of p.burns) { mix(q.deg * 12); mix(q.seed * 10); }
+      if (p.soot) for (const q of p.soot) mix(q.seed * 10);
+      if (p.n === 'head' && p.broken) mix(5);
+      for (const w of p.wounds) {
+        mix(w.lx * 3000); mix(w.ly * 3000); mix((w.soak || 0) * 300); mix(w.r * 3000); mix(w.burnt ? 3 : 1);
+        if (w.trails) for (const tr of w.trails) { mix(tr.len * 160); mix(G.time - tr.t > 20 ? 2 : 1); }
+      }
+      if (st) for (const q of st) mix(q.r * 300);
+      const hw = (d.hw || d.r) + 0.012, hh = (d.hh || d.r) + 0.022;
+      // new marks redraw at once; marks that only grow (soaking, running trails) at most 5 times a second
+      const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0);
+      let c = p.dmgCache;
+      if (!c || (c.h !== h && (c.n !== n || c.S !== S || G.time - c.t > 0.2))) {
+        const w = Math.ceil(hw * 2 * S), hgt = Math.ceil(hh * 2 * S);
+        const cv = (c && c.cv) || document.createElement('canvas');
+        if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; }
+        const g = cv.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hgt);
+        g.setTransform(S, 0, 0, S, hw * S, hh * S);
+        this.drawMarks(g, p);
+        drawStains(g, b);
+        for (const wd of p.wounds) if (!wd.internal) drawWound(g, wd);
+        c = p.dmgCache = { cv, h, n, S, t: G.time };
+        G.dmgRedraws = (G.dmgRedraws || 0) + 1;
+      }
+      ctx.drawImage(c.cv, -hw, -hh, hw * 2, hh * 2);
+    }
+    // live layers: glowing cracks while alight, frost
+    if (p.burning > 0 && p.burns && p.burns.length) this.drawBurnGlow(ctx, p);
+    if (this.frozen > 0 || this.frost > 0.05) {
+      const k = this.frozen > 0 ? 1 : this.frost, hw = d.hw || d.r, hh = d.hh || d.r;
+      ctx.fillStyle = `rgba(225,242,255,${0.25 * k})`; ctx.fillRect(-hw - 0.01, -hh - 0.01, hw * 2 + 0.02, hh * 2 + 0.02);
+      ctx.fillStyle = `rgba(255,255,255,${0.8 * k})`;
+      for (let i = 0; i < 6; i++) ctx.fillRect((hash(p.n.length, i) - 0.5) * hw * 1.8, (hash(p.n.length, i + 6) - 0.5) * hh * 1.8, 0.012, 0.012);
     }
   },
 

@@ -322,8 +322,12 @@ function queryBodies(x, y, r) {
 const MAX_PARTICLES = 2600;
 function addP(p) {
   if (G.particles.length >= MAX_PARTICLES) {
-    if (p.type === 'smoke' || p.type === 'spark') return;
-    G.particles.splice(0, 50);
+    if (p.type === 'smoke' || p.type === 'spark' || p.type === 'mist') return;
+    // expire the oldest instead of splicing: addP can run while the particle list is being updated
+    const ps = G.particles;
+    let k = 0;
+    for (let i = 0; i < ps.length && k < 50; i++) if (ps[i].life > 0) { ps[i].life = 0; k++; }
+    if (ps.length > MAX_PARTICLES + 200) return;
   }
   p.life = p.life || 1; p.max = p.life; p.vx = p.vx || 0; p.vy = p.vy || 0;
   G.particles.push(p);
@@ -336,6 +340,14 @@ function bloodSpray(x, y, dx, dy, count, speed, spread = 0.5, size = 1) {
     const a = a0 + rand(-spread, spread);
     const s = speed * rand(0.35, 1.1);
     addP({ type: 'blood', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(1.2, 2.5), size: rand(0.012, 0.03) * size, color: pick(BLOOD) });
+  }
+}
+/* fine aerosol of blood: puffs out of a wound, hangs for a moment and fades. No collision, so it is cheap */
+function bloodMist(x, y, dx, dy, n, sp, size = 1) {
+  const a0 = Math.atan2(dy, dx);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + rand(-0.5, 0.5), s = sp * rand(0.3, 1);
+    addP({ type: 'mist', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.25, 0.55), size: rand(0.03, 0.06) * size });
   }
 }
 function sparks(x, y, nx, ny, count, col = '#ffd27a', speed = 6) {
@@ -483,6 +495,11 @@ function updateParticles(dt) {
           if (h) { bloodLand(p, h); p.dead = true; continue; }
         }
         break;
+      case 'mist': {
+        const k = Math.max(0, 1 - dt * 5);
+        p.vx *= k; p.vy = p.vy * k - 0.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.size += dt * 0.12;
+        break;
+      }
       case 'drip':
         if (!stepDrip(p, dt)) { p.dead = true; continue; }
         nd++;

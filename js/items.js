@@ -215,7 +215,7 @@ gunDef({
 /* crossbow + bolt */
 defItem({
   id: 'bolt', name: 'Crossbow Bolt', hidden: true, mat: 'wood', mass: 0.12, bullet: true, life: 90, cat: 'guns',
-  fix: [{ box: [0.2, 0.01, -0.02, 0] }, { poly: [[0.18, 0.016], [0.25, 0], [0.18, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 6, thr: 2.5, depth: 0.36, friction: 160, breakF: 5000 } }],
+  fix: [{ box: [0.2, 0.01, -0.02, 0] }, { poly: [[0.18, 0.016], [0.25, 0], [0.18, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 6, thr: 2.2, depth: 0.36, friction: 700, breakF: 3000, barbed: true } }],
   update(it, dt) {
     // fly point-first
     const b = it.body, v = b.getLinearVelocity();
@@ -223,7 +223,7 @@ defItem({
     if (sp > 6 && !(b.getUserData().impales || []).length) {
       const want = Math.atan2(v.y, v.x);
       const err = angNorm(want - b.getAngle());
-      b.setAngularVelocity(b.getAngularVelocity() * 0.9 + err * 18 * 0.1);
+      b.setAngularVelocity(b.getAngularVelocity() * 0.6 + err * 9);
     }
   },
   draw(ctx) {

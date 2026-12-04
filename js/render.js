@@ -279,36 +279,61 @@ function drawConstraints(ctx) {
   }
 }
 
+/* all liquid blood in a few fills: one path per colour holding every drop, stream and drip.
+   Flying drops are teardrops stretched along their motion; drops from one wound join into a tapered ribbon. */
+const _bloodPaths = new Map(), _mistPaths = [null, null, null, null];
+/* a round-ended capsule from (x1,y1, radius r1) to (x2,y2, radius r2), all wound the same way so a batch fills solid */
+function capsule(q, x1, y1, r1, x2, y2, r2, caps = true) {
+  const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+  if (caps) { q.moveTo(x1 + r1, y1); q.arc(x1, y1, r1, 0, TAU); }
+  if (l < 1e-6) return;
+  const nx = -dy / l, ny = dx / l;
+  q.moveTo(x1 - nx * r1, y1 - ny * r1); q.lineTo(x2 - nx * r2, y2 - ny * r2); q.lineTo(x2 + nx * r2, y2 + ny * r2); q.lineTo(x1 + nx * r1, y1 + ny * r1); q.closePath();
+  if (caps) { q.moveTo(x2 + r2, y2); q.arc(x2, y2, r2, 0, TAU); }
+}
+/* all liquid blood in a few fills: one path per colour holding every dot, streak, stream and drip */
+function drawBlood(ctx) {
+  const paths = _bloodPaths; paths.clear();
+  const P = (c) => { let q = paths.get(c); if (!q) { q = new Path2D(); paths.set(c, q); } return q; };
+  for (let i = 0; i < 4; i++) _mistPaths[i] = null;
+  const tiny = 1.5 / (Cam.z || 60);          // under ~1.5 px a square reads the same as a circle and is far cheaper
+  for (const p of G.particles) {
+    const ty = p.type;
+    if (ty === 'mist') {
+      const k = Math.min(3, Math.floor(Math.min(1, (p.life / p.max) * 1.6) * 4));
+      const q = _mistPaths[k] || (_mistPaths[k] = new Path2D());
+      q.moveTo(p.x + p.size, p.y); q.arc(p.x, p.y, p.size, 0, TAU);
+      continue;
+    }
+    if (ty === 'drip') {
+      // a bead with a short tail where it has been
+      const r = p.size * (0.7 + 0.3 * Math.min(1, p.vol)), q = P(p.color);
+      q.moveTo(p.x + r, p.y); q.arc(p.x, p.y, r, 0, TAU);
+      q.moveTo(p.x + r * 0.6, p.y + r * 0.9); q.arc(p.x, p.y + r * 0.9, r * 0.6, 0, TAU);
+      continue;
+    }
+    if (ty !== 'blood') continue;
+    const q = P(p.color);
+    const L = p.link;
+    if (L && !L.dead && L.life > 0) {
+      // consecutive drops from one wound join into a stream
+      const dx = L.x - p.x, dy = L.y - p.y;
+      if (dx * dx + dy * dy < 0.03) { const w = (p.size + L.size) * 0.525; capsule(q, p.x, p.y, w, L.x, L.y, w, w > tiny); continue; }
+    }
+    const sp = Math.hypot(p.vx, p.vy);
+    if (sp > 2.5) { const w = p.size * 0.7; capsule(q, p.x, p.y, w, p.x - p.vx * 0.012, p.y - p.vy * 0.012, w, w > tiny); }
+    else if (p.size < tiny) q.rect(p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
+    else { q.moveTo(p.x + p.size, p.y); q.arc(p.x, p.y, p.size, 0, TAU); }
+  }
+  for (const [c, q] of paths) { ctx.fillStyle = c; ctx.fill(q); }
+  for (let i = 0; i < 4; i++) if (_mistPaths[i]) { ctx.fillStyle = `rgba(140,12,18,${0.035 + i * 0.03})`; ctx.fill(_mistPaths[i]); }
+}
 function drawParticles(ctx) {
+  drawBlood(ctx);
   for (const p of G.particles) {
     const t = p.life / p.max;
     switch (p.type) {
-      case 'blood': {
-        ctx.fillStyle = p.color;
-        const L = p.link;
-        if (L && !L.dead && L.life > 0) {
-          const dx = L.x - p.x, dy = L.y - p.y;
-          if (dx * dx + dy * dy < 0.03) {
-            ctx.strokeStyle = p.color; ctx.lineWidth = (p.size + L.size) * 1.05; ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(L.x, L.y); ctx.stroke(); ctx.lineCap = 'butt';
-            break;
-          }
-        }
-        const sp = Math.hypot(p.vx, p.vy);
-        if (sp > 2.5) {
-          ctx.strokeStyle = p.color; ctx.lineWidth = p.size * 1.4; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.012, p.y - p.vy * 0.012); ctx.stroke(); ctx.lineCap = 'butt';
-        } else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill(); }
-        break;
-      }
-      case 'drip': {
-        // a bead with a short tail where it has been
-        const r = p.size * (0.7 + 0.3 * Math.min(1, p.vol));
-        ctx.fillStyle = p.color;
-        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.9, r * 0.6, 0, TAU); ctx.fill();
-        break;
-      }
+      case 'blood': case 'drip': case 'mist': break;   // batched in drawBlood
       case 'debris':
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
         ctx.globalAlpha = Math.min(1, t * 3);

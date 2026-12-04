@@ -152,7 +152,9 @@ const Combat = (() => {
     const wud = wb.getUserData();
     wud.impales = wud.impales || [];
     if (wud.impales.length >= 3 || wud.impales.some((i) => i.tb === tb)) return;
-    if (impales.length > 60) return;
+    // at the global cap, let the oldest stuck blade go rather than refusing: pre-solve has already
+    // let this tip through, so refusing would make it pass straight through the target
+    if (impales.length > 60) unimpale(impales[0], false);
     const j = G.world.createJoint(new PL.PrismaticJoint({
       enableLimit: true, lowerTranslation: d.barbed ? -0.004 : -0.045, upperTranslation: d.depth,
       enableMotor: true, maxMotorForce: d.friction || 600, motorSpeed: 0, collideConnected: false,

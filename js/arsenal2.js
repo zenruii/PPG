@@ -414,8 +414,8 @@ defItem({
 /* ---------- Compound Bow: hold to draw, release to loose ---------- */
 defItem({
   id: 'arrow', name: 'Arrow', hidden: true, mat: 'wood', mass: 0.1, bullet: true, life: 90, cat: 'guns', noSheen: true,
-  fix: [{ box: [0.33, 0.008, -0.03, 0] }, { poly: [[0.3, 0.016], [0.37, 0], [0.3, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 6, thr: 2.4, depth: 0.3, friction: 220, breakF: 5000 } }],
-  update(it) { const b = it.body, v = b.getLinearVelocity(); if (v.length() > 6 && !(b.getUserData().impales || []).length) { const err = angNorm(Math.atan2(v.y, v.x) - b.getAngle()); b.setAngularVelocity(b.getAngularVelocity() * 0.9 + err * 1.8); } },
+  fix: [{ box: [0.33, 0.008, -0.03, 0] }, { poly: [[0.3, 0.016], [0.37, 0], [0.3, -0.016]], mat: 'metal', ud: { sharp: 'tip', stab: 6, thr: 2.2, depth: 0.3, friction: 700, breakF: 2600, barbed: true } }],
+  update(it) { const b = it.body, v = b.getLinearVelocity(); if (v.length() > 6 && !(b.getUserData().impales || []).length) { const err = angNorm(Math.atan2(v.y, v.x) - b.getAngle()); b.setAngularVelocity(b.getAngularVelocity() * 0.6 + err * 9); } },
   draw(ctx) {
     line(ctx, -0.36, 0, 0.31, 0, '#2b2d30', 0.012);
     fillPoly(ctx, [0.3, 0.017, 0.375, 0, 0.3, -0.017], C.steel, C.rim);

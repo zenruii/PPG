@@ -898,11 +898,17 @@ class Dummy extends Entity {
     this.hurt(p, dmg, 'bullet');
     let bleed = 0.45 * cal + (p.kind === 'torso' ? 0.8 : 0) + (p.n.startsWith('thigh') ? 0.9 : 0) + (p.n === 'head' ? 0.4 : 0);
     this.addWound(p, pt, n, 0.014 * Math.sqrt(cal), bleed, 'entry');
+    // entry: a small back-splash toward the shooter and a puff of mist
     bloodSpray(pt.x, pt.y, n.x - dir.x * 0.3, n.y - dir.y * 0.3, Math.round(4 * cal), 2, 0.6);
+    bloodMist(pt.x, pt.y, -dir.x, -dir.y, Math.round(3 + 2 * cal), 1.4, 0.7 + 0.3 * cal);
     if (o.exitP) {
       const en = o.exitN || dir;
       this.addWound(p, o.exitP, en, 0.024 * Math.sqrt(cal), bleed * 0.7, 'exit');
-      bloodSpray(o.exitP.x, o.exitP.y, dir.x, dir.y, Math.round(10 * cal), 4.5 * Math.min(2, cal), 0.35, 1.1);
+      // exit: a tight forward jet of drops, a wider cone of spatter and a larger mist cloud
+      const ex = o.exitP.x, ey = o.exitP.y, k = Math.min(2, cal);
+      bloodSpray(ex, ey, dir.x, dir.y, Math.round(7 * cal), 5.5 * k, 0.12, 1.15);
+      bloodSpray(ex, ey, dir.x, dir.y, Math.round(5 * cal), 3 * k, 0.55, 0.9);
+      bloodMist(ex, ey, dir.x, dir.y, Math.round(5 + 3 * cal), 2.6 * k, 1 + 0.4 * cal);
     }
     if (p.n === 'head') {
       if (dmg >= 26) { this.brain = -50; this.log('Gunshot wound to the head'); }
@@ -1103,9 +1109,7 @@ class Dummy extends Entity {
     // crash-test marker on head & hips
     if (p.n === 'head') drawMarker(ctx, -f * 0.015, 0.005, 0.034);
     if (p.n === 'abdomen') drawMarker(ctx, 0, -0.04, 0.03);
-    this.drawMarks(ctx, p);
-    drawStains(ctx, b);
-    for (const w of p.wounds) if (!w.internal) drawWound(ctx, w);
+    this.drawDamage(ctx, p);
     ctx.restore();
     // outline
     let oc = SKIN.outline, lw = 0.014;
