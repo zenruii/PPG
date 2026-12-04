@@ -207,6 +207,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
           <div class="row"><span>Tools</span><span><kbd>1</kbd>–<kbd>8</kbd></span></div>
           <div class="row"><span>Pause</span><span><kbd>P</kbd></span></div>
           <div class="row"><span>Slow motion on / off</span><span><kbd>T</kbd></span></div>
+          <div class="row"><span>Stop time (you can still grab and throw)</span><span><kbd>Y</kbd></span></div>
           <div class="row"><span>Spawn a dummy at the cursor</span><span><kbd>G</kbd></span></div>
           <div class="row"><span>Spawn the last picked item again</span><span><kbd>R</kbd></span></div>
           <div class="row"><span>Drive a tank</span><span>Right-click › Drive, <kbd>A</kbd><kbd>D</kbd></span></div>
@@ -283,7 +284,7 @@ const G = {
   world: null, ground: null, groundEnt: null,
   entities: [], dummies: [],
   time: 0, steps: 0,
-  paused: false, slowmo: false,
+  paused: false, slowmo: false, timeStop: false,
   particles: [], tracers: [], beams: [], lights: [], fires: [],
   deferred: [], noCollide: new Map(), cutPass: new Map(), contactEvents: [], impactRec: new Map(),
   nextId: 1, groupCounter: 1, shake: 0,
@@ -436,6 +437,7 @@ function initWorld() {
 function resetWorld() {
   for (const e of G.entities.slice()) if (e !== G.groundEnt) e.remove();
   G.particles.length = 0; G.tracers.length = 0; G.beams.length = 0;
+  if (typeof TimeStop !== 'undefined') TimeStop.reset();
   G.deferred.length = 0; G.noCollide.clear(); G.cutPass.clear(); G.contactEvents.length = 0;
   G.ground.getUserData().stains.length = 0;
   for (const b of G.stainBodies) if (!b._dead) b.getUserData().stains.length = 0;
@@ -839,6 +841,7 @@ function updateParticles(dt) {
 const fleshPrevVel = new Map();
 
 function simStep() {
+  if (G.timeStop) { TimeStop.step(); return; }
   const dt = DT;
   // deferred timed actions
   if (G.deferred.length) {
@@ -1985,11 +1988,7 @@ class Dummy extends Entity {
     for (const sd of ['F', 'B']) {
       const ua = P['uarm' + sd], la = P['larm' + sd];
       if (this.clutching === sd) continue;
-      if (this.flinch > 0.15 && this.flinchPart !== 'uarm' + sd && this.flinchPart !== 'larm' + sd) {
-        // protective flinch: forearms come up in front of the face
-        this.drive(ua, f * (sd === 'F' ? 2.1 : 1.8), 70 * k, 12);
-        this.drive(la, f * 2.1, 45 * k, 12);
-      } else if (stag > 0.05) {
+      if (stag > 0.05) {
         // arms fling out to catch balance
         const flail = Math.sin(t * 9 + (sd === 'F' ? 0 : 2)) * 0.5;
         this.drive(ua, angNorm(dir * (1.3 + flail) - chA), 60 * k, 10);
@@ -2198,18 +2197,24 @@ class Dummy extends Entity {
   /* ---------------- injuries ---------------- */
   hurt(p, amt, type) {
     if (!p || amt <= 0) return;
-    p.hp -= amt;
+    // 'armor' is the blunt thump of a round that armour stopped: it bruises and hurts, but on its own
+    // it can't smash the part, knock them down or cause a fatal head injury
+    const arm = type === 'armor';
+    p.hp = arm ? Math.max(p.hp - amt, Math.min(p.hp, p.maxHp * 0.5)) : p.hp - amt;
     this.lastHurt = G.time;
-    const pm = { bullet: 0.6, cut: 1.1, stab: 1.2, blunt: 0.9, burn: 1.4, blast: 1.0, energy: 1.2 }[type] || 1;
+    const pm = { bullet: 0.6, cut: 1.1, stab: 1.2, blunt: 0.9, burn: 1.4, blast: 1.0, energy: 1.2, armor: 0.3 }[type] || 1;
     if (this.alive) this.pain += amt * pm * (this.adrenaline > 0 ? 0.3 : 1);
-    if (p.n === 'head') this.brain -= amt * (type === 'blunt' ? 0.9 : 1.4);
+    if (p.n === 'head') {
+      if (arm) this.brain = Math.max(this.brain - amt * 0.2, Math.min(this.brain, 70));
+      else this.brain -= amt * (type === 'blunt' ? 0.9 : 1.4);
+    }
     // a stunning blow: a hard hit to the body or head, or a limb hit heavy enough to smash it
-    if (this.state === 'stand' && (amt > (p.kind === 'torso' || p.kind === 'head' ? 40 : 80))) this.stun = Math.max(this.stun, 0.2 + amt / 70);
+    if (!arm && this.state === 'stand' && (amt > (p.kind === 'torso' || p.kind === 'head' ? 40 : 80))) this.stun = Math.max(this.stun, 0.2 + amt / 70);
     // light hits (a pistol round in the leg) only make them flinch; heavier ones start a stumble
-    if (this.state === 'stand' && amt > 8) this.stagger = Math.max(this.stagger || 0, 0.25 + Math.min(amt, 40) / 80);
+    if (this.state === 'stand' && amt > (arm ? 20 : 8)) this.stagger = Math.max(this.stagger || 0, 0.25 + Math.min(amt, 40) / 80);
     this.flinch = 0.45;
     this.flinchPart = p.n;
-    if (p.kind === 'leg') { const sd = p.n.slice(-1); this.legShock = this.legShock || {}; this.legShock[sd] = Math.max(this.legShock[sd] || 0, Math.min(0.85, 0.1 + amt / 90)); }
+    if (p.kind === 'leg' && !arm) { const sd = p.n.slice(-1); this.legShock = this.legShock || {}; this.legShock[sd] = Math.max(this.legShock[sd] || 0, Math.min(0.85, 0.1 + amt / 90)); }
   }
 
   addWound(p, wp, wn, r, bleed, type, ang = 0) {
@@ -2479,6 +2484,21 @@ class Dummy extends Entity {
     } else if (kind === 'sedative') {
       this.sedated = 18; this.log('Sedative injected');
     }
+  }
+
+  /* smelling salts: brings an unconscious dummy round without treating its injuries. Knockouts,
+     sedation and pain shock clear, and a comatose brain or faint from blood loss is lifted just far
+     enough to stay awake, so wounds still bleed and can put them under again */
+  get canWake() { return this.alive && (this.cons < 0.6 || this.koTimer > 0 || this.sedated > 0); }
+  wakeUp() {
+    if (!this.alive) return;
+    this.koTimer = 0; this.sedated = 0; this.stun = 0; this.tased = 0;
+    this.pain = Math.min(this.pain, 60);
+    this.brain = Math.max(this.brain, 62);
+    this.blood = Math.max(this.blood, 64);
+    this.cons = Math.max(this.cons, 0.7);
+    this.getupCool = 0;
+    this.log('Woken up');
   }
 
   heal() {
@@ -8183,7 +8203,7 @@ function armorBullet(ent, p, h, dir, o, dmg) {
 }
 
 Dummy.prototype.armorStop = function (p, pt, n, dmg, K) {
-  this.hurt(p, dmg * K.blunt, 'blunt');
+  this.hurt(p, dmg * K.blunt, 'armor');
   if (dmg > 14) this.addBruise(p, pt, clamp(dmg / 90, 0.1, 0.6));
   if (p.n === 'head' && dmg > 60) { this.koTimer = Math.max(this.koTimer, dmg / 30); this.log('Concussion'); }
   if (K.hard) { sparks(pt.x, pt.y, n.x, n.y, 7); Sound.play('metal', 0.5, 0.05); }
@@ -9903,6 +9923,90 @@ for (const key of Object.keys(TANK_SPECS)) {
   });
 }
 
+/* ---- js/timestop.js ---- */
+/* ------------------------------------------------------------------ time stop (Y)
+   The world freezes in place: everything sleeps, timers, fuses, fire, bleeding and particles hold,
+   and rounds fired hang in the air. Whatever you are holding still moves, so you can pose things
+   or throw them. When time starts again everything carries on with the velocity it had, and the
+   hanging rounds all land at once. */
+const TimeStop = {
+  vel: new Map(), shots: [],
+  toggle() {
+    if (G.timeStop) this.resume(); else this.start();
+    Sound.play('charge', 0.6);
+    if (typeof UI !== 'undefined') UI.syncSim();
+  },
+  start() {
+    G.timeStop = true; this.vel.clear(); this.shots.length = 0;
+    this.freezeAll(this.heldBodies());
+  },
+  resume() {
+    G.timeStop = false;
+    for (const [b, v] of this.vel) {
+      if (b._dead) continue;
+      b.setAwake(true);
+      b.setLinearVelocity(v2(v.x, v.y));
+      b.setAngularVelocity(v.w);
+    }
+    this.vel.clear();
+    const shots = this.shots.splice(0);
+    for (const o of shots) Combat.fireBullet(o);
+  },
+  heldBodies() {
+    const d = typeof Input !== 'undefined' && Input.drag;
+    return d && !d.ent.dead ? new Set(d.ent.bodies) : new Set();
+  },
+  freezeAll(keep) {
+    for (let b = G.world.getBodyList(); b; b = b.getNext()) {
+      if (!b.isDynamic() || keep.has(b)) continue;
+      if (!this.vel.has(b)) { const v = b.getLinearVelocity(); this.vel.set(b, { x: v.x, y: v.y, w: b.getAngularVelocity() }); }
+      if (b.isAwake()) b.setAwake(false);
+    }
+  },
+  step() {
+    const dt = DT, keep = this.heldBodies();
+    // whatever you hold moves in stopped time; it keeps the speed you leave it with
+    for (const b of keep) this.vel.delete(b);
+    Input.applyDrag(dt);
+    const held = Input.drag && Input.drag.ent;
+    if (held && !held.dead && held.kind !== 'dummy') held.update(dt);
+    this.freezeAll(keep);
+    fleshPrevVel.clear();
+    for (const b of keep) { const v = b.getLinearVelocity(); fleshPrevVel.set(b, { x: v.x, y: v.y, w: b.getAngularVelocity() }); }
+    G.impactRec.clear();
+    G.world.step(dt, 8, 3);
+    G.steps++;
+    if (G.welds && G.welds.length) updateWelds();
+    const evs = G.contactEvents; G.contactEvents = [];
+    for (const ev of evs) Combat.handleContact(ev);
+    for (const [b, r] of G.impactRec) {
+      if (b._dead) continue;
+      const pv = fleshPrevVel.get(b);
+      if (!pv) continue;
+      const v = b.getLinearVelocity();
+      const dv = Math.hypot(v.x - pv.x, v.y - pv.y + 9.8 * dt);
+      Combat.onImpact(b, r.other, dv, r.J, r.contact);
+    }
+  },
+  /* rounds fired in stopped time hang just past the muzzle */
+  draw(ctx) {
+    if (!G.timeStop) return;
+    for (const o of this.shots) {
+      const x = o.x + o.dx * 0.35, y = o.y + o.dy * 0.35, l = 0.05 + 0.02 * (o.caliber || 1);
+      ctx.strokeStyle = `rgba(${o.tracer || '255,226,160'},0.95)`; ctx.lineWidth = Math.max(0.012, (o.tw || 0.018) * 1.2); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x - o.dx * l, y - o.dy * l); ctx.lineTo(x, y); ctx.stroke();
+    }
+  },
+  reset() { G.timeStop = false; this.vel.clear(); this.shots.length = 0; },
+};
+(function () {
+  const fire = Combat.fireBullet;
+  Combat.fireBullet = function (o) {
+    if (G.timeStop) { TimeStop.shots.push(Object.assign({}, o)); return; }
+    return fire.call(this, o);
+  };
+})();
+
 /* ---- js/ui.js ---- */
 'use strict';
 /* ============================================================
@@ -10294,6 +10398,7 @@ const Input = {
       case 'Escape': if (Menu.ent) Menu.close(); else if (this.box || this.sel.size) { this.box = null; this.sel.clear(); } else if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
       case 'KeyP': UI.togglePause(); break;
       case 'KeyT': UI.toggleSlow(); break;
+      case 'KeyY': TimeStop.toggle(); break;
       case 'KeyG': {
         // spawn a dummy with its feet at the cursor (it drops if the cursor is in mid-air)
         new Dummy(this.wx, Math.max(0, this.wy), this.placeFlip ? -1 : 1);
@@ -10339,6 +10444,7 @@ const Input = {
   },
 
   drawOverlay(ctx) {
+    TimeStop.draw(ctx);
     // anchor markers: always on things you anchored, on hover for props that start out fixed
     for (const e of G.entities) {
       if (e.dead || !ANCHOR_KINDS.includes(e.kind) || !isAnchored(e)) continue;
@@ -10417,7 +10523,7 @@ const Input = {
     }
   },
   drawScreenOverlay(ctx) {
-    const label = G.paused ? 'PAUSED' : G.slowmo ? 'SLOW MOTION  0.25×' : null;
+    const label = G.paused ? 'PAUSED' : G.timeStop ? 'TIME STOPPED' : G.slowmo ? 'SLOW MOTION  0.25×' : null;
     if (label) {
       ctx.fillStyle = THEME.label;
       ctx.font = '600 13px "Chakra Petch", system-ui, sans-serif';
@@ -10455,6 +10561,7 @@ const Menu = {
     const burning = e.kind === 'dummy' ? e.partList.some((p) => p.burning > 0) : e.bodies.some((b) => !b._dead && b.getUserData().burning > 0);
     if (e.kind === 'dummy') {
       L.push({ t: G.selected === e ? 'Hide stats' : 'Inspect', fn: (d) => { G.selected = G.selected === d ? null : d; } });
+      if (e.canWake) L.push({ t: 'Wake up', fn: (d) => { d.wakeUp(); Sound.play('click', 0.6); } });
       L.push({ t: 'Heal', fn: (d) => { d.heal(); Sound.play('heal', 0.5); } });
     } else if (e.kind === 'tank') {
       L.push({ t: G.vehicle === e ? 'Get out' : 'Drive', fn: (t) => { G.vehicle = G.vehicle === t ? null : t; } });
@@ -10551,6 +10658,7 @@ const ICONS = {
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="M7 4l12 8-12 8z"/>',
   slow: '<circle cx="12" cy="13" r="8"/><path d="M12 13V8M12 3h0"/>',
+  tstop: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2M5 5l14 14"/>',
   life: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>',
@@ -10589,7 +10697,7 @@ const UI = {
       this.el.tools.appendChild(b);
     }
     const simBtns = [
-      ['pause', 'Pause (P)', () => this.togglePause()], ['slow', 'Slow motion (T)', () => this.toggleSlow()],
+      ['pause', 'Pause (P)', () => this.togglePause()], ['slow', 'Slow motion (T)', () => this.toggleSlow()], ['tstop', 'Stop time (Y)', () => TimeStop.toggle()],
       ['life', 'Health overlay (L)', () => this.toggleLife()], ['theme', 'Light / dark background (B)', () => this.toggleTheme()], ['sound', 'Sound', () => this.toggleSound()],
       ['broom', 'Clear blood & debris (C)', () => this.clearDebris()], ['reset', 'Reset scene', () => this.confirmReset()],
       ['help', 'Controls (H)', () => this.toggleHelp()],
@@ -10690,6 +10798,8 @@ const UI = {
     const q = (k) => this.el.sim.querySelector(`[data-k="${k}"]`);
     const p = q('pause'); p.innerHTML = svg(G.paused ? 'play' : 'pause'); p.classList.toggle('on', G.paused);
     q('slow').classList.toggle('on', G.slowmo);
+    q('tstop').classList.toggle('on', G.timeStop);
+    if (R.cv) R.cv.style.filter = G.timeStop ? 'grayscale(0.85) contrast(1.08) brightness(0.92)' : '';
     q('life').classList.toggle('on', G.lifeView);
     const th = q('theme'); th.innerHTML = svg(G.theme === 'light' ? 'moon' : 'sun'); th.title = G.theme === 'light' ? 'Dark background (B)' : 'Light background (B)'; th.setAttribute('aria-label', th.title);
     const s = q('sound'); s.innerHTML = svg(Sound.enabled ? 'sound' : 'mute'); s.classList.toggle('on', !Sound.enabled);
@@ -10912,7 +11022,7 @@ function loop(now) {
     let n = 0;
     while (acc >= DT && n < 5) { simStep(); acc -= DT; n++; }
     if (n === 5) acc = 0;
-    if (n) updateParticles(n * DT);
+    if (n && !G.timeStop) updateParticles(n * DT);
   }
   render(dt);
   UI.frame(dt);

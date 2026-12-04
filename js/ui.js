@@ -388,6 +388,7 @@ const Input = {
       case 'Escape': if (Menu.ent) Menu.close(); else if (this.box || this.sel.size) { this.box = null; this.sel.clear(); } else if (G.vehicle) G.vehicle = null; else if (this.placing) UI.setPlacing(null); else if (this.ropeStart) this.ropeStart = null; else if (this.weldStart) this.weldStart = null; else G.selected = null; break;
       case 'KeyP': UI.togglePause(); break;
       case 'KeyT': UI.toggleSlow(); break;
+      case 'KeyY': TimeStop.toggle(); break;
       case 'KeyG': {
         // spawn a dummy with its feet at the cursor (it drops if the cursor is in mid-air)
         new Dummy(this.wx, Math.max(0, this.wy), this.placeFlip ? -1 : 1);
@@ -433,6 +434,7 @@ const Input = {
   },
 
   drawOverlay(ctx) {
+    TimeStop.draw(ctx);
     // anchor markers: always on things you anchored, on hover for props that start out fixed
     for (const e of G.entities) {
       if (e.dead || !ANCHOR_KINDS.includes(e.kind) || !isAnchored(e)) continue;
@@ -511,7 +513,7 @@ const Input = {
     }
   },
   drawScreenOverlay(ctx) {
-    const label = G.paused ? 'PAUSED' : G.slowmo ? 'SLOW MOTION  0.25×' : null;
+    const label = G.paused ? 'PAUSED' : G.timeStop ? 'TIME STOPPED' : G.slowmo ? 'SLOW MOTION  0.25×' : null;
     if (label) {
       ctx.fillStyle = THEME.label;
       ctx.font = '600 13px "Chakra Petch", system-ui, sans-serif';
@@ -549,6 +551,7 @@ const Menu = {
     const burning = e.kind === 'dummy' ? e.partList.some((p) => p.burning > 0) : e.bodies.some((b) => !b._dead && b.getUserData().burning > 0);
     if (e.kind === 'dummy') {
       L.push({ t: G.selected === e ? 'Hide stats' : 'Inspect', fn: (d) => { G.selected = G.selected === d ? null : d; } });
+      if (e.canWake) L.push({ t: 'Wake up', fn: (d) => { d.wakeUp(); Sound.play('click', 0.6); } });
       L.push({ t: 'Heal', fn: (d) => { d.heal(); Sound.play('heal', 0.5); } });
     } else if (e.kind === 'tank') {
       L.push({ t: G.vehicle === e ? 'Get out' : 'Drive', fn: (t) => { G.vehicle = G.vehicle === t ? null : t; } });
@@ -645,6 +648,7 @@ const ICONS = {
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="M7 4l12 8-12 8z"/>',
   slow: '<circle cx="12" cy="13" r="8"/><path d="M12 13V8M12 3h0"/>',
+  tstop: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2M5 5l14 14"/>',
   life: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>',
@@ -683,7 +687,7 @@ const UI = {
       this.el.tools.appendChild(b);
     }
     const simBtns = [
-      ['pause', 'Pause (P)', () => this.togglePause()], ['slow', 'Slow motion (T)', () => this.toggleSlow()],
+      ['pause', 'Pause (P)', () => this.togglePause()], ['slow', 'Slow motion (T)', () => this.toggleSlow()], ['tstop', 'Stop time (Y)', () => TimeStop.toggle()],
       ['life', 'Health overlay (L)', () => this.toggleLife()], ['theme', 'Light / dark background (B)', () => this.toggleTheme()], ['sound', 'Sound', () => this.toggleSound()],
       ['broom', 'Clear blood & debris (C)', () => this.clearDebris()], ['reset', 'Reset scene', () => this.confirmReset()],
       ['help', 'Controls (H)', () => this.toggleHelp()],
@@ -784,6 +788,8 @@ const UI = {
     const q = (k) => this.el.sim.querySelector(`[data-k="${k}"]`);
     const p = q('pause'); p.innerHTML = svg(G.paused ? 'play' : 'pause'); p.classList.toggle('on', G.paused);
     q('slow').classList.toggle('on', G.slowmo);
+    q('tstop').classList.toggle('on', G.timeStop);
+    if (R.cv) R.cv.style.filter = G.timeStop ? 'grayscale(0.85) contrast(1.08) brightness(0.92)' : '';
     q('life').classList.toggle('on', G.lifeView);
     const th = q('theme'); th.innerHTML = svg(G.theme === 'light' ? 'moon' : 'sun'); th.title = G.theme === 'light' ? 'Dark background (B)' : 'Light background (B)'; th.setAttribute('aria-label', th.title);
     const s = q('sound'); s.innerHTML = svg(Sound.enabled ? 'sound' : 'mute'); s.classList.toggle('on', !Sound.enabled);

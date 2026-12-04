@@ -93,7 +93,7 @@ function armorBullet(ent, p, h, dir, o, dmg) {
 }
 
 Dummy.prototype.armorStop = function (p, pt, n, dmg, K) {
-  this.hurt(p, dmg * K.blunt, 'blunt');
+  this.hurt(p, dmg * K.blunt, 'armor');
   if (dmg > 14) this.addBruise(p, pt, clamp(dmg / 90, 0.1, 0.6));
   if (p.n === 'head' && dmg > 60) { this.koTimer = Math.max(this.koTimer, dmg / 30); this.log('Concussion'); }
   if (K.hard) { sparks(pt.x, pt.y, n.x, n.y, 7); Sound.play('metal', 0.5, 0.05); }

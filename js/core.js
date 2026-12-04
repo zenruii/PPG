@@ -36,7 +36,7 @@ const G = {
   world: null, ground: null, groundEnt: null,
   entities: [], dummies: [],
   time: 0, steps: 0,
-  paused: false, slowmo: false,
+  paused: false, slowmo: false, timeStop: false,
   particles: [], tracers: [], beams: [], lights: [], fires: [],
   deferred: [], noCollide: new Map(), cutPass: new Map(), contactEvents: [], impactRec: new Map(),
   nextId: 1, groupCounter: 1, shake: 0,
@@ -189,6 +189,7 @@ function initWorld() {
 function resetWorld() {
   for (const e of G.entities.slice()) if (e !== G.groundEnt) e.remove();
   G.particles.length = 0; G.tracers.length = 0; G.beams.length = 0;
+  if (typeof TimeStop !== 'undefined') TimeStop.reset();
   G.deferred.length = 0; G.noCollide.clear(); G.cutPass.clear(); G.contactEvents.length = 0;
   G.ground.getUserData().stains.length = 0;
   for (const b of G.stainBodies) if (!b._dead) b.getUserData().stains.length = 0;
@@ -592,6 +593,7 @@ function updateParticles(dt) {
 const fleshPrevVel = new Map();
 
 function simStep() {
+  if (G.timeStop) { TimeStop.step(); return; }
   const dt = DT;
   // deferred timed actions
   if (G.deferred.length) {

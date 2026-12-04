@@ -42,7 +42,7 @@ function loop(now) {
     let n = 0;
     while (acc >= DT && n < 5) { simStep(); acc -= DT; n++; }
     if (n === 5) acc = 0;
-    if (n) updateParticles(n * DT);
+    if (n && !G.timeStop) updateParticles(n * DT);
   }
   render(dt);
   UI.frame(dt);

@@ -15,7 +15,7 @@ Runs entirely in the browser. No build step needed to play.
 | --- | --- |
 | Grab and throw | Left-drag |
 | Use held item (fire, toggle blade, pull pin) | `Space` / `F` (hold for automatic weapons) |
-| Object menu: use, anchor, flip, straighten, duplicate, ignite or extinguish, delete (dummies: inspect, heal) | Right-click |
+| Object menu: use, anchor, flip, straighten, duplicate, ignite or extinguish, delete (dummies: inspect, wake up, heal) | Right-click |
 | Anchor or free the object under the cursor (fixes it in place; anchored dummies hang by the chest) | `Z` |
 | Rotate held item or item being placed | `Q` `E` |
 | Pan / zoom | Right-drag or drag empty space, `WASD` / wheel, pinch on touch |
@@ -23,6 +23,7 @@ Runs entirely in the browser. No build step needed to play.
 | Place several copies | `Shift` + click |
 | Tools: Grab, Pin, Rope, Explode, Ignite, Heal, Delete, Weld | `1` to `8` |
 | Pause, slow motion, health overlay | `P`, `T`, `L` |
+| Stop time (everything freezes and shots hang in the air until time restarts; whatever you hold still moves) | `Y` |
 | Light or dark background (remembered between visits) | `B` |
 | Spawn a dummy at the cursor | `G` |
 | Spawn the last item you picked from the catalog again | `R` |
@@ -53,11 +54,11 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 - **Medium Armor Dummy:** a rifle-rated full-cut helmet with ear cups and a mandible guard, a heavier chest plate, a soft belly panel, soft thigh armour, hard shin guards with knee pads, and armoured boots.
 - **Heavy Armor Dummy:** modelled on the real Maska-1SCh titanium helmet with its slotted steel face shield and a 6B13-style assault suit. Plates cover the chest, belly, upper and lower arms (elbow cops and armoured gloves), thighs and shins (knee cops), with steel-toed boots.
 
-Soft armour and helmets stop handgun rounds, buckshot and shrapnel; rifle plates stop rounds up to 7.62 mm. Armour-piercing rounds push through lighter ratings, and .338 Lapua and .50 BMG go through everything. A stopped round leaves a strike mark, a bruise and some pain but no wound. Armour does not wear out. It also soaks blasts: grenade, C4 and rocket fragments stop on armoured parts, and the heavy suit shrugs off blast knockouts entirely. Plates and helmets turn blades and arrows, and soft armour turns most of a slash.
+Soft armour and helmets stop handgun rounds, buckshot and shrapnel; rifle plates stop rounds up to 7.62 mm. Armour-piercing rounds push through lighter ratings, and .338 Lapua and .50 BMG go through everything. A stopped round leaves a strike mark, a bruise and some pain but no wound, and on its own it can't knock the wearer down or cause a fatal head injury. Armour does not wear out. It also soaks blasts: grenade, C4 and rocket fragments stop on armoured parts, and the heavy suit shrugs off blast knockouts entirely. Plates and helmets turn blades and arrows, and soft armour turns most of a slash.
 
 **Toughness.** Light rounds rarely knock anyone down: a single pistol or SMG hit to the legs makes them flinch and limp, and bones break mostly to heavy rifle rounds. Pain, blood loss and accumulated leg damage still bring them down.
 
-Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy and pick Inspect to open its stats: vitals, a body map, injury counts and current conditions.
+Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click an unconscious dummy and pick Wake up to bring it round without treating its injuries. Right-click a dummy and pick Inspect to open its stats: vitals, a body map, injury counts and current conditions.
 
 **Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, thunder hammer, baseball bat, crowbar, chainsaw, chainsword, shuriken.
 
@@ -92,6 +93,7 @@ js/ragdoll.js       dummy anatomy, balance controller, physiology and injuries
 js/combat.js        bullets, beams, blades, impalement, explosions, fire
 js/items.js         every spawnable item
 js/tanks.js         plate-built tanks, crews, armour penetration and driving
+js/timestop.js      time stop: freezes the world, holds fired rounds until it restarts
 js/arsenal.js       newer weapons and the extra model detail
 js/guns.js          firearm framework: calibres, ballistics, firing and drawing helpers
 js/gunmodels.js     side-profile firearm models traced from reference photos

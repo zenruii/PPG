@@ -544,11 +544,7 @@ class Dummy extends Entity {
     for (const sd of ['F', 'B']) {
       const ua = P['uarm' + sd], la = P['larm' + sd];
       if (this.clutching === sd) continue;
-      if (this.flinch > 0.15 && this.flinchPart !== 'uarm' + sd && this.flinchPart !== 'larm' + sd) {
-        // protective flinch: forearms come up in front of the face
-        this.drive(ua, f * (sd === 'F' ? 2.1 : 1.8), 70 * k, 12);
-        this.drive(la, f * 2.1, 45 * k, 12);
-      } else if (stag > 0.05) {
+      if (stag > 0.05) {
         // arms fling out to catch balance
         const flail = Math.sin(t * 9 + (sd === 'F' ? 0 : 2)) * 0.5;
         this.drive(ua, angNorm(dir * (1.3 + flail) - chA), 60 * k, 10);
@@ -757,18 +753,24 @@ class Dummy extends Entity {
   /* ---------------- injuries ---------------- */
   hurt(p, amt, type) {
     if (!p || amt <= 0) return;
-    p.hp -= amt;
+    // 'armor' is the blunt thump of a round that armour stopped: it bruises and hurts, but on its own
+    // it can't smash the part, knock them down or cause a fatal head injury
+    const arm = type === 'armor';
+    p.hp = arm ? Math.max(p.hp - amt, Math.min(p.hp, p.maxHp * 0.5)) : p.hp - amt;
     this.lastHurt = G.time;
-    const pm = { bullet: 0.6, cut: 1.1, stab: 1.2, blunt: 0.9, burn: 1.4, blast: 1.0, energy: 1.2 }[type] || 1;
+    const pm = { bullet: 0.6, cut: 1.1, stab: 1.2, blunt: 0.9, burn: 1.4, blast: 1.0, energy: 1.2, armor: 0.3 }[type] || 1;
     if (this.alive) this.pain += amt * pm * (this.adrenaline > 0 ? 0.3 : 1);
-    if (p.n === 'head') this.brain -= amt * (type === 'blunt' ? 0.9 : 1.4);
+    if (p.n === 'head') {
+      if (arm) this.brain = Math.max(this.brain - amt * 0.2, Math.min(this.brain, 70));
+      else this.brain -= amt * (type === 'blunt' ? 0.9 : 1.4);
+    }
     // a stunning blow: a hard hit to the body or head, or a limb hit heavy enough to smash it
-    if (this.state === 'stand' && (amt > (p.kind === 'torso' || p.kind === 'head' ? 40 : 80))) this.stun = Math.max(this.stun, 0.2 + amt / 70);
+    if (!arm && this.state === 'stand' && (amt > (p.kind === 'torso' || p.kind === 'head' ? 40 : 80))) this.stun = Math.max(this.stun, 0.2 + amt / 70);
     // light hits (a pistol round in the leg) only make them flinch; heavier ones start a stumble
-    if (this.state === 'stand' && amt > 8) this.stagger = Math.max(this.stagger || 0, 0.25 + Math.min(amt, 40) / 80);
+    if (this.state === 'stand' && amt > (arm ? 20 : 8)) this.stagger = Math.max(this.stagger || 0, 0.25 + Math.min(amt, 40) / 80);
     this.flinch = 0.45;
     this.flinchPart = p.n;
-    if (p.kind === 'leg') { const sd = p.n.slice(-1); this.legShock = this.legShock || {}; this.legShock[sd] = Math.max(this.legShock[sd] || 0, Math.min(0.85, 0.1 + amt / 90)); }
+    if (p.kind === 'leg' && !arm) { const sd = p.n.slice(-1); this.legShock = this.legShock || {}; this.legShock[sd] = Math.max(this.legShock[sd] || 0, Math.min(0.85, 0.1 + amt / 90)); }
   }
 
   addWound(p, wp, wn, r, bleed, type, ang = 0) {
@@ -1038,6 +1040,21 @@ class Dummy extends Entity {
     } else if (kind === 'sedative') {
       this.sedated = 18; this.log('Sedative injected');
     }
+  }
+
+  /* smelling salts: brings an unconscious dummy round without treating its injuries. Knockouts,
+     sedation and pain shock clear, and a comatose brain or faint from blood loss is lifted just far
+     enough to stay awake, so wounds still bleed and can put them under again */
+  get canWake() { return this.alive && (this.cons < 0.6 || this.koTimer > 0 || this.sedated > 0); }
+  wakeUp() {
+    if (!this.alive) return;
+    this.koTimer = 0; this.sedated = 0; this.stun = 0; this.tased = 0;
+    this.pain = Math.min(this.pain, 60);
+    this.brain = Math.max(this.brain, 62);
+    this.blood = Math.max(this.blood, 64);
+    this.cons = Math.max(this.cons, 0.7);
+    this.getupCool = 0;
+    this.log('Woken up');
   }
 
   heal() {
