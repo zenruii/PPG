@@ -379,7 +379,7 @@ const Combat = (() => {
       let dx = c.x - x, dy = c.y - y;
       let d = Math.hypot(dx, dy);
       if (d > R) continue;
-      const blocker = rayFirst(v2(x, y), c, (fx) => { const ob = fx.getBody(); if (ob === b) return false; const u = ob.getUserData(); return (ob.isStatic() && !u.isGround) || (u.armor != null && u.tankPart && entOf(ob) !== entOf(b)); });
+      const blocker = rayFirst(v2(x, y), c, (fx) => { const ob = fx.getBody(); if (ob === b) return false; const u = ob.getUserData(); return (ob.isStatic() && !u.isGround) || (u.armor >= 8 && u.comp && !(u.ent && u.ent === entOf(b))); });
       const occl = !blocker ? 1 : blocker.body.isStatic() ? 0.3 : 0.06;
       const fall = 1 - d / R;
       const k = fall * fall * occl;
@@ -389,7 +389,7 @@ const Combat = (() => {
       const imp = power * 0.3 * k * Math.pow(Math.max(b.getMass(), 0.3), 0.6);
       b.applyLinearImpulse(v2(nx * imp, ny * imp), c, true);
       b.applyAngularImpulse(rand(-1, 1) * imp * 0.02, true);
-      if (ud.part) { ud.ent.blastHit(ud.part, dmg * k, k, o); hitDummies.add(ud.ent); }
+      if (ud.part) { ud.ent.blastHit(ud.part, dmg * k, k, o); if (k > 0.03) hitDummies.add(ud.ent); }   // a blast behind armour plate doesn't knock the crew out
       if (ud.onBlast) ud.onBlast(b, k, { x, y, R, power, fall, occl });
       if (o.fire && k > 0.25 && Math.random() < 0.5) ignite(b, rand(5, 9));
     }

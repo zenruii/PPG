@@ -122,12 +122,14 @@ class Dummy extends Entity {
     const seatA = this.seat.getBodyA().getAngle();
     const t = G.time + this.phase;
     const k = 0.45 * s;
-    this.servo(P.chest.body, seatA - 0.05 * f, 120 * k, 6);
+    // the seat sets how far they lean back and where their legs go (car seats recline, crew seats don't)
+    const rec = this.recline != null ? this.recline : -0.05, legs = this.sitLegs || [1.45, -1.0];
+    this.servo(P.chest.body, seatA + rec * f, 120 * k, 6);
     this.drive(P.abdomen, f * 0.12, 300 * k);
-    this.drive(P.head, f * (0.05 + 0.15 * Math.sin(t * 0.4)), 60 * k, 8);
+    this.drive(P.head, f * (0.05 - rec * 0.6 + 0.15 * Math.sin(t * 0.4)), 60 * k, 8);
     for (const sd of ['F', 'B']) {
-      this.drive(P['thigh' + sd], f * 1.45, 400 * k);
-      this.drive(P['shin' + sd], f * -1.0, 350 * k);
+      this.drive(P['thigh' + sd], f * legs[0], 400 * k);
+      this.drive(P['shin' + sd], f * legs[1], 350 * k);
       this.drive(P['foot' + sd], angNorm(seatA - P['shin' + sd].body.getAngle()), 80 * k);
       if (this.clutching !== sd) {
         this.drive(P['uarm' + sd], f * (0.95 + 0.08 * Math.sin(t * 1.3 + (sd === 'F' ? 0 : 2))), 50 * k, 8);
@@ -141,7 +143,7 @@ class Dummy extends Entity {
     if (!this.alive) return 'Dead';
     if (this.cons < 0.3) return this.brain < 35 ? 'Comatose' : 'Unconscious';
     if (this.partList.some((p) => p.burning > 0)) return 'Burning';
-    if (this.state === 'seated') return this.vehicle ? 'Crewing ' + this.vehicle.short : 'Seated';
+    if (this.state === 'seated') return this.vehicle ? (this.vehicle.p && this.vehicle.p.role === 'driver' ? 'Driving ' : 'Riding in ') + this.vehicle.short : 'Seated';
     if (this.state === 'stand') return this.pain > 40 ? 'Hurt' : 'Standing';
     if (this.state === 'getup') return 'Getting up';
     if (this.pain > 50) return 'In agony';
@@ -418,7 +420,7 @@ class Dummy extends Entity {
     }
     if (this.tased > 0) { this.tased -= dt; this.state = this.seat ? 'seated' : 'fallen'; this.fallenT = 0; this.convulse(dt); return; }
     if (this.cons < 0.35) { this.state = this.seat ? 'seated' : 'fallen'; this.fallenT = 0; this.limp(2.6); return; }
-    if (this.seat && this.seat._dead) { this.seat = null; if (typeof setCrewLayer === 'function') setCrewLayer(this, false); }
+    if (this.seat && this.seat._dead) { if (typeof unseatDummy === 'function') unseatDummy(this); else this.seat = null; }
     if (this.seat) { this.state = 'seated'; const s0 = this.strength(); this.sit(s0); this.clutch(s0); return; }
     if (this.state === 'seated') { this.state = 'fallen'; this.fallenT = 0; }
 

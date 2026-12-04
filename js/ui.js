@@ -34,13 +34,11 @@ const Input = {
         const e = ud.ent;
         if (!e || e.dead) continue;
         if (o.dynamic && !b.isDynamic()) continue;
-        const score = (e.z || 0) + (k === 0 ? 1000 : 0) + (b.isDynamic() ? 100 : 0);
+        // a seated crewman can be grabbed through the glass and panels around him
+        const score = (e.z || 0) + (k === 0 ? 1000 : 0) + (b.isDynamic() ? 100 : 0) + (e.kind === 'dummy' && e.seat ? 6 : 0);
         if (score > bestScore) { bestScore = score; best = { fx, body: b, ent: e }; }
       }
     });
-    if (!best && !o.dynamic) {
-      for (const e of G.entities) if (e.kind === 'tank' && !e.dead && e.containsPoint(wx, wy)) return { body: e.core, ent: e, fx: e.core.getFixtureList() };
-    }
     return best;
   },
 
@@ -76,6 +74,8 @@ const Input = {
     if (!this.drag) return;
     killJoint(this.drag.j);
     if (!this.drag.body._dead) this.drag.body.setBullet(this.drag.wasBullet);
+    // drop a dummy onto an empty vehicle seat and it sits down
+    if (this.drag.ent.kind === 'dummy' && typeof trySeatNear === 'function' && trySeatNear(this.drag.ent)) Sound.play('click', 0.5);
     if (this.holdEnt && this.holdEnt === this.drag.ent) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
     this.drag = null;
   },
@@ -110,7 +110,6 @@ const Input = {
   activateEnt(e) {
     if (!e || e.dead) return;
     if (e.kind === 'dummy') { G.selected = G.selected === e ? null : e; return; }
-    if (e.kind === 'tank') { G.vehicle = G.vehicle === e ? null : e; return; }
     if (!e.activatable) return;
     e.activate();
     this.holdEnt = e;
@@ -133,6 +132,7 @@ const Input = {
     const q = this.placeAt(d, x, y);
     const e = spawnItem(d.id, q.x, q.y, this.placeFlip, this.placeAng);
     if (e && e.body && d.part && typeof autoWeld === 'function') autoWeld(e.body);
+    else if (e && e.body && typeof isComp === 'function' && isComp(e)) autoJoin(e);
     Sound.play('spawn', 0.5);
     return e;
   },
@@ -372,8 +372,7 @@ const Input = {
       case 'Space': case 'KeyF': {
         if (G.vehicle && !G.vehicle.dead && !this.drag) { G.vehicle.fire(); break; }
         const tgt = this.drag ? this.drag.ent : (this.hoverEnt || null);
-        if (tgt && tgt.kind === 'tank') tgt.fire();
-        else if (tgt && tgt.kind !== 'dummy') this.activateEnt(tgt);
+        if (tgt && tgt.kind !== 'dummy') this.activateEnt(tgt);
         break;
       }
       case 'KeyR': this.spawnArmed(); break;
@@ -553,9 +552,13 @@ const Menu = {
       L.push({ t: G.selected === e ? 'Hide stats' : 'Inspect', fn: (d) => { G.selected = G.selected === d ? null : d; } });
       if (e.canWake) L.push({ t: 'Wake up', fn: (d) => { d.wakeUp(); Sound.play('click', 0.6); } });
       L.push({ t: 'Heal', fn: (d) => { d.heal(); Sound.play('heal', 0.5); } });
-    } else if (e.kind === 'tank') {
-      L.push({ t: G.vehicle === e ? 'Get out' : 'Drive', fn: (t) => { G.vehicle = G.vehicle === t ? null : t; } });
-      L.push({ t: 'Fire main gun', k: 'F', fn: (t) => { t.fire(); return true; } });
+      if (e.seat) L.push({ t: 'Get out of ' + (e.vehicle && e.vehicle.short || 'vehicle'), fn: (d) => { unseatDummy(d); d.state = 'fallen'; } });
+    } else if (isComp(e) && COMP[e.def.comp].building !== true) {
+      const M = machineOf(e), eng = M.engines[0];
+      if (eng) L.push({ t: G.vehicle && M.items.has(G.vehicle) ? 'Get out' : 'Drive', fn: () => { enterMachine(eng); } });
+      if (M.cannons.length) L.push({ t: 'Fire main gun', k: 'F', fn: () => { fireMachine(machineOf(e)); return true; } });
+      if (e.def.comp === 'seat' && e.occ && !e.occ.dead) L.push({ t: 'Eject ' + e.occ.name, fn: (x) => { const d = x.occ; unseatDummy(d); d.state = 'fallen'; for (const q of d.partList) q.body.applyLinearImpulse(v2(0, 40), q.body.getWorldCenter(), true); } });
+      if (M.items.size > 1) L.push({ t: 'Detach part', fn: (x) => { detachPart(x); } });
     } else if (e.activatable) {
       L.push({ t: e.kind === 'turret' ? (e.active ? 'Switch off' : 'Switch on') : 'Use', k: 'F', fn: (x) => { x.activate(); x.releaseActivate(); return e.kind === 'turret'; } });
     }
@@ -609,6 +612,7 @@ function flipItem(e) {
   const anchored = isAnchored(e), held = Input.drag && Input.drag.ent === e;
   if (held) Input.endDrag();
   e.remove();
+  if (e.p) COMP_P = Object.assign({}, e.p);
   const n = new Item(e.def, p.x, p.y, flip, Math.PI - A - (flip ? Math.PI : 0));
   if (anchored && !e.def.static) setAnchored(n, true);
   else if (!anchored && e.def.static) setAnchored(n, false);
@@ -622,7 +626,8 @@ function duplicateEnt(e) {
     new Dummy(c.x + 0.7, Math.max(0, c.y - 1.37), e.f || 1);
   } else {
     const b = e.body, p = b.getPosition();
-    const bb = e.def.bb || fixBounds(e.def.fix);
+    const bb = e.p && e.p.pts ? polyBounds(e.p.pts) : e.def.bb || fixBounds(e.def.fix);
+    if (e.p) COMP_P = Object.assign({}, e.p);
     const n = new Item(e.def, p.x + Math.max(0.3, (bb[2] - bb[0]) + 0.1), p.y + 0.05, e.sy < 0, b.getAngle() - (e.sy < 0 ? Math.PI : 0));
     if (isAnchored(e) !== isAnchored(n)) setAnchored(n, isAnchored(e));
   }
@@ -816,7 +821,7 @@ const UI = {
   updateHint() {
     let h;
     const k = (s) => `<kbd>${s}</kbd>`;
-    if (G.vehicle && !G.vehicle.dead && !Input.placing) h = `<b>Driving ${G.vehicle.short}</b> ${k('A')}${k('D')} drive · ${k('W')}${k('S')} aim gun · ${k('Space')} fire · ${k('Esc')} get out · ${G.vehicle.statusText}`;
+    if (G.vehicle && !G.vehicle.dead && !Input.placing) h = `<b>Driving ${G.vehicle._m ? G.vehicle._m.name : G.vehicle.name}</b> ${k('A')}${k('D')} drive · ${k('W')}${k('S')} aim gun · ${k('Space')} fire · ${k('Esc')} get out · ${G.vehicle.statusText}`;
     else if (Input.placing) h = `<b>${Input.placing.name}</b> ${k('Click')} place · ${k('Shift')}+click place several · ${k('F')} flip · ${k('Q')}${k('E')} rotate · ${k('Esc')} cancel`;
     else if (Input.drag) {
       const e = Input.drag.ent;
@@ -828,7 +833,8 @@ const UI = {
     else if (Input.hoverEnt && Input.hoverEnt.kind !== 'structure') {
       const e = Input.hoverEnt;
       const anc = isAnchored(e) ? ' · anchored' : '';
-      h = e.kind === 'tank' ? `<b>${e.name}</b> · ${e.statusText}${anc} · right-click for options` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText}${anc} · right-click for options` : `<b>${e.name}</b>${anc}${e.activatable ? ' · ' + k('F') + ' to use' : ''} · right-click for options · ${k('Z')} ${isAnchored(e) ? 'unanchor' : 'anchor'}`;
+      const M = isComp(e) && !COMP[e.def.comp].building ? machineOf(e) : null;
+      h = M && M.items.size > 1 ? `<b>${M.name}</b> · ${e.name} · ${machineStatus(M)}${anc} · right-click for options` : e.kind === 'dummy' ? `<b>${e.name}</b> · ${e.statusText}${anc} · right-click for options` : `<b>${e.name}</b>${anc}${e.activatable ? ' · ' + k('F') + ' to use' : ''} · right-click for options · ${k('Z')} ${isAnchored(e) ? 'unanchor' : 'anchor'}`;
     } else h = TOOLS.find((t) => t.id === Input.tool).hint + (this.coarse ? ' · Pinch to zoom' : ` · Right-drag to pan · Wheel to zoom`);
     if (this.armed && !Input.placing && !Input.drag && !this.coarse) h += ` · ${k('R')} spawn ${this.armed.name}`;
     if (h !== this.lastHint) { this.el.hint.innerHTML = h; this.lastHint = h; }
