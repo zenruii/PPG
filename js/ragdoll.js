@@ -912,8 +912,11 @@ class Dummy extends Entity {
     if (o.label === 'Shrapnel wound') this.counts.shrapnel++; else this.counts.gunshot++;
     if ((p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.2 * cal) this.breakBone(p, 0.5 + 0.2 * cal);
     if (p.kind === 'torso' && Math.random() < 0.08 * cal) this.breakBone(p);
-    if (o.dismember && p.d.sever && p.n !== 'abdomen' && dmg > p.d.sever * 0.9 && Math.random() < 0.65) this.sever(p);
-    else if (o.dismember && p.d.sever && dmg > p.d.sever * 1.6 && Math.random() < 0.5) this.sever(p);
+    // dismember is 0..1: full-power anti-materiel rounds take limbs off, battle rifles only sometimes and never the head
+    const dm = o.dismember === true ? 1 : (o.dismember || 0);
+    const may = dm > 0 && p.d.sever && (dm >= 1 || p.n !== 'head');
+    if (may && p.n !== 'abdomen' && dmg > p.d.sever * 0.9 && Math.random() < 0.65 * dm) this.sever(p);
+    else if (may && dmg > p.d.sever * 1.6 && Math.random() < 0.5 * dm) this.sever(p);
     Sound.play('bullethit', 0.7);
   }
 

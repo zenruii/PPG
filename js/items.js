@@ -129,7 +129,7 @@ function muzzleFx(it, m, dir, size = 1) {
 function ejectShell(it, g) {
   if (!g.eject) return;
   const e = it.wp(g.eject[0], g.eject[1]);
-  const up = it.body.getWorldVector(v2(-0.4, 1 * it.sy));
+  const up = it.body.getWorldVector(g.ejectDown ? v2(-0.2, -1 * it.sy) : v2(-0.4, 1 * it.sy));
   const v = it.body.getLinearVelocity();
   addP({ type: 'shell', x: e.x, y: e.y, vx: v.x + up.x * rand(1.5, 2.6), vy: v.y + up.y * rand(1.5, 2.6), life: 6, size: g.shellSize || 0.016, rot: rand(0, TAU), w: rand(-25, 25), color: g.shellCol || C.brass });
 }
@@ -141,11 +141,13 @@ function fireGun(it) {
   for (let i = 0; i < (g.pellets || 1); i++) {
     const a = a0 + rand(-1, 1) * (g.spread || 0);
     Combat.fireBullet({ x: m.x, y: m.y, dx: Math.cos(a), dy: Math.sin(a), dmg: g.dmg, pen: g.pen, src: b, ignoreEnt: it, knock: g.knock || 4,
-      caliber: g.caliber || 1, dismember: g.dismember, tracer: g.tracer, tw: g.tw, apMul: g.apMul });
+      caliber: g.caliber || 1, dismember: g.dismember, tracer: g.tracer, tw: g.tw, apMul: g.apMul, range: g.range, burn: g.burn, label: g.label });
+    if (g.onPellet) g.onPellet(it, m, a);
   }
   b.applyLinearImpulse(v2(-fwd.x * g.recoil, -fwd.y * g.recoil), m, true);
   b.applyAngularImpulse((g.kick || g.recoil * 0.02) * it.sy, true);
-  muzzleFx(it, m, fwd, g.flash || 1);
+  if (g.flash !== 0) muzzleFx(it, m, fwd, g.flash || 1);
+  else smoke(m.x + fwd.x * 0.04, m.y + fwd.y * 0.04, 1, 0.04, 'rgba(150,150,155,', 0.5, fwd.x * 0.5, fwd.y * 0.5);
   ejectShell(it, g);
   Sound.play(g.sound, g.vol || 1, 0.02);
   it.cool = g.rate;
@@ -171,135 +173,7 @@ function gunDef(d) {
   return defItem(d);
 }
 
-gunDef({
-  id: 'pistol', name: 'Pistol', desc: '9 mm semi-automatic. Reliable and quick.', mass: 1.0,
-  fix: [{ box: [0.145, 0.03, 0.08, 0.045] }, { poly: [[-0.06, 0.02], [0.0, 0.02], [-0.025, -0.11], [-0.082, -0.105]], mat: 'plastic' }],
-  gun: { muzzle: [0.225, 0.05], eject: [0.05, 0.08], dmg: 26, pen: 34, rate: 0.16, recoil: 2.2, kick: 0.12, spread: 0.012, sound: 'pistol', knock: 5 },
-  draw(ctx, it) {
-    const kick = clamp(1 - (G.time - (it.st.shot || -9)) / 0.08, 0, 1) * 0.035;
-    fillPoly(ctx, [-0.058, 0.02, 0.002, 0.02, -0.022, -0.112, -0.083, -0.106], C.poly, C.rim);
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.004;
-    for (let i = 0; i < 5; i++) line(ctx, -0.06 + i * 0.006, -0.02 - i * 0.016, -0.02 + i * 0.006, -0.02 - i * 0.016, 'rgba(0,0,0,0.3)', 0.004);
-    fillRR(ctx, -0.06, -0.002, 0.24, 0.036, 0.008, C.gunD, C.rim);
-    ctx.strokeStyle = C.gunD; ctx.lineWidth = 0.009;
-    ctx.beginPath(); ctx.moveTo(0.0, -0.002); ctx.quadraticCurveTo(0.005, -0.05, 0.06, -0.04); ctx.lineTo(0.07, -0.002); ctx.stroke();
-    line(ctx, 0.03, -0.004, 0.025, -0.03, C.gunL, 0.008);
-    fillRR(ctx, -0.066 - kick, 0.024, 0.292, 0.052, 0.01, C.gun, C.rim);
-    for (let i = 0; i < 4; i++) line(ctx, -0.055 - kick + i * 0.009, 0.03, -0.055 - kick + i * 0.009, 0.07, 'rgba(0,0,0,0.35)', 0.003);
-    fillRR(ctx, 0.03 - kick, 0.058, 0.05, 0.014, 0.003, '#15171a');
-    ctx.fillStyle = C.gunD; ctx.fillRect(0.2 - kick, 0.075, 0.012, 0.01); ctx.fillRect(-0.06 - kick, 0.075, 0.016, 0.01);
-  },
-});
-
-gunDef({
-  id: 'revolver', name: 'Revolver', desc: '.44 Magnum. Six rounds of heavy, punishing recoil.', mass: 1.5,
-  fix: [{ box: [0.13, 0.022, 0.15, 0.05] }, { box: [0.06, 0.042, -0.0, 0.038] }, { poly: [[-0.07, 0.03], [-0.02, 0.0], [-0.06, -0.12], [-0.12, -0.1]], mat: 'wood' }],
-  gun: { muzzle: [0.28, 0.052], dmg: 48, pen: 55, rate: 0.42, recoil: 4.5, kick: 0.35, spread: 0.008, sound: 'revolver', knock: 9, caliber: 1.4, flash: 1.3 },
-  draw(ctx, it) {
-    fillPoly(ctx, [-0.07, 0.03, -0.02, 0.0, -0.058, -0.122, -0.122, -0.104], C.woodD, C.rim);
-    for (let i = 0; i < 4; i++) line(ctx, -0.07 + i * 0.008, -0.03 - i * 0.02, -0.035 + i * 0.008, -0.03 - i * 0.02, 'rgba(0,0,0,0.25)', 0.004);
-    fillPoly(ctx, [-0.075, 0.07, 0.07, 0.07, 0.07, 0.005, -0.03, -0.005, -0.075, 0.03], C.steelD, C.rim);
-    ctx.strokeStyle = C.steelD; ctx.lineWidth = 0.008;
-    ctx.beginPath(); ctx.moveTo(-0.02, 0.0); ctx.quadraticCurveTo(-0.01, -0.045, 0.04, -0.035); ctx.lineTo(0.05, 0.0); ctx.stroke();
-    fillRR(ctx, -0.038, 0.008, 0.085, 0.064, 0.014, C.steel, C.rim);
-    for (let i = 0; i < 3; i++) fillRR(ctx, -0.03 + i * 0.026, 0.02, 0.016, 0.04, 0.006, 'rgba(0,0,0,0.25)');
-    fillRR(ctx, 0.05, 0.03, 0.23, 0.043, 0.006, C.steel, C.rim);
-    line(ctx, 0.05, 0.06, 0.27, 0.06, 'rgba(255,255,255,0.3)', 0.004);
-    ctx.fillStyle = C.steelD; ctx.fillRect(0.255, 0.073, 0.014, 0.014);
-    fillPoly(ctx, [-0.078, 0.07, -0.1, 0.09, -0.11, 0.08, -0.085, 0.06], C.steelD);
-  },
-});
-
-gunDef({
-  id: 'smg', name: 'SMG', desc: 'Compact submachine gun. Hold to spray.', mass: 2.6,
-  fix: [{ box: [0.18, 0.04, 0.02, 0.04] }, { box: [0.06, 0.02, 0.26, 0.04] }, { box: [0.02, 0.09, 0.03, -0.08], mat: 'plastic' }, { box: [0.022, 0.06, -0.1, -0.05], mat: 'plastic' }],
-  gun: { muzzle: [0.33, 0.04], eject: [0.05, 0.08], dmg: 17, pen: 24, rate: 0.065, auto: true, recoil: 1.1, kick: 0.06, spread: 0.04, sound: 'smg', knock: 3, flash: 0.8 },
-  draw(ctx) {
-    ctx.strokeStyle = C.gunD; ctx.lineWidth = 0.012;
-    ctx.beginPath(); ctx.moveTo(-0.16, 0.06); ctx.lineTo(-0.36, 0.05); ctx.lineTo(-0.36, -0.02); ctx.lineTo(-0.16, 0.0); ctx.stroke();
-    fillRR(ctx, -0.38, -0.035, 0.02, 0.1, 0.005, C.poly, C.rim);
-    fillPoly(ctx, [-0.12, 0.005, -0.075, 0.005, -0.085, -0.11, -0.128, -0.105], C.poly, C.rim);
-    fillPoly(ctx, [0.012, 0.0, 0.05, 0.0, 0.058, -0.17, 0.022, -0.17], C.gunD, C.rim);
-    fillRR(ctx, -0.165, 0.0, 0.37, 0.08, 0.012, C.gun, C.rim);
-    fillRR(ctx, 0.2, 0.022, 0.1, 0.038, 0.006, C.gunD, C.rim);
-    for (let i = 0; i < 4; i++) fillCircle(ctx, 0.215 + i * 0.022, 0.041, 0.006, '#15171a');
-    fillRR(ctx, 0.3, 0.03, 0.035, 0.02, 0.004, C.gunD);
-    fillRR(ctx, 0.02, 0.06, 0.06, 0.014, 0.003, '#15171a');
-    fillRR(ctx, -0.1, 0.08, 0.2, 0.012, 0.003, C.gunD);
-  },
-});
-
-gunDef({
-  id: 'rifle', name: 'Assault Rifle', desc: 'Full-auto 5.56. Accurate, penetrates well.', mass: 3.6,
-  fix: [{ box: [0.24, 0.045, -0.0, 0.045] }, { box: [0.15, 0.035, 0.38, 0.045] }, { box: [0.1, 0.012, 0.62, 0.045] }, { box: [0.17, 0.04, -0.4, 0.02], mat: 'plastic' }, { box: [0.025, 0.08, 0.1, -0.07], mat: 'plastic' }],
-  gun: { muzzle: [0.72, 0.045], eject: [0.06, 0.09], dmg: 30, pen: 60, rate: 0.095, auto: true, recoil: 1.8, kick: 0.09, spread: 0.014, sound: 'rifle', knock: 6, caliber: 1.1 },
-  draw(ctx) {
-    fillPoly(ctx, [-0.22, 0.075, -0.56, 0.06, -0.58, -0.035, -0.5, -0.04, -0.22, 0.005], C.poly, C.rim);
-    fillRR(ctx, -0.56, -0.04, 0.025, 0.1, 0.006, '#202226');
-    fillPoly(ctx, [-0.14, 0.005, -0.09, 0.005, -0.1, -0.11, -0.15, -0.1], C.poly, C.rim);
-    fillPoly(ctx, [0.075, 0.0, 0.13, 0.0, 0.165, -0.16, 0.11, -0.168], C.gunD, C.rim);
-    for (let i = 0; i < 4; i++) line(ctx, 0.08 + i * 0.008, -0.03 - i * 0.035, 0.13 + i * 0.008, -0.03 - i * 0.035, 'rgba(255,255,255,0.08)', 0.004);
-    fillRR(ctx, -0.24, 0.0, 0.48, 0.09, 0.01, C.gun, C.rim);
-    fillRR(ctx, 0.0, 0.06, 0.08, 0.016, 0.004, '#15171a');
-    fillRR(ctx, 0.23, 0.012, 0.3, 0.068, 0.012, C.gunD, C.rim);
-    for (let i = 0; i < 6; i++) fillRR(ctx, 0.25 + i * 0.045, 0.025, 0.028, 0.042, 0.005, 'rgba(0,0,0,0.35)');
-    fillRR(ctx, 0.53, 0.035, 0.18, 0.022, 0.004, C.gunD, C.rim);
-    fillRR(ctx, 0.68, 0.03, 0.045, 0.032, 0.004, '#1c1e22');
-    fillPoly(ctx, [0.5, 0.075, 0.52, 0.12, 0.535, 0.12, 0.54, 0.075], C.gunD);
-    fillRR(ctx, -0.16, 0.09, 0.36, 0.022, 0.004, '#25282d');
-    fillPoly(ctx, [-0.12, 0.11, -0.1, 0.14, -0.06, 0.14, -0.04, 0.11], C.gunD);
-  },
-});
-
-gunDef({
-  id: 'shotgun', name: 'Pump Shotgun', desc: '12 gauge, nine pellets per shell. Devastating up close.', mass: 3.4,
-  fix: [{ box: [0.33, 0.018, 0.32, 0.06] }, { box: [0.12, 0.045, -0.05, 0.045] }, { box: [0.22, 0.04, -0.4, 0.03], mat: 'wood' }, { box: [0.09, 0.022, 0.3, 0.02], mat: 'wood' }],
-  gun: { muzzle: [0.65, 0.06], eject: [-0.02, 0.09], dmg: 17, pen: 22, pellets: 9, spread: 0.07, rate: 0.85, recoil: 6, kick: 0.45, sound: 'shotgun', knock: 4, pump: true, flash: 1.6, shellCol: '#b8322c', shellSize: 0.022 },
-  draw(ctx, it) {
-    const pt = clamp((G.time - (it.st.pump || -9)) / 0.3, 0, 1);
-    const po = Math.sin(pt * Math.PI) * -0.08;
-    fillPoly(ctx, [-0.17, 0.08, -0.62, 0.055, -0.64, -0.035, -0.55, -0.03, -0.17, 0.005], C.wood, C.rim);
-    line(ctx, -0.6, 0.02, -0.25, 0.04, 'rgba(0,0,0,0.18)', 0.004);
-    fillRR(ctx, -0.64, -0.04, 0.025, 0.1, 0.006, '#1d1d20');
-    fillRR(ctx, -0.17, 0.0, 0.24, 0.09, 0.01, C.gunD, C.rim);
-    fillRR(ctx, -0.06, 0.05, 0.08, 0.02, 0.004, '#121316');
-    ctx.strokeStyle = C.gunD; ctx.lineWidth = 0.008;
-    ctx.beginPath(); ctx.moveTo(-0.07, 0.0); ctx.quadraticCurveTo(-0.06, -0.045, -0.01, -0.035); ctx.lineTo(0.0, 0.0); ctx.stroke();
-    fillRR(ctx, 0.06, 0.004, 0.46, 0.032, 0.008, C.gun, C.rim);
-    fillRR(ctx, 0.06, 0.042, 0.6, 0.034, 0.008, C.gun, C.rim);
-    line(ctx, 0.07, 0.068, 0.64, 0.068, 'rgba(255,255,255,0.22)', 0.004);
-    fillRR(ctx, 0.2 + po, -0.005, 0.18, 0.05, 0.012, C.woodD, C.rim);
-    for (let i = 0; i < 6; i++) line(ctx, 0.215 + po + i * 0.026, 0.0, 0.215 + po + i * 0.026, 0.04, 'rgba(0,0,0,0.3)', 0.005);
-    fillCircle(ctx, 0.64, 0.085, 0.008, C.steelL);
-  },
-});
-
-gunDef({
-  id: 'sniper', name: 'Sniper Rifle', desc: '.50 cal bolt-action. Punches through several targets and takes limbs off.', mass: 7,
-  fix: [{ box: [0.24, 0.045, -0.02, 0.04] }, { box: [0.34, 0.018, 0.55, 0.05] }, { box: [0.22, 0.05, -0.45, 0.02], mat: 'plastic' }, { box: [0.17, 0.03, 0.0, 0.14] }],
-  gun: { muzzle: [0.92, 0.05], eject: [0.05, 0.09], dmg: 110, pen: 190, rate: 1.4, recoil: 12, kick: 0.9, spread: 0.0, sound: 'sniper', knock: 24, caliber: 2.2, dismember: true, bolt: true, flash: 1.8, tracer: '255,240,200', tw: 0.03, shellSize: 0.024, apMul: 0.6 },
-  draw(ctx, it) {
-    fillPoly(ctx, [-0.24, 0.075, -0.66, 0.07, -0.68, -0.05, -0.6, -0.055, -0.4, -0.01, -0.24, -0.0], '#3d4237', C.rim);
-    fillPoly(ctx, [-0.6, 0.07, -0.36, 0.075, -0.38, 0.11, -0.58, 0.1], '#353a30');
-    fillRR(ctx, -0.69, -0.06, 0.03, 0.135, 0.006, '#1c1d1f');
-    fillPoly(ctx, [-0.16, 0.005, -0.1, 0.005, -0.12, -0.11, -0.18, -0.1], '#3d4237', C.rim);
-    fillRR(ctx, -0.26, 0.0, 0.5, 0.085, 0.01, C.gunD, C.rim);
-    const bt = clamp((G.time - (it.st.pump || -9)) / 0.4, 0, 1);
-    const bo = Math.sin(bt * Math.PI) * -0.07;
-    line(ctx, -0.1 + bo, 0.06, -0.12 + bo, 0.0, C.steel, 0.012);
-    fillCircle(ctx, -0.122 + bo, -0.005, 0.014, C.steelL);
-    fillRR(ctx, 0.22, 0.032, 0.66, 0.036, 0.006, C.gun, C.rim);
-    fillRR(ctx, 0.84, 0.02, 0.09, 0.06, 0.008, '#1c1e22', C.rim);
-    for (let i = 0; i < 3; i++) fillRR(ctx, 0.855 + i * 0.024, 0.015, 0.01, 0.07, 0.002, '#0d0e10');
-    fillRR(ctx, -0.12, 0.085, 0.03, 0.04, 0.004, C.gunD); fillRR(ctx, 0.07, 0.085, 0.03, 0.04, 0.004, C.gunD);
-    fillRR(ctx, -0.17, 0.11, 0.34, 0.06, 0.025, '#24272c', C.rim);
-    fillRR(ctx, 0.15, 0.1, 0.06, 0.08, 0.02, '#24272c', C.rim);
-    fillRR(ctx, -0.2, 0.105, 0.05, 0.07, 0.015, '#24272c', C.rim);
-    fillCircle(ctx, 0.2, 0.14, 0.022, 'rgba(120,180,255,0.35)');
-    fillCircle(ctx, 0.196, 0.147, 0.007, 'rgba(255,255,255,0.7)');
-    line(ctx, 0.45, 0.03, 0.42, -0.09, C.gunD, 0.012); line(ctx, 0.45, 0.03, 0.5, -0.09, C.gunD, 0.012);
-  },
-});
+/* the handguns, SMGs, shotguns, rifles and machine guns live in guns.js */
 
 gunDef({
   id: 'minigun', name: 'Minigun', desc: 'Six spinning barrels. Hold to spin up, then shred.', mass: 18,

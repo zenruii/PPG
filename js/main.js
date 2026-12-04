@@ -11,8 +11,8 @@ const Game = {
     new Dummy(7.6, 0.18, 1);
     // weapon rack
     spawnItem('platform', -7.2, 1.05);
-    spawnItem('pistol', -8.2, 1.2);
-    spawnItem('shotgun', -7.3, 1.2);
+    spawnItem('glock', -8.2, 1.2);
+    spawnItem('mossberg', -7.3, 1.2);
     spawnItem('katana', -6.4, 1.15);
     spawnItem('grenade', -8.5, 0.1);
     spawnItem('spear', -6.5, 0.1);

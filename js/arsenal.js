@@ -37,33 +37,6 @@ function detail(id, fn) {
 }
 
 /* ---------- detail for existing models ---------- */
-detail('pistol', (ctx) => {
-  screw(ctx, -0.035, 0.012, 0.006); screw(ctx, 0.12, 0.012, 0.006);
-  line(ctx, 0.09, 0.032, 0.19, 0.032, 'rgba(255,255,255,0.18)', 0.003);
-  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(-0.06, 0.071, 0.012, 0.012);
-});
-detail('revolver', (ctx) => {
-  grainPoly(ctx, [-0.07, 0.03, -0.02, 0.0, -0.058, -0.122, -0.122, -0.104], 'rgba(20,10,4,0.4)', 0.014);
-  screw(ctx, -0.06, -0.06, 0.007);
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 0.003;
-  ctx.beginPath(); ctx.moveTo(-0.05, 0.05); ctx.bezierCurveTo(-0.03, 0.065, 0.0, 0.035, 0.03, 0.055); ctx.stroke();
-});
-detail('smg', (ctx) => { screw(ctx, -0.13, 0.02); screw(ctx, 0.17, 0.02); fillRR(ctx, 0.13, 0.072, 0.03, 0.018, 0.004, '#2a2d31'); notches(ctx, -0.14, 0.18, 0.003, 0.006, 0.03, 'rgba(255,255,255,0.06)'); });
-detail('rifle', (ctx) => {
-  notches(ctx, -0.15, 0.19, 0.1, 0.012, 0.022);
-  screw(ctx, -0.2, 0.02); screw(ctx, 0.18, 0.02); screw(ctx, -0.45, 0.04, 0.007);
-  ctx.strokeStyle = '#2a2c30'; ctx.lineWidth = 0.007;
-  ctx.beginPath(); ctx.arc(-0.5, -0.05, 0.014, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0.47, 0.0, 0.014, 0, TAU); ctx.stroke();
-});
-detail('shotgun', (ctx) => {
-  grainPoly(ctx, [-0.17, 0.08, -0.62, 0.055, -0.64, -0.035, -0.55, -0.03, -0.17, 0.005]);
-  ctx.strokeStyle = 'rgba(210,190,140,0.35)'; ctx.lineWidth = 0.003;
-  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-0.07 + i * 0.05, 0.045, 0.016, 0.2, Math.PI * 1.5); ctx.stroke(); }
-  screw(ctx, -0.15, 0.02); screw(ctx, 0.04, 0.02);
-  ctx.strokeStyle = '#2a2c30'; ctx.lineWidth = 0.007; ctx.beginPath(); ctx.arc(-0.5, -0.045, 0.014, 0, TAU); ctx.stroke();
-});
-detail('sniper', (ctx) => { notches(ctx, -0.22, 0.2, 0.087, 0.01, 0.02); screw(ctx, -0.22, 0.02); screw(ctx, 0.2, 0.02); line(ctx, -0.14, 0.16, 0.14, 0.16, 'rgba(255,255,255,0.1)', 0.006); });
 detail('minigun', (ctx) => { for (let i = 0; i < 5; i++) { screw(ctx, -0.22 + i * 0.1, 0.11, 0.008); screw(ctx, -0.22 + i * 0.1, -0.07, 0.008); } });
 detail('crossbow', (ctx) => { grainPoly(ctx, [-0.38, 0.05, 0.26, 0.05, 0.26, -0.005, -0.18, -0.01, -0.38, -0.05]); screw(ctx, 0.15, 0.025); screw(ctx, -0.25, 0.01); });
 detail('sword', (ctx) => { fillCircle(ctx, 0.006, 0.06, 0.009, '#e3c169'); fillCircle(ctx, 0.006, -0.06, 0.009, '#e3c169'); line(ctx, 0.05, 0.012, 0.75, 0.01, 'rgba(255,255,255,0.35)', 0.003); });
@@ -110,72 +83,6 @@ defItem({
 });
 
 /* ---------- new guns ---------- */
-gunDef({
-  id: 'dbshotgun', name: 'Double-Barrel', desc: 'Break-action 12 gauge. Two shells, then a reload. Fire one barrel per pull.', mass: 3.2,
-  fix: [{ box: [0.36, 0.034, 0.32, 0.055] }, { box: [0.1, 0.04, -0.06, 0.04] }, { box: [0.24, 0.04, -0.42, 0.03], mat: 'wood' }],
-  gun: { muzzle: [0.68, 0.055], dmg: 17, pen: 22, pellets: 10, spread: 0.08, rate: 0.22, recoil: 6.5, kick: 0.5, sound: 'shotgun', knock: 4, flash: 1.7 },
-  init(it) { it.st.shells = 2; },
-  draw(ctx, it) {
-    const ro = clamp(1 - (G.time - (it.st.reloadAt || -9)) / 1.4, 0, 1);
-    const open = Math.sin(ro * Math.PI) * 0.35;
-    const stock = [-0.15, 0.075, -0.64, 0.05, -0.66, -0.04, -0.57, -0.035, -0.15, 0.0];
-    fillPoly(ctx, stock, '#6e4426', C.rim); grainPoly(ctx, stock);
-    fillRR(ctx, -0.66, -0.045, 0.03, 0.1, 0.006, '#1d1d20');
-    fillRR(ctx, -0.16, -0.005, 0.2, 0.085, 0.012, '#8d939b', C.rim);
-    ctx.strokeStyle = 'rgba(60,50,30,0.5)'; ctx.lineWidth = 0.003;
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-0.1 + i * 0.035, 0.04, 0.012, 0, Math.PI * 1.6); ctx.stroke(); }
-    ctx.strokeStyle = '#2a2c30'; ctx.lineWidth = 0.008;
-    ctx.beginPath(); ctx.moveTo(-0.06, -0.005); ctx.quadraticCurveTo(-0.05, -0.05, 0.0, -0.04); ctx.lineTo(0.01, -0.005); ctx.stroke();
-    ctx.save(); ctx.translate(0.03, 0.01); ctx.rotate(-open);
-    fillRR(ctx, 0.0, 0.01, 0.66, 0.036, 0.008, '#4e545c', C.rim);
-    fillRR(ctx, 0.0, 0.05, 0.66, 0.036, 0.008, '#5a616a', C.rim);
-    line(ctx, 0.02, 0.083, 0.64, 0.083, 'rgba(255,255,255,0.25)', 0.004);
-    fillRR(ctx, 0.05, -0.006, 0.24, 0.026, 0.008, '#6e4426', C.rim);
-    fillCircle(ctx, 0.645, 0.09, 0.007, '#d9c27a');
-    ctx.restore();
-    for (let i = 0; i < 2; i++) if (open > 0.05 && i < (it.st.shells != null ? 2 - it.st.shells : 0)) fillRR(ctx, 0.02, 0.02 + i * 0.04, 0.03, 0.03, 0.005, '#b8322c');
-  },
-});
-{
-  const d = ITEM.dbshotgun;
-  d.activate = (it) => {
-    if (it.cool > 0 || it.st.reloading) return;
-    fireGun(it);
-    it.st.shells--;
-    if (it.st.shells <= 0) {
-      it.st.reloading = true; it.st.reloadAt = G.time + 0.25;
-      defer(() => { if (it.dead) return; Sound.play('pump', 0.7); for (let i = 0; i < 2; i++) { const e = it.wp(0.03, 0.05); addP({ type: 'shell', x: e.x, y: e.y, vx: rand(-1.5, -0.5), vy: rand(1, 2), life: 6, size: 0.022, rot: 0, w: rand(-20, 20), color: '#b8322c' }); } }, 0.4);
-      defer(() => { if (it.dead) return; it.st.shells = 2; it.st.reloading = false; Sound.play('pump', 0.8); }, 1.5);
-    }
-  };
-}
-gunDef({
-  id: 'lever', name: 'Lever-Action Rifle', desc: 'Frontier repeater. Hits hard, cycles with a flick of the lever.', mass: 3.3,
-  fix: [{ box: [0.34, 0.022, 0.46, 0.06] }, { box: [0.13, 0.042, 0.0, 0.045] }, { box: [0.23, 0.04, -0.36, 0.035], mat: 'wood' }],
-  gun: { muzzle: [0.8, 0.06], eject: [0.02, 0.09], dmg: 44, pen: 60, rate: 0.6, recoil: 4, kick: 0.3, spread: 0.004, sound: 'revolver', knock: 9, caliber: 1.4, pump: true, flash: 1.2 },
-  draw(ctx, it) {
-    const lt = clamp((G.time - (it.st.pump || -9)) / 0.3, 0, 1);
-    const lev = Math.sin(lt * Math.PI) * 0.6;
-    const stock = [-0.13, 0.075, -0.58, 0.055, -0.6, -0.03, -0.5, -0.03, -0.13, 0.012];
-    fillPoly(ctx, stock, '#7a4b28', C.rim); grainPoly(ctx, stock);
-    fillRR(ctx, -0.605, -0.035, 0.025, 0.095, 0.006, '#2a2a2c');
-    fillRR(ctx, -0.13, 0.002, 0.26, 0.085, 0.012, '#9b8352', C.rim);
-    ctx.strokeStyle = 'rgba(60,40,10,0.5)'; ctx.lineWidth = 0.003;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-0.07 + i * 0.05, 0.045, 0.015, 0.4, Math.PI * 1.7); ctx.stroke(); }
-    screw(ctx, -0.1, 0.03, 0.007); screw(ctx, 0.09, 0.03, 0.007);
-    fillRR(ctx, 0.12, 0.012, 0.36, 0.034, 0.01, '#7a4b28', C.rim);
-    grainPoly(ctx, rectPts(0.12, 0.012, 0.36, 0.034));
-    fillRR(ctx, 0.12, 0.048, 0.68, 0.024, 0.004, '#4b5057', C.rim);
-    line(ctx, 0.13, 0.066, 0.79, 0.066, 'rgba(255,255,255,0.2)', 0.003);
-    fillRR(ctx, 0.48, 0.022, 0.3, 0.02, 0.004, '#3c4046');
-    fillRR(ctx, 0.76, 0.072, 0.012, 0.016, 0.002, '#2a2c30');
-    ctx.save(); ctx.translate(-0.02, 0.0); ctx.rotate(lev);
-    ctx.strokeStyle = '#3a3e44'; ctx.lineWidth = 0.011;
-    ctx.beginPath(); ctx.moveTo(0.0, 0.0); ctx.lineTo(0.06, -0.01); ctx.quadraticCurveTo(0.08, -0.06, 0.02, -0.07); ctx.quadraticCurveTo(-0.08, -0.07, -0.09, -0.02); ctx.stroke();
-    ctx.restore();
-  },
-});
-
 /* taser: two wired probes, target convulses */
 defItem({
   id: 'taser', name: 'Taser', desc: 'Fires two wired probes up to 6 m. The target locks up and convulses.', cat: 'guns', mat: 'plastic', mass: 0.5, bullet: true,

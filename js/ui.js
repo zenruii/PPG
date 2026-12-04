@@ -734,6 +734,7 @@ const UI = {
       cv.width = 168; cv.height = 96;
       b.appendChild(cv);
       const label = document.createElement('span'); label.textContent = d.name; b.appendChild(label);
+      if (d.statLines) for (const t of d.statLines) { const st = document.createElement('em'); st.className = 'stat'; st.textContent = t; b.appendChild(st); }
       b.onclick = () => {
         this.armed = d;
         this.setPlacing(this.placingId === d.id ? null : d);
@@ -904,7 +905,7 @@ function drawThumb(cv, d) {
   const bb = d.bb || fixBounds(d.fix);
   const bw = bb[2] - bb[0], bh = bb[3] - bb[1];
   // long, thin things read better tilted
-  const rot = bw / bh > 7 ? 0.38 : 0;
+  const rot = bw / bh > 7 && !d.gun ? 0.38 : 0;
   const c = Math.cos(rot), sn = Math.sin(rot);
   const rw = bw * c + bh * sn, rh = bw * sn + bh * c;
   const s = Math.min((W - 22) / rw, (H - 18) / rh);

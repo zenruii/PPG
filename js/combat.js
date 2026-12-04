@@ -235,6 +235,7 @@ const Combat = (() => {
         if (fmat === 'metal' && Math.random() < 0.3) Sound.play('metal', 0.35, 0.05);
         else Sound.play(m.sound === 'glass' ? 'glass' : 'bullethit', 0.35, 0.04);
         if (ud.onShot) ud.onShot(b, h.p, dmg, o);
+        if (o.burn && Math.random() < o.burn) ignite(b, 6);
         if (!ud.noStain && fmat !== 'glass') addHole(b, h.p, o.caliber || 1);
         energy -= m.resist * (o.apMul || 1) + (ud.armor ? ud.armor * 3 : 0);
         if (ud.isGround) energy = -1;
