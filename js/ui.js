@@ -91,6 +91,7 @@ const Input = {
     for (let fx = d.body.getFixtureList(); fx; fx = fx.getNext()) minY = Math.min(minY, fx.getAABB(0).lowerBound.y);
     const floorY = anchor.y - minY + 0.02;
     d.j.setTarget(v2(this.wx, Math.max(this.wy, floorY)));
+    { const tg = d.j.getTarget(), an = d.j.getAnchorB(); d.pull = v2(tg.x - an.x, tg.y - an.y); d.strain = Math.hypot(d.pull.x, d.pull.y); }
     // re-measure what is attached (an impaled dummy adds its weight) so a held blade can be pushed through
     d.mt = (d.mt || 0) - dt;
     if (d.mt <= 0) { d.mt = 0.2; d.m = this.connectedMass(d.body); d.j.setMaxForce(d.m * 60 + 50); }
@@ -892,11 +893,7 @@ const UI = {
     if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
     if (d.tased > 0) conds.push(['Being tased', 'warn']);
     if (d.frozen > 0) conds.push(['Frozen solid', 'ko']); else if (d.frost > 0.2) conds.push(['Frostbitten', 'ko']);
-    const arm = P.filter((p) => p.armor);
-    if (arm.length) {
-      const pct = Math.max(0, Math.round(100 * arm.reduce((s, p) => s + Math.max(0, p.armor.hp), 0) / arm.reduce((s, p) => s + p.armor.max, 0)));
-      conds.push([`Armour ${pct}%`, pct > 50 ? 'ok' : pct > 0 ? 'warn' : 'bad']);
-    }
+    if (d.armorKit) conds.push([{ light: 'Light armour', medium: 'Medium armour', heavy: 'Heavy armour' }[d.armorKit] || 'Armoured', 'ok']);
     const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
     const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;
     drawBodyMap(el.querySelector('#i-body'), d);

@@ -67,6 +67,7 @@ const Combat = (() => {
     const b = fx.getBody(), ob = ofx.getBody();
     if (!canImpale(ob)) return false;
     const ud = b.getUserData();
+    if (ud.ent && ud.ent.def && ud.ent.def.inject && ob.getUserData().part) return false;   // a syringe needle never sinks in
     if (ud.impales && (ud.impales.length >= 3 || ud.impales.some((i) => i.tb === ob))) return false;
     const sp = Math.hypot(rv.x, rv.y);
     if (sp < 1.2) return false;
@@ -111,6 +112,11 @@ const Combat = (() => {
       const along = rv.x * ax.x + rv.y * ax.y;
       const held = typeof Input !== 'undefined' && Input.isHeld(b);
       if (along > (d.thr || 4) * (held ? 0.32 : 1) && along / sp > (held ? 0.4 : 0.5)) {
+        // syringes inject through a gap in any armour and leave no wound
+        if (oud.part && ent && ent.def && ent.def.inject) {
+          if (!ent.used) { ent.used = true; oud.ent.inject(ent.def.inject); Sound.play('heal', 0.4); }
+          return;
+        }
         if (oud.part && armorHard(oud.part)) {
           armorGlance(oud.ent, oud.part, p, ax, (along - 2) * (d.stab || 4) * massF * 0.6);
           return;
@@ -119,7 +125,6 @@ const Combat = (() => {
           const dm = (along - 2) * (d.stab || 4) * massF * 0.6;
           oud.ent.stabHit(oud.part, p, ax, dm);
           addStain(b, p.x, p.y, 0.03, pick(BLOOD));
-          if (ent && ent.def && ent.def.inject && !ent.used) { ent.used = true; oud.ent.inject(ent.def.inject); Sound.play('heal', 0.4); }
         } else {
           Sound.play('stab', 0.5); impactFx(oud.mat, p.x, p.y, -ax.x, -ax.y, 0.6);
           if (oud.onShot) oud.onShot(ob, p, along * 2, {});
@@ -136,9 +141,8 @@ const Combat = (() => {
         } else if (oud.part) {
           if (ud.impales && ud.impales.some((i) => i.tb === ob)) return;
           // swings are scored on how hard the edge lands and the weight behind it
-          const soft = oud.part.armor && oud.part.armor.hp > 0;    // soft armour turns most of a slash
+          const soft = !!oud.part.armor;    // soft armour turns most of a slash
           const dm = Math.max(2, into - thr * 0.45) * (d.cut || 3) * massF * (held ? 1.35 : 1) * (soft ? 0.45 : 1);
-          if (soft) oud.part.armor.hp -= dm * 0.3;
           const dir = v2(rv.x / sp, rv.y / sp);
           const severed = oud.ent.cutHit(oud.part, p, dir, dm, {});
           addStain(b, p.x, p.y, 0.035, pick(BLOOD));
@@ -187,6 +191,9 @@ const Combat = (() => {
     const u = tb.getUserData();
     // a stuck blade only goes further with a real shove: thick parts grip harder
     const part = u.part;
+    // one bite per dummy: an edge stuck in two jointed parts at once (head and chest at the neck)
+    // would be held along two different axes and could never slide back out
+    if (part && (wb.getUserData().impales || []).some((r) => r.part && r.tb.getUserData().ent === u.ent)) return false;
     const grip = !part ? 3000 : part.kind === 'torso' ? 5200 : part.n === 'head' ? 3800 : part.kind === 'leg' ? 3000 : 2400;
     const ld = { edge: true, depth: 0.6, friction: grip * (d.lodgeGrip || 1), breakF: d.breakF || 9000 };
     const n0 = (wb.getUserData().impales || []).length;
@@ -386,7 +393,7 @@ const Combat = (() => {
       if (ud.onBlast) ud.onBlast(b, k, { x, y, R, power, fall, occl });
       if (o.fire && k > 0.25 && Math.random() < 0.5) ignite(b, rand(5, 9));
     }
-    for (const dm of hitDummies) if (dm.alive) dm.koTimer = Math.max(dm.koTimer, 1.5);
+    for (const dm of hitDummies) if (dm.alive) dm.koTimer = Math.max(dm.koTimer, dm.blastKO != null ? dm.blastKO : 1.5);   // armour shortens the knockout
     // shrapnel
     const n = o.shrapnel || 0;
     for (let i = 0; i < n; i++) {
@@ -465,6 +472,11 @@ const Combat = (() => {
       const t = r.j.getJointTranslation();
       if (!r.d.barbed && t < -0.035 && G.time - r.t > 0.05) { unimpale(r, false); continue; }
       if (r.d.edge) {
+        // a lodged edge passes through the parts next to the wound instead of wedging against them
+        if (r.part) {
+          if (r.part.parent && !r.part.parent.body._dead) noCollide(r.wb, r.part.parent.body, 0.05);
+          for (const c of r.part.children) if (!c.body._dead) noCollide(r.wb, c.body, 0.05);
+        }
         if (t > r.depth + 0.01) {
           // the edge is being pushed further through
           const dd = t - r.depth;

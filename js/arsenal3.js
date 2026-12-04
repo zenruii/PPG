@@ -881,3 +881,16 @@ ITEM.flare.draw = function (ctx) {
 
 /* fuel pump belongs with the building parts */
 if (ITEM.fuelpump) ITEM.fuelpump.cat = 'parts';
+
+/* MG 42: a buzzsaw. Fires faster than anything else in the box, but its rounds are loaded down to
+   handgun-class penetration: they shred bare dummies and spark off any armour. */
+(function () {
+  const d = ITEM.mg42; if (!d) return;
+  const g = d.gun, P = ballistics('9x19');
+  d.rpm = 1800; g.rate = 60 / 1800;
+  g.pen = P.pen * 1.15; g.threat = P.E * 1.25; g.dismember = 0; g.knock *= 0.6;
+  g.recoil *= 0.6; g.kick = g.recoil * 0.05;
+  d.statLines = [CAL['792x57'].name + ' (reduced load)', `${Math.round(g.dmg)} dmg · ${Math.round(g.pen)} pen`, '1800 rpm'];
+  d.stat = d.statLines.join(' · ');
+  d.desc = `Stamped-steel machine gun tuned to an absurd 1800 rounds a minute. The rounds are loaded light: ${Math.round(g.dmg)} damage each, but only handgun-class penetration (${Math.round(g.pen)}), so any body armour stops them.`;
+})();

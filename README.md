@@ -41,14 +41,19 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 
 - **Gunshots.** Entry and exit wounds, penetration through several bodies, chance of fractures, headshots. Chest hits can reach the heart (death in seconds) or a lung (blood loss and fading consciousness); bigger rounds hit something vital more often.
 - **Visible damage.** Bruises land where the hit did and stay purple, deepening as they age. Bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, and blasts leave soot.
-- **Blades.** Lacerations, stab wounds, impalement and dismemberment. A swing that lands edge-first bites in and the blade sticks in the wound; pull it back out, or shove it further to cut through a limb. Stabs need less force than before. A running chainsaw or chainsword grinds into flesh and saws through limbs.
+- **Blades.** Lacerations, stab wounds, impalement and dismemberment. A swing that lands edge-first bites in and the blade sticks in the wound; pull it back out, or shove it further to cut through a limb. Stabs need less force than before. Swung blades slide off instead of wedging between the head and the body. A running chainsaw or chainsword grinds into flesh and saws through limbs.
 - **Blunt trauma.** Concussions and knockouts, skull fractures, broken necks, fractured limbs and ribs.
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
 - **Fire.** Started only by real fire (flamethrower, Molotov, flares, the Ignite tool, burning fuel); explosions scorch but don't set things alight. Spreads between limbs and wood, chars skin and causes shock.
 - **Blood loss.** Pulses with the heartbeat, clots over time and leads to fainting and death.
 - **Liquid blood.** Bullets throw a puff of spray where they go in and a jet out of the exit wound. Wounds pour connected streams, fresh stumps spurt in time with the heart for several seconds, drops splash, run down walls and bodies as drips and spread into pools on the floor.
 
-**Armoured dummies.** The People tab also has an Armored Dummy (plate carrier and combat helmet) and a Heavy Armor Dummy (full assault suit with a visored helmet and limb plates). Armour is rated like real body armour: soft armour and helmets stop handgun rounds, buckshot and shrapnel; rifle plates stop rounds up to 7.62 mm; the heavy suit's torso also stops 7.92 mm. Armour-piercing 5.7 mm goes through soft armour, and .338 Lapua and .50 BMG go through everything. A stopped round leaves a strike mark, a bruise and some pain but no wound. Each piece wears down and stops protecting once it is shot out (the Inspect panel shows armour left). Plates and helmets turn blades and arrows, and soft armour turns most of a slash.
+**Armoured dummies.** The People tab has three armoured variants, rated like real body armour:
+- **Light Armor Dummy:** a handgun-rated helmet and a rifle plate carrier over the chest. The belly and limbs are open.
+- **Medium Armor Dummy:** a rifle-rated full-cut helmet with ear cups and a mandible guard, a heavier chest plate, a soft belly panel, soft thigh armour, hard shin guards with knee pads, and armoured boots.
+- **Heavy Armor Dummy:** modelled on the real Maska-1SCh titanium helmet with its slotted steel face shield and a 6B13-style assault suit. Plates cover the chest, belly, upper and lower arms (elbow cops and armoured gloves), thighs and shins (knee cops), with steel-toed boots.
+
+Soft armour and helmets stop handgun rounds, buckshot and shrapnel; rifle plates stop rounds up to 7.62 mm. Armour-piercing rounds push through lighter ratings, and .338 Lapua and .50 BMG go through everything. A stopped round leaves a strike mark, a bruise and some pain but no wound. Armour does not wear out. It also soaks blasts: grenade, C4 and rocket fragments stop on armoured parts, and the heavy suit shrugs off blast knockouts entirely. Plates and helmets turn blades and arrows, and soft armour turns most of a slash.
 
 **Toughness.** Light rounds rarely knock anyone down: a single pistol or SMG hit to the legs makes them flinch and limp, and bones break mostly to heavy rifle rounds. Pain, blood loss and accumulated leg damage still bring them down.
 
@@ -60,7 +65,7 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 - Pistols and SMGs: Glock 17, .44 Magnum, Desert Eagle, Uzi, MP9, Kriss Vector, P90.
 - Rifles: AK-47, M4A1-S (suppressed), AUG, AWP, Mosin-Nagant, M40, Barrett M82.
 - Shotguns: SPAS-12, Mossberg 590, AA-12, Saiga-12 loaded with Dragon's Breath (sets targets alight).
-- Heavy: PKM, MG 42, M2 Browning, minigun (spin-up).
+- Heavy: PKM, MG 42 (1800 rounds a minute on a reduced load, so it hits like a handgun and any body armour stops it), M2 Browning, minigun (spin-up).
 
 **Other ranged weapons.** Crossbow and compound bow (hold to draw; arrows and bolts are barbed and stay lodged in what they hit), taser (makes the target convulse), harpoon gun (tethered; use again to reel in on its own, it drops the catch and reloads when it gets back, a third press cuts loose; the reel turns as the line runs), detonator flare gun (use again while the flare is out to blow it up), flamethrower.
 
@@ -68,7 +73,7 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Sci-fi.** Energy sword, laser sword, twin laser staff, plasma grenade (sticky), singularity grenade (black hole), railgun, plasma rifle, plasma cutter (slices limbs), ray gun, plasma cannon (charged orb that zaps everything nearby), tesla gun (chain lightning), freeze ray (frozen dummies shatter), gravity gun.
 
-**Gadgets.** Life syringe (heals and revives), adrenaline, sedative, hanging lamp, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
+**Gadgets.** Life syringe (heals and revives; syringes inject without leaving a wound), adrenaline, sedative, hanging lamp, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
 
 **Tanks.** M4 Sherman, Tiger I and Leopard 2, each spawned with a crew of four. Hulls are bolted together from separate armour plates on a frame with sprung road wheels and treads, so plates dent, get holed and fall off. Every plate has a real thickness (Sherman 63 mm sloped glacis, Tiger 100 mm flat front, Leopard 600 mm composite), and shells compare their penetration against the plate's thickness and impact angle. A penetrating shell explodes inside and sometimes cooks off the ammunition and throws the turret off. Shallow hits ricochet. A tank needs its driver to move and a gunner to fire.
 

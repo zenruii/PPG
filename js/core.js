@@ -38,7 +38,7 @@ const G = {
   time: 0, steps: 0,
   paused: false, slowmo: false,
   particles: [], tracers: [], beams: [], lights: [], fires: [],
-  deferred: [], noCollide: new Map(), contactEvents: [], impactRec: new Map(),
+  deferred: [], noCollide: new Map(), cutPass: new Map(), contactEvents: [], impactRec: new Map(),
   nextId: 1, groupCounter: 1, shake: 0,
   lifeView: false, selected: null, hover: null,
   stainBodies: new Set(),
@@ -189,7 +189,7 @@ function initWorld() {
 function resetWorld() {
   for (const e of G.entities.slice()) if (e !== G.groundEnt) e.remove();
   G.particles.length = 0; G.tracers.length = 0; G.beams.length = 0;
-  G.deferred.length = 0; G.noCollide.clear(); G.contactEvents.length = 0;
+  G.deferred.length = 0; G.noCollide.clear(); G.cutPass.clear(); G.contactEvents.length = 0;
   G.ground.getUserData().stains.length = 0;
   for (const b of G.stainBodies) if (!b._dead) b.getUserData().stains.length = 0;
   G.stainBodies.clear();
@@ -202,6 +202,11 @@ function resetWorld() {
 function pairKey(a, b) { const x = a.getUserData().id, y = b.getUserData().id; return x < y ? x + '|' + y : y + '|' + x; }
 function noCollide(a, b, sec) { G.noCollide.set(pairKey(a, b), G.time + sec); }
 
+function isBlade(b) {
+  const u = b.getUserData();
+  if (u._blade === undefined) { u._blade = false; for (let f = b.getFixtureList(); f; f = f.getNext()) { const d = f.getUserData(); if (d && d.sharp) u._blade = true; } }
+  return u._blade;
+}
 function onPreSolve(contact) {
   const fa = contact.getFixtureA(), fb = contact.getFixtureB();
   const ba = fa.getBody(), bb = fb.getBody();
@@ -218,13 +223,37 @@ function onPreSolve(contact) {
   const da = fa.getUserData(), db = fb.getUserData();
   // a running chainsaw chews into flesh rather than resting on it
   if ((da && da.saw && ub.part && ua.ent && ua.ent.st && ua.ent.st.on) || (db && db.saw && ua.part && ub.ent && ub.ent.st && ub.ent.st.on)) { contact.setEnabled(false); return; }
+  // a blade that is already buried in a dummy without being lodged (it cut in, then stopped) slides
+  // back out instead of being clamped in place by the overlap (it used to wedge under the head)
+  if ((ub.part && isBlade(ba)) || (ua.part && isBlade(bb))) {
+    // a held blade being pulled away from a part it is caught on (pinched in the seam between head
+    // and chest, or hooked by the guard) slips free instead of dragging against the hold
+    const blade = ub.part ? ba : bb, flesh = ub.part ? bb : ba, dr = typeof Input !== 'undefined' && Input.drag;
+    const wm = contact.getWorldManifold(null);
+    if (wm && dr && dr.body === blade && dr.strain > 0.25 && !(blade.getUserData().impales || []).some((r) => r.tb === flesh)) {
+      const n = blade === bb ? wm.normal : v2(-wm.normal.x, -wm.normal.y);      // out of the flesh
+      // pulled along or away from the surface, or back out through a cut it has just made
+      if (dr.pull.x * n.x + dr.pull.y * n.y > -0.25 * dr.strain || (G.cutPass.get(pairKey(ba, bb)) || 0) > G.time) { contact.setEnabled(false); return; }
+    }
+    if (wm && wm.separations && wm.separations.length && Math.min(...wm.separations) < -0.02) {
+      // only while it is coming out: pushing in still meets the body as before
+      const q = wm.points[0], vb = blade.getLinearVelocityFromWorldPoint(q), vf = flesh.getLinearVelocityFromWorldPoint(q);
+      const n = blade === bb ? wm.normal : v2(-wm.normal.x, -wm.normal.y);      // from the flesh toward the blade
+      const c = flesh.getWorldCenter(), bc = blade.getWorldCenter(), rvx = vb.x - vf.x, rvy = vb.y - vf.y;
+      const out = Math.max(rvx * n.x + rvy * n.y, (rvx * (bc.x - c.x) + rvy * (bc.y - c.y)) / (Math.hypot(bc.x - c.x, bc.y - c.y) || 1));
+      if (out > -0.3 && !(blade.getUserData().impales || []).some((r) => r.tb === flesh)) { contact.setEnabled(false); return; }
+    }
+  }
   if ((da && da.sharp === 'edge' && ub.part) || (db && db.sharp === 'edge' && ua.part)) {
     const wm = contact.getWorldManifold(null);
     if (wm && wm.points && wm.points.length) {
       const p = v2(wm.points[0].x, wm.points[0].y);
       const va = ba.getLinearVelocityFromWorldPoint(p), vb = bb.getLinearVelocityFromWorldPoint(p);
       const rv = v2(va.x - vb.x, va.y - vb.y);
-      if ((da && da.sharp === 'edge' && Combat.edgeWouldCut(fa, fb, p, rv)) || (db && db.sharp === 'edge' && Combat.edgeWouldCut(fb, fa, p, v2(-rv.x, -rv.y)))) { contact.setEnabled(false); return; }
+      if ((da && da.sharp === 'edge' && Combat.edgeWouldCut(fa, fb, p, rv)) || (db && db.sharp === 'edge' && Combat.edgeWouldCut(fb, fa, p, v2(-rv.x, -rv.y)))) {
+        G.cutPass.set(pairKey(ba, bb), G.time + 2);       // it may come back out the way it went in
+        contact.setEnabled(false); return;
+      }
     }
   }
   if ((da && da.sharp === 'tip') || (db && db.sharp === 'tip')) {
