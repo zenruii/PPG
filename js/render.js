@@ -210,6 +210,12 @@ function render(frameDt) {
   // screen-space overlays
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawRuler(ctx, view);
+  if (G.whiteout > 0.005) {
+    // flashbang: full white that holds, then fades
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(1, G.whiteout)})`;
+    ctx.fillRect(0, 0, W, H);
+    G.whiteout -= frameDt * (G.whiteout > 1 ? 1.2 : 0.45);
+  }
   Input.drawScreenOverlay(ctx);
 }
 
