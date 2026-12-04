@@ -48,6 +48,10 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 - **Blood loss.** Pulses with the heartbeat, clots over time and leads to fainting and death.
 - **Liquid blood.** Bullets throw a puff of spray where they go in and a jet out of the exit wound. Wounds pour connected streams, fresh stumps spurt in time with the heart for several seconds, drops splash, run down walls and bodies as drips and spread into pools on the floor.
 
+**Armoured dummies.** The People tab also has an Armored Dummy (plate carrier and combat helmet) and a Heavy Armor Dummy (full assault suit with a visored helmet and limb plates). Armour is rated like real body armour: soft armour and helmets stop handgun rounds, buckshot and shrapnel; rifle plates stop rounds up to 7.62 mm; the heavy suit's torso also stops 7.92 mm. Armour-piercing 5.7 mm goes through soft armour, and .338 Lapua and .50 BMG go through everything. A stopped round leaves a strike mark, a bruise and some pain but no wound. Each piece wears down and stops protecting once it is shot out (the Inspect panel shows armour left). Plates and helmets turn blades and arrows, and soft armour turns most of a slash.
+
+**Toughness.** Light rounds rarely knock anyone down: a single pistol or SMG hit to the legs makes them flinch and limp, and bones break mostly to heavy rifle rounds. Pain, blood loss and accumulated leg damage still bring them down.
+
 Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy and pick Inspect to open its stats: vitals, a body map, injury counts and current conditions.
 
 **Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, thunder hammer, baseball bat, crowbar, chainsaw, chainsword, shuriken.
@@ -89,6 +93,7 @@ js/gunmodels.js     side-profile firearm models traced from reference photos
 js/arsenal2.js      more weapons (bow, harpoon, taser, flamethrower)
 js/arsenal3.js      side-profile models for the bows, launchers and explosives; M320, flashbang
 js/turrets.js       sentry guns
+js/armor.js         body armour: ratings, stopping rounds and blades, drawing, armoured dummies
 js/town.js          furniture and street props
 js/build.js         building parts, welds, snap placement, building presets
 js/marks.js         bruises, fractures, burns and other visible damage

@@ -892,6 +892,11 @@ const UI = {
     if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
     if (d.tased > 0) conds.push(['Being tased', 'warn']);
     if (d.frozen > 0) conds.push(['Frozen solid', 'ko']); else if (d.frost > 0.2) conds.push(['Frostbitten', 'ko']);
+    const arm = P.filter((p) => p.armor);
+    if (arm.length) {
+      const pct = Math.max(0, Math.round(100 * arm.reduce((s, p) => s + Math.max(0, p.armor.hp), 0) / arm.reduce((s, p) => s + p.armor.max, 0)));
+      conds.push([`Armour ${pct}%`, pct > 50 ? 'ok' : pct > 0 ? 'warn' : 'bad']);
+    }
     const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
     const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;
     drawBodyMap(el.querySelector('#i-body'), d);

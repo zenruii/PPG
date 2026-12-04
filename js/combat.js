@@ -55,7 +55,7 @@ const Combat = (() => {
   function canImpale(ob) {
     const u = ob.getUserData();
     if (!u) return false;
-    if (u.part) return !u.part.body._dead;
+    if (u.part) return !u.part.body._dead && !armorHard(u.part);
     return u.mat === 'wood' || u.mat === 'rubber' || u.mat === 'plastic';
   }
 
@@ -94,6 +94,7 @@ const Combat = (() => {
     if (!oud || !oud.part || oud.part.body._dead) return false;
     const ud = fx.getBody().getUserData();
     if (ud.impales && ud.impales.some((i) => i.tb === ob)) return true;
+    if (armorHard(oud.part)) return false;
     return !!edgeBite(fx, ofx, rv);
   }
 
@@ -110,6 +111,10 @@ const Combat = (() => {
       const along = rv.x * ax.x + rv.y * ax.y;
       const held = typeof Input !== 'undefined' && Input.isHeld(b);
       if (along > (d.thr || 4) * (held ? 0.32 : 1) && along / sp > (held ? 0.4 : 0.5)) {
+        if (oud.part && armorHard(oud.part)) {
+          armorGlance(oud.ent, oud.part, p, ax, (along - 2) * (d.stab || 4) * massF * 0.6);
+          return;
+        }
         if (oud.part) {
           const dm = (along - 2) * (d.stab || 4) * massF * 0.6;
           oud.ent.stabHit(oud.part, p, ax, dm);
@@ -125,15 +130,20 @@ const Combat = (() => {
       const bite = edgeBite(fx, ofx, rv);
       if (bite) {
         const { nrm, into, thr, held } = bite;
-        if (oud.part) {
+        if (oud.part && armorHard(oud.part)) {
+          armorGlance(oud.ent, oud.part, p, nrm, Math.max(2, into - thr * 0.45) * (d.cut || 3) * massF);
+          noCollide(b, ob, 0.1);
+        } else if (oud.part) {
           if (ud.impales && ud.impales.some((i) => i.tb === ob)) return;
           // swings are scored on how hard the edge lands and the weight behind it
-          const dm = Math.max(2, into - thr * 0.45) * (d.cut || 3) * massF * (held ? 1.35 : 1);
+          const soft = oud.part.armor && oud.part.armor.hp > 0;    // soft armour turns most of a slash
+          const dm = Math.max(2, into - thr * 0.45) * (d.cut || 3) * massF * (held ? 1.35 : 1) * (soft ? 0.45 : 1);
+          if (soft) oud.part.armor.hp -= dm * 0.3;
           const dir = v2(rv.x / sp, rv.y / sp);
           const severed = oud.ent.cutHit(oud.part, p, dir, dm, {});
           addStain(b, p.x, p.y, 0.035, pick(BLOOD));
           // a solid hit that does not go clean through sticks in the wound
-          if (!severed && !oud.part.body._dead && into > thr * 1.12 && d.lodge !== false && lodgeEdge(b, ob, p, nrm, d, massF)) return;
+          if (!severed && !soft && !oud.part.body._dead && into > thr * 1.12 && d.lodge !== false && lodgeEdge(b, ob, p, nrm, d, massF)) return;
           noCollide(b, ob, 0.15);
         } else if (oud.mat === 'wood') {
           Sound.play('wood', 0.6);
@@ -223,9 +233,15 @@ const Combat = (() => {
       const fmat = (h.fx.getUserData() && h.fx.getUserData().mat) || ud.mat || 'stone';
       const m = MAT[fmat] || MAT.stone;
       const frac = clamp(energy / o.pen, 0.2, 1);
-      const dmg = o.dmg * (0.4 + 0.6 * frac);
+      const dmg0 = o.dmg * (0.4 + 0.6 * frac);
       if (b.isDynamic()) b.applyLinearImpulse(v2(dir.x * o.knock * frac, dir.y * o.knock * frac), h.p, true);
+      let dmg = dmg0;
       if (ud.part) {
+        if (ud.part.armor) {
+          const ar = armorBullet(ud.ent, ud.part, h, dir, o, dmg);
+          if (ar && ar.stop) { energy = -1; end = h.p; break; }       // the round stays in the armour
+          if (ar) { dmg *= ar.mul; energy -= o.pen * (1 - ar.mul) * 0.5; }
+        }
         const ex = exitPoint(h.fx, h.p, dir, 0.9);
         const thick = ex ? ex.len : 0.25;
         const after = energy - m.resist * (thick / 0.25) * (o.apFlesh || 1);

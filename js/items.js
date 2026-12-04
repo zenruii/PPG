@@ -141,7 +141,7 @@ function fireGun(it) {
   for (let i = 0; i < (g.pellets || 1); i++) {
     const a = a0 + rand(-1, 1) * (g.spread || 0);
     Combat.fireBullet({ x: m.x, y: m.y, dx: Math.cos(a), dy: Math.sin(a), dmg: g.dmg, pen: g.pen, src: b, ignoreEnt: it, knock: g.knock || 4,
-      caliber: g.caliber || 1, dismember: g.dismember, tracer: g.tracer, tw: g.tw, apMul: g.apMul, range: g.range, burn: g.burn, label: g.label });
+      caliber: g.caliber || 1, dismember: g.dismember, threat: g.threat, tracer: g.tracer, tw: g.tw, apMul: g.apMul, range: g.range, burn: g.burn, label: g.label });
     if (g.onPellet) g.onPellet(it, m, a);
   }
   b.applyLinearImpulse(v2(-fwd.x * g.recoil, -fwd.y * g.recoil), m, true);

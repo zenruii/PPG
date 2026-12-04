@@ -160,7 +160,7 @@ class Dummy extends Entity {
   canStand() {
     return this.alive && this.cons > 0.75 && this.stun <= 0 && !this.spineBroken && !this.neckBroken &&
       this.legOK('F') && this.legOK('B') && !this.parts.abdomen.detached && this.blood > 55 &&
-      (this.pain < 85 || this.adrenaline > 0) && !this.partList.some((p) => p.burning > 0);
+      (this.pain < 110 || this.adrenaline > 0) && !this.partList.some((p) => p.burning > 0);
   }
   strength() {
     if (!this.alive) return 0;
@@ -564,7 +564,7 @@ class Dummy extends Entity {
   legWeak(sd) {
     const th = this.parts['thigh' + sd], sh = this.parts['shin' + sd];
     const h = Math.min(th.hp / th.maxHp, sh.hp / sh.maxHp);
-    return clamp((0.75 - h) / 0.5, 0, 1);
+    return clamp((0.65 - h) / 0.55, 0, 1);
   }
 
   /* a stumbling step: swing the trailing foot out in the direction the body is falling */
@@ -759,14 +759,16 @@ class Dummy extends Entity {
     if (!p || amt <= 0) return;
     p.hp -= amt;
     this.lastHurt = G.time;
-    const pm = { bullet: 1.1, cut: 1.1, stab: 1.2, blunt: 0.9, burn: 1.4, blast: 1.0, energy: 1.2 }[type] || 1;
+    const pm = { bullet: 0.6, cut: 1.1, stab: 1.2, blunt: 0.9, burn: 1.4, blast: 1.0, energy: 1.2 }[type] || 1;
     if (this.alive) this.pain += amt * pm * (this.adrenaline > 0 ? 0.3 : 1);
     if (p.n === 'head') this.brain -= amt * (type === 'blunt' ? 0.9 : 1.4);
-    if (amt > 28 && this.state === 'stand') this.stun = Math.max(this.stun, 0.2 + amt / 70);
-    if (this.state === 'stand') this.stagger = Math.max(this.stagger || 0, 0.35 + Math.min(amt, 40) / 60);
+    // a stunning blow: a hard hit to the body or head, or a limb hit heavy enough to smash it
+    if (this.state === 'stand' && (amt > (p.kind === 'torso' || p.kind === 'head' ? 40 : 80))) this.stun = Math.max(this.stun, 0.2 + amt / 70);
+    // light hits (a pistol round in the leg) only make them flinch; heavier ones start a stumble
+    if (this.state === 'stand' && amt > 8) this.stagger = Math.max(this.stagger || 0, 0.25 + Math.min(amt, 40) / 80);
     this.flinch = 0.45;
     this.flinchPart = p.n;
-    if (p.kind === 'leg') { const sd = p.n.slice(-1); this.legShock = this.legShock || {}; this.legShock[sd] = Math.max(this.legShock[sd] || 0, Math.min(1.2, 0.3 + amt / 40)); }
+    if (p.kind === 'leg') { const sd = p.n.slice(-1); this.legShock = this.legShock || {}; this.legShock[sd] = Math.max(this.legShock[sd] || 0, Math.min(0.85, 0.1 + amt / 90)); }
   }
 
   addWound(p, wp, wn, r, bleed, type, ang = 0) {
@@ -916,8 +918,9 @@ class Dummy extends Entity {
     } else this.log((o.label || 'Gunshot wound') + ' · ' + p.label);
     if (p.n === 'chest') this.vitalHit(p, pt, dmg);
     if (o.label === 'Shrapnel wound') this.counts.shrapnel++; else this.counts.gunshot++;
-    if ((p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.2 * cal) this.breakBone(p, 0.5 + 0.2 * cal);
-    if (p.kind === 'torso' && Math.random() < 0.08 * cal) this.breakBone(p);
+    // a bullet only breaks the bone if it hits it: handgun rounds rarely do, heavy rifle rounds often shatter it
+    if ((p.kind === 'arm' || p.kind === 'leg') && Math.random() < Math.min(0.5, 0.035 * cal * cal)) this.breakBone(p, 0.5 + 0.2 * cal);
+    if (p.kind === 'torso' && Math.random() < Math.min(0.3, 0.02 * cal * cal)) this.breakBone(p);
     // dismember is 0..1: full-power anti-materiel rounds take limbs off, battle rifles only sometimes and never the head
     const dm = o.dismember === true ? 1 : (o.dismember || 0);
     const may = dm > 0 && p.d.sever && (dm >= 1 || p.n !== 'head');

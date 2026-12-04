@@ -48,6 +48,7 @@ function ballistics(key) {
 function fireArm(d) {
   const k = CAL[d.cal], B = ballistics(d.cal), g = d.gun;
   g.dmg = B.dmg; g.pen = B.pen; g.knock = B.knock; g.caliber = B.caliber;
+  g.threat = B.E * (k.ap || 1) ** 2;        // what body armour has to stop (joules, AP rounds count extra)
   if (B.dismember) g.dismember = B.dismember;
   if (k.pellets) { g.pellets = k.pellets; if (g.spread == null) g.spread = 0.065; g.label = 'Buckshot wound'; }
   if (k.burn) g.burn = k.burn;
@@ -192,7 +193,7 @@ const cycleOff = (it, amt, dur = 0.35) => Math.sin(since(it, 'pump', dur) * Math
 (() => {
   const d = ITEM.minigun; if (!d) return;
   const B = ballistics('762x51'), g = d.gun;
-  Object.assign(g, { dmg: B.dmg, pen: B.pen, knock: B.knock, caliber: B.caliber, dismember: B.dismember, rate: 60 / 3000, recoil: 0.7 * B.p * 0.25, kick: 0.04, tracer: '255,236,190', tw: 0.014 });
+  Object.assign(g, { dmg: B.dmg, pen: B.pen, knock: B.knock, caliber: B.caliber, dismember: B.dismember, threat: B.E, rate: 60 / 3000, recoil: 0.7 * B.p * 0.25, kick: 0.04, tracer: '255,236,190', tw: 0.014 });
   d.cat = 'heavy';
   d.statLines = [CAL['762x51'].name, `${Math.round(B.dmg)} dmg · ${Math.round(B.pen)} pen`, '3000 rpm'];
   d.stat = d.statLines.join(' · ');
