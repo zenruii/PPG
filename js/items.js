@@ -281,7 +281,7 @@ defItem({
     if (it.st.t < 1.4) b.applyForceToCenter(v2(f.x * 420, f.y * 420), true);
     const v = b.getLinearVelocity();
     if (v.length() > 3) { const err = angNorm(Math.atan2(v.y, v.x) - b.getAngle()); b.setAngularVelocity(err * 12); }
-    const tail = b.getWorldPoint(v2(-0.22, 0));
+    const tail = b.getWorldPoint(v2(-0.41, 0));
     if (it.st.t < 1.4) {
       addP({ type: 'fire', x: tail.x, y: tail.y, vx: -f.x * 3 + rand(-0.4, 0.4), vy: -f.y * 3 + rand(-0.4, 0.4), life: rand(0.08, 0.18), size: rand(0.08, 0.14) });
       R.frameLights && addLight(tail.x, tail.y, 1.2, '255,170,80', 0.35);

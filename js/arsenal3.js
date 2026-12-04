@@ -431,71 +431,115 @@ function txt(ctx, s, x, y, size, col, font = 'bold') {
   };
 })();
 
-/* ============================================================ RPG-7 and the PG-7V rocket */
+/* ============================================================ RPG-7 and the PG-7V rocket
+   Launcher traced from the Small Arms Survey RPG-7 identification sheet photo; rocket from the
+   dimensioned PG-7 drawing in the JMU CISR ordnance guide (608 mm long, 85 mm warhead, 40 mm motor).
+   Rocket coordinates: x = 0 at the warhead's base, nose forward at +0.427, motor back to -0.405. */
 function pg7v(ctx, flying) {
-  const OD = '#55603d', MOT = '#2f3328';
-  // sustainer motor and (in flight) the tail fins
-  bar(ctx, -0.22, -0.026, 0.004, 0.026, MOT, 0.35, 0.004);
-  for (const x of [-0.17, -0.09]) seam(ctx, [x, -0.026, x, 0.026], 'rgba(0,0,0,0.4)', 0.0018);
+  const OD = '#56603c', MOT = '#2c3029';
+  // sustainer motor with its two bands; nozzle ring just behind the warhead
+  bar(ctx, -0.405, -0.027, -0.085, 0.027, MOT, 0.35, 0.004);
+  for (const x of [-0.246, -0.309]) bar(ctx, x - 0.006, -0.028, x + 0.006, 0.028, '#3b4036', 0.3, 0.001);
+  bar(ctx, -0.088, -0.028, 0.002, 0.028, '#3a3f35', 0.35, 0.003);
+  for (const x of [-0.07, -0.05, -0.03]) part(ctx, '#1d201a', [[x, 0.028], [x + 0.012, 0.028], [x + 0.016, 0.018], [x + 0.004, 0.018]], null);
   if (flying) {
-    for (const s of [1, -1]) part(ctx, '#2a2e24', [[-0.22, s * 0.026], [-0.16, s * 0.026], [-0.19, s * 0.064], [-0.232, s * 0.064]], 'rgba(255,255,255,0.12)', 0.0018);
-    box(ctx, -0.215, -0.004, -0.16, 0.004, '#1f221b', 0.2, 0.001);
+    // tail fins unfolded in flight: one above, one below, the hub behind
+    for (const s of [1, -1]) part(ctx, '#23261f', [[-0.405, s * 0.027], [-0.36, s * 0.027], [-0.375, s * 0.075], [-0.412, s * 0.075]], 'rgba(255,255,255,0.12)', 0.0018);
+    box(ctx, -0.42, -0.014, -0.4, 0.014, '#1b1d19', 0.2, 0.003);
   }
-  // warhead: base cone, body, ogive, piezo fuze tip
-  const segs = [[0.0, 0.026], [0.05, 0.068], [0.12, 0.068], [0.24, 0.062, 0.29, 0.013], [0.322, 0.006], [0.322, -0.006], [0.29, -0.013], [0.24, -0.062, 0.12, -0.068], [0.05, -0.068], [0.0, -0.026]];
-  part(ctx, cyl(ctx, -0.068, 0.068, OD, 0.35), segs, 'rgba(0,0,0,0.5)', 0.0025);
-  seam(ctx, [0.05, -0.068, 0.05, 0.068], 'rgba(0,0,0,0.35)', 0.002);
-  seam(ctx, [0.12, -0.068, 0.12, 0.068], 'rgba(0,0,0,0.35)', 0.002);
-  box(ctx, 0.07, -0.068, 0.085, 0.068, '#20231a', 0.2, 0.001);
-  part(ctx, cyl(ctx, -0.013, 0.013, '#a9aeb3', 0.4), [[0.29, 0.013], [0.322, 0.006], [0.322, -0.006], [0.29, -0.013]], 'rgba(0,0,0,0.5)', 0.0015);
-  txt(ctx, 'ПГ-7В', 0.135, 0.0, 0.018, 'rgba(0,0,0,0.55)');
+  // warhead: rear cone up to the 85 mm band, long front cone, nose cap
+  part(ctx, cyl(ctx, -0.058, 0.058, OD, 0.35), [[0.0, 0.027], [0.142, 0.058], [0.193, 0.058], [0.4, 0.019], [0.4, -0.019], [0.193, -0.058], [0.142, -0.058], [0.0, -0.027]], 'rgba(0,0,0,0.5)', 0.0025);
+  bar(ctx, 0.142, -0.059, 0.193, 0.059, '#4d5735', 0.35, 0.002);
+  for (const x of [0.149, 0.186]) seam(ctx, [x, -0.058, x, 0.058], 'rgba(0,0,0,0.35)', 0.0018);
+  ctx.save(); gpath(ctx, [[0.193, 0.058], [0.4, 0.019], [0.4, -0.019], [0.193, -0.058]]); ctx.clip();
+  for (const y of [0.03, 0.0, -0.03]) line(ctx, 0.2, y * 1.6, 0.4, y * 0.5, 'rgba(0,0,0,0.18)', 0.002);
+  ctx.restore();
+  part(ctx, cyl(ctx, -0.019, 0.019, '#b49b5a', 0.4), [[0.4, 0.019], [0.418, 0.018], [0.427, 0.01], [0.427, -0.01], [0.418, -0.018], [0.4, -0.019]], 'rgba(0,0,0,0.5)', 0.0018);
+  txt(ctx, 'ПГ-7В', 0.03, -0.004, 0.016, 'rgba(10,10,10,0.55)');
 }
 (function () {
   const r = ITEM.rocket;
-  r.fix = [{ box: [0.11, 0.026, -0.11, 0] }, { poly: [[0, 0.026], [0.05, 0.068], [0.12, 0.068], [0.32, 0.0], [0.12, -0.068], [0.05, -0.068], [0, -0.026]] }];
-  r.bb = [-0.24, -0.07, 0.33, 0.07];
+  r.fix = [{ box: [0.2, 0.027, -0.205, 0] }, { poly: [[0, 0.027], [0.142, 0.058], [0.193, 0.058], [0.427, 0.0], [0.193, -0.058], [0.142, -0.058], [0, -0.027]] }];
+  r.bb = [-0.43, -0.08, 0.43, 0.08];
   r.draw = function (ctx) { pg7v(ctx, true); };
   const d = ITEM.rpg;
   d.name = 'RPG-7';
-  d.bb = [-0.64, -0.13, 1.03, 0.15];
+  // trace frame: venturi rim at x 0, muzzle at 1.3, tube axis at y 0.23. Shifted so the axis is item y 0.06.
+  const OX = 0.65, OY = 0.17, mv = (x, y) => [x - OX, y - OY];
+  d.fix = [
+    { box: [0.555, 0.034, 0.745 - OX, 0.06] },
+    { poly: [mv(0.0, 0.135), mv(0.03, 0.14), mv(0.2, 0.195), mv(0.2, 0.265), mv(0.03, 0.3), mv(0.0, 0.3)] },
+    { poly: [mv(0.44, 0.198), mv(0.56, 0.172), mv(0.72, 0.168), mv(0.72, 0.29), mv(0.56, 0.286), mv(0.44, 0.262)], mat: 'wood' },
+    bx(...mv(0.835, 0.0), ...mv(0.89, 0.2), 'wood'), bx(...mv(0.985, 0.0), ...mv(1.05, 0.2), 'wood'),
+  ];
+  d.bb = [-0.66, -0.18, 1.08, 0.24];
+  d.activate = function (it) {
+    if (!it.st.loaded) return;
+    it.st.loaded = false;
+    const f = it.fwd(), m = it.wp(0.66, 0.06), back = it.wp(-0.66, 0.06), v = it.body.getLinearVelocity();
+    const rk = new Item(ITEM.rocket, m.x, m.y, false, Math.atan2(f.y, f.x));
+    rk.body.setLinearVelocity(v2(v.x + f.x * 24, v.y + f.y * 24));
+    G.noCollide.set(pairKey(rk.body, it.body), G.time + 0.4);
+    it.body.applyLinearImpulse(v2(-f.x * 6, -f.y * 6), m, true);
+    for (let i = 0; i < 14; i++) smoke(back.x, back.y, 1, 0.2, 'rgba(170,170,175,', 2, -f.x * rand(2, 5), -f.y * rand(2, 5));
+    addP({ type: 'flash', x: back.x, y: back.y, life: 0.08, size: 0.6 });
+    Sound.play('rocket', 1);
+    defer(() => { if (!it.dead) { it.st.loaded = true; Sound.play('pump', 0.4); } }, 2.2);
+  };
   d.draw = function (ctx, it) {
-    const T = '#2e3230', W = '#7a3a1a', K = '#18191b';
-    // PG-7 optic sits on the left side: only its top shows above the tube
-    box(ctx, -0.3, 0.07, -0.08, 0.135, '#1e2022', 0.28, 0.008);
-    bar(ctx, -0.36, 0.1, -0.296, 0.138, '#121314', 0.3, 0.006);
-    box(ctx, -0.08, 0.075, -0.05, 0.132, '#151617', 0.25, 0.004);
-    bar(ctx, -0.205, 0.133, -0.175, 0.148, '#2a2c2f', 0.3, 0.002);
-    knurl(ctx, -0.204, -0.176, 0.136, 0.146, 0.004);
-    // grips and trigger group under the tube
-    part(ctx, vol(ctx, -0.115, 0.02, K, 0.2), [[-0.148, 0.02], [-0.098, 0.02], [-0.104, -0.08], [-0.112, -0.112], [-0.152, -0.11], [-0.15, -0.08]]);
-    for (let y = -0.1; y < 0.0; y += 0.01) line(ctx, -0.148, y, -0.103, y, 'rgba(255,255,255,0.05)', 0.002);
-    box(ctx, -0.1, -0.006, 0.0, 0.022, '#232528', 0.25, 0.003);
-    triggerGuard(ctx, [[-0.096, -0.004], [-0.095, -0.04], [-0.035, -0.042], [-0.03, -0.004]], '#1d1f22', 0.006);
-    blade(ctx, -0.075, -0.006, 0.026, '#0f1012', 0.0055);
-    part(ctx, vol(ctx, -0.1, 0.02, K, 0.2), [[0.1, 0.02], [0.142, 0.02], [0.138, -0.09], [0.13, -0.1], [0.104, -0.098], [0.1, -0.085]]);
-    // launcher tube, venturi and blast cone
-    bar(ctx, -0.5, 0.02, 0.6, 0.1, T, 0.35, 0.006);
-    part(ctx, cyl(ctx, -0.008, 0.128, '#262927', 0.38), [[-0.5, 0.02], [-0.535, 0.02], [-0.63, -0.008], [-0.636, -0.004], [-0.636, 0.124], [-0.63, 0.128], [-0.535, 0.1], [-0.5, 0.1]], 'rgba(0,0,0,0.5)', 0.0025);
-    seam(ctx, [-0.535, 0.022, -0.535, 0.098], 'rgba(255,255,255,0.12)', 0.002);
-    bar(ctx, 0.585, 0.016, 0.605, 0.104, '#242725', 0.3, 0.003);
-    // wooden heat guards held by steel bands
-    for (const [x0, x1, s] of [[-0.43, -0.21, 51], [0.0, 0.24, 52]]) {
-      const g = [[x0, 0.106], [x1, 0.106], [x1 + 0.006, 0.094], [x1 + 0.006, 0.026], [x1, 0.014], [x0, 0.014], [x0 - 0.006, 0.026], [x0 - 0.006, 0.094]];
-      part(ctx, cyl(ctx, 0.014, 0.106, W, 0.3), g, 'rgba(0,0,0,0.45)', 0.0025);
-      wood(ctx, g, W, 0, 0.014, 0.106, s);
-      for (const x of [x0 + 0.01, x1 - 0.01]) bar(ctx, x - 0.007, 0.01, x + 0.007, 0.11, '#2a2d2b', 0.3, 0.002);
-    }
-    // iron sights
-    part(ctx, vol(ctx, 0.1, 0.14, K, 0.3), [[0.49, 0.1], [0.52, 0.1], [0.512, 0.112], [0.508, 0.138], [0.5, 0.138], [0.496, 0.112]]);
-    part(ctx, vol(ctx, 0.1, 0.13, K, 0.3), [[-0.05, 0.1], [-0.01, 0.1], [-0.014, 0.112], [-0.03, 0.128], [-0.046, 0.112]]);
-    // sling swivels
-    for (const x of [-0.37, 0.4]) { ctx.strokeStyle = '#3b3f45'; ctx.lineWidth = 0.004; ctx.beginPath(); ctx.ellipse(x, 0.012, 0.012, 0.008, 0, 0, TAU); ctx.stroke(); }
-    // loaded: the PG-7V's warhead sticks out of the muzzle
-    if (it.st.loaded !== false) {
-      ctx.save(); ctx.beginPath(); ctx.rect(0.6, -0.1, 0.5, 0.3); ctx.clip();
-      ctx.translate(0.7, 0.06); pg7v(ctx, false);
+    ctx.save(); ctx.translate(-OX, -OY);
+    const T = '#25282a', W = '#8a4a22', K = '#16171a', ST = '#6d7278', yc = 0.23;
+    // grips: rear hold grip under the optic, front pistol grip under the trigger housing (wood, chequered)
+    for (const [x0, x1, top] of [[0.835, 0.89, 0.165], [0.985, 1.05, 0.11]]) {
+      const g = [[x0, top], [x1, top], [x1 - 0.004, 0.012], [x1 - 0.012, 0.0], [x0 + 0.01, 0.0], [x0 + 0.002, 0.012]];
+      part(ctx, vol(ctx, 0, top, '#6e3518', 0.2), g, 'rgba(0,0,0,0.5)', 0.0022);
+      ctx.save(); gpath(ctx, g); ctx.clip();
+      for (let i = -0.2; i < 0.2; i += 0.007) { line(ctx, x0 + i, 0, x0 + i + 0.2, 0.2, 'rgba(0,0,0,0.2)', 0.0014); line(ctx, x0 + i + 0.2, 0, x0 + i, 0.2, 'rgba(0,0,0,0.2)', 0.0014); }
       ctx.restore();
+      box(ctx, x0 - 0.004, top - 0.008, x1 + 0.004, top + 0.004, K, 0.2, 0.002);
     }
+    // receiver bracket under the tube with the safety/hammer lever, then the trigger housing and guard
+    box(ctx, 0.8, 0.165, 0.97, 0.198, K, 0.22, 0.003);
+    strip(ctx, [0.865, 0.185, 0.9, 0.2, 0.958, 0.188], 0.007, '#a9aeb3');
+    part(ctx, vol(ctx, 0.1, 0.198, ST, 0.25), [[0.97, 0.198], [1.1, 0.198], [1.105, 0.17], [1.09, 0.11], [1.045, 0.105], [0.975, 0.11], [0.968, 0.15]], 'rgba(0,0,0,0.5)', 0.0022);
+    part(ctx, '#0c0d0e', [[1.058, 0.168], [1.088, 0.168], [1.094, 0.138], [1.08, 0.118], [1.058, 0.118]], null);
+    blade(ctx, 1.064, 0.168, 0.036, '#1a1b1d', 0.006);
+    engrave(ctx, '1965', 0.995, 0.17, 0.011, 'rgba(0,0,0,0.45)');
+    for (const p of [[0.985, 0.185], [1.08, 0.188], [0.985, 0.125]]) pin(ctx, p[0], p[1], 0.003, '#8a9096');
+    // venturi bell
+    part(ctx, cyl(ctx, 0.135, 0.3, '#2a2d2f', 0.38), [[0.2, 0.197], [0.11, 0.186], [0.05, 0.168], [0.022, 0.145], [0.004, 0.135], [0.0, 0.14], [0.0, 0.296], [0.004, 0.302], [0.022, 0.292], [0.05, 0.27], [0.11, 0.25], [0.2, 0.263]], 'rgba(0,0,0,0.55)', 0.0025);
+    part(ctx, cyl(ctx, 0.135, 0.302, '#1b1d1f', 0.3), [[0.0, 0.14], [0.01, 0.138], [0.01, 0.298], [0.0, 0.296]], 'rgba(255,255,255,0.12)', 0.002);
+    // launch tube
+    bar(ctx, 0.19, yc - 0.033, 1.3, yc + 0.033, T, 0.38, 0.004);
+    bar(ctx, 1.282, yc - 0.036, 1.3, yc + 0.036, '#1f2224', 0.3, 0.002);
+    // rear collar with sling loop and lug
+    bar(ctx, 0.214, yc - 0.04, 0.242, yc + 0.04, '#1f2224', 0.3, 0.002);
+    part(ctx, vol(ctx, 0.27, 0.285, K, 0.3), [[0.22, 0.27], [0.236, 0.27], [0.234, 0.286], [0.222, 0.286]]);
+    ctx.strokeStyle = '#3b3f45'; ctx.lineWidth = 0.004; ctx.beginPath(); ctx.ellipse(0.24, 0.17, 0.009, 0.014, 0, 0, TAU); ctx.stroke();
+    // the long wooden heat guard: slim at the back, swelling toward its front band
+    const hg = [[0.245, yc + 0.033], [0.42, yc + 0.034], [0.44, yc + 0.031], [0.5, yc + 0.045], [0.56, yc + 0.056], [0.7, yc + 0.057], [0.7, yc - 0.057], [0.56, yc - 0.056], [0.5, yc - 0.045], [0.44, yc - 0.031], [0.42, yc - 0.034], [0.245, yc - 0.033]];
+    part(ctx, cyl(ctx, yc - 0.057, yc + 0.057, W, 0.32), hg, 'rgba(0,0,0,0.5)', 0.0025);
+    ctx.save(); gpath(ctx, hg); ctx.clip();
+    for (let x = 0.25; x < 0.7; x += 0.006) line(ctx, x, yc - 0.06, x + 0.002, yc + 0.06, 'rgba(60,25,8,0.16)', 0.0016);   // turned grooves
+    line(ctx, 0.25, yc + 0.02, 0.7, yc + 0.034, 'rgba(255,220,180,0.18)', 0.006);
+    ctx.restore();
+    for (const [x0, x1, r] of [[0.238, 0.252, 0.037], [0.42, 0.442, 0.037], [0.698, 0.722, 0.061]]) bar(ctx, x0, yc - r, x1, yc + r, '#1d1f21', 0.3, 0.002);
+    for (const x of [0.43, 0.71]) part(ctx, vol(ctx, 0.14, 0.17, K, 0.3), [[x - 0.008, yc - 0.035], [x + 0.008, yc - 0.035], [x + 0.006, 0.15], [x - 0.006, 0.15]]);
+    // PGO-7 optic on its bracket (mounted on the side facing us)
+    box(ctx, 0.82, 0.258, 0.885, 0.3, K, 0.25, 0.003);
+    part(ctx, vol(ctx, 0.285, 0.39, '#26282b', 0.25), [[0.84, 0.29], [0.93, 0.29], [0.935, 0.335], [0.962, 0.345], [0.965, 0.395], [0.885, 0.395], [0.875, 0.37], [0.84, 0.37]], 'rgba(255,255,255,0.12)', 0.0025);
+    bar(ctx, 0.8, 0.305, 0.845, 0.355, '#1d1f22', 0.35, 0.004);
+    fillRR(ctx, 0.772, 0.288, 0.03, 0.098, 0.012, vol(ctx, 0.288, 0.386, '#111213', 0.2), 'rgba(255,255,255,0.1)', 0.002);
+    for (const y of [0.31, 0.33, 0.35]) line(ctx, 0.776, y, 0.798, y, 'rgba(255,255,255,0.06)', 0.002);
+    ball(ctx, 0.94, 0.37, 0.018, '#2c2e31');
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.002; ctx.beginPath(); ctx.arc(0.94, 0.37, 0.011, 0, TAU); ctx.stroke();
+    box(ctx, 0.9, 0.296, 0.93, 0.31, '#3a3d40', 0.25, 0.002);
+    // front sight block near the muzzle
+    part(ctx, vol(ctx, 0.263, 0.302, K, 0.25), [[1.17, 0.263], [1.25, 0.263], [1.25, 0.292], [1.238, 0.302], [1.18, 0.302], [1.17, 0.292]]);
+    box(ctx, 1.205, 0.302, 1.215, 0.318, K, 0.2, 0.001);
+    // loaded: the PG-7V warhead sits in front of the muzzle, motor inside the tube
+    if (it.st.loaded !== false) { ctx.save(); ctx.beginPath(); ctx.rect(1.3, 0, 0.5, 0.5); ctx.clip(); ctx.translate(1.3, yc); pg7v(ctx, false); ctx.restore(); }
+    ctx.restore();
   };
 })();
 
