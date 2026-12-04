@@ -568,13 +568,16 @@ defItem({
 });
 defItem({
   id: 'glm', name: 'M320 Grenade Launcher', desc: 'Single-shot 40 mm launcher. Grenades arm a few metres out and burst on impact.', cat: 'explosives', mat: 'plastic', mass: 3.3, bullet: true,
-  fix: [bx(-0.12, 0.028, 0.335, 0.118), { poly: [[-0.062, 0.03], [-0.008, 0.03], [-0.026, -0.08], [-0.072, -0.08]] }, bx(-0.43, -0.035, -0.12, 0.1, 'plastic')],
-  bb: [-0.44, -0.1, 0.34, 0.13],
+  // traced from a right-side photo of the stand-alone HK GLM / M320 (trace frame: buttpad at x 0, muzzle at 0.68,
+  // bore axis at y 0.255). Shifted so the top of the pistol grip is the item origin.
+  fix: [bx(-0.08, 0.0, 0.33, 0.135), bx(0.33, 0.0, 0.41, 0.12), { poly: [[-0.055, 0.0], [0.045, 0.0], [0.02, -0.16], [-0.055, -0.16]] },
+    bx(-0.267, -0.06, -0.18, 0.225, 'plastic'), bx(-0.18, 0.12, -0.08, 0.142), { poly: [[0.295, 0.0], [0.36, 0.0], [0.345, -0.2], [0.29, -0.2]], mat: 'plastic' }],
+  bb: [-0.275, -0.205, 0.415, 0.235],
   init(it) { it.st.loaded = true; },
   activate(it) {
     if (!it.st.loaded) return;
     it.st.loaded = false;
-    const f = it.fwd(), m = it.wp(0.36, 0.062), v = it.body.getLinearVelocity();
+    const f = it.fwd(), m = it.wp(0.43, 0.055), v = it.body.getLinearVelocity();
     const g = new Item(ITEM.gl40, m.x, m.y, false, Math.atan2(f.y, f.x));
     g.body.setLinearVelocity(v2(v.x + f.x * 30, v.y + f.y * 30));
     G.noCollide.set(pairKey(g.body, it.body), G.time + 0.3);
@@ -585,28 +588,65 @@ defItem({
     defer(() => { if (!it.dead) { it.st.loaded = true; Sound.play('pump', 0.4); } }, 1.6);
   },
   draw(ctx, it) {
-    const K = '#2a2c2f', AL = '#3a3e44';
-    // collapsible stock on its tube
-    bar(ctx, -0.33, 0.055, -0.1, 0.08, '#1d1f22', 0.35, 0.004);
-    shpHole(ctx, vol(ctx, -0.038, 0.1, K, 0.2), [[-0.425, 0.1], [-0.31, 0.094], [-0.3, 0.07], [-0.31, 0.04], [-0.38, 0.0], [-0.425, -0.035]],
-      [[-0.405, 0.075], [-0.33, 0.072], [-0.33, 0.055], [-0.39, 0.03], [-0.405, 0.025]], EDGE, 0.0025);
-    box(ctx, -0.438, -0.04, -0.423, 0.104, '#141517', 0.15, 0.004);
-    // grip and the big gloved-hand trigger guard
-    part(ctx, vol(ctx, -0.085, 0.03, K, 0.2), [[-0.062, 0.03], [-0.008, 0.03], [-0.022, -0.06], [-0.03, -0.082], [-0.07, -0.078], [-0.074, -0.06]]);
-    for (let y = -0.07; y < 0.02; y += 0.009) line(ctx, -0.066 + (0.03 - y) * 0.12, y, -0.024 + (0.03 - y) * 0.12, y, 'rgba(255,255,255,0.05)', 0.002);
-    triggerGuard(ctx, [[-0.005, 0.03], [-0.005, -0.03], [0.075, -0.032], [0.08, 0.03]], '#202225', 0.007);
-    blade(ctx, 0.02, 0.03, 0.03, '#111214', 0.006);
-    // receiver, selector, top rail
-    part(ctx, vol(ctx, 0.028, 0.106, K, 0.22), [[-0.12, 0.04], [-0.1, 0.028], [0.09, 0.028], [0.09, 0.04], [0.2, 0.04], [0.2, 0.106], [-0.12, 0.106]]);
-    box(ctx, -0.085, 0.058, -0.055, 0.074, '#3f4348', 0.3, 0.003);
-    for (let x = -0.11; x < 0.19; x += 0.014) box(ctx, x, 0.106, x + 0.009, 0.116, '#1c1e21', 0.2, 0.001);
-    // barrel, muzzle ring, folded leaf sight
-    bar(ctx, 0.09, 0.03, 0.33, 0.096, AL, 0.4, 0.006);
-    bar(ctx, 0.315, 0.026, 0.336, 0.1, '#2b2e33', 0.35, 0.004);
-    seam(ctx, [0.2, 0.033, 0.2, 0.094]);
-    part(ctx, vol(ctx, 0.106, 0.124, K, 0.3), [[0.15, 0.106], [0.19, 0.106], [0.19, 0.114], [0.155, 0.124]]);
-    engrave(ctx, '40MM', 0.24, 0.06, 0.012, 'rgba(255,255,255,0.22)');
-    engrave(ctx, 'M320', -0.04, 0.09, 0.011, 'rgba(255,255,255,0.22)');
+    const K = '#26282b', AL = '#33373c', RUB = '#1c1d1f';
+    ctx.save(); ctx.translate(-0.27, -0.2);
+    // ---- stock: ribbed rubber buttpad on a single rod that slides through the top of the receiver
+    bar(ctx, 0.085, 0.321, 0.6, 0.342, '#2c2f33', 0.3, 0.003);
+    ctx.strokeStyle = '#2c2f33'; ctx.lineWidth = 0.0045; ctx.beginPath(); ctx.arc(0.115, 0.356, 0.009, 0, TAU); ctx.stroke();   // sling loop
+    box(ctx, 0.111, 0.338, 0.119, 0.35, '#2c2f33', 0.2, 0.001);
+    for (let y = 0.168; y < 0.392; y += 0.0105) fillRR(ctx, 0.0, y, 0.012, 0.006, 0.0025, '#151617', null);
+    fillRR(ctx, 0.004, 0.14, 0.086, 0.285, 0.022, vol(ctx, 0.14, 0.425, RUB, 0.25), EDGE, 0.0025);
+    fillRR(ctx, 0.022, 0.172, 0.031, 0.212, 0.01, '#161719', 'rgba(255,255,255,0.08)', 0.002);
+    line(ctx, 0.08, 0.16, 0.08, 0.405, 'rgba(255,255,255,0.07)', 0.003);
+    // ---- lower: pistol grip and trigger housing (polymer)
+    part(ctx, vol(ctx, 0.04, 0.3, K, 0.2), [[0.2, 0.3], [0.268, 0.3], [0.268, 0.205], [0.452, 0.205], [0.452, 0.172], [0.425, 0.168], [0.322, 0.168],
+      [0.316, 0.16], [0.302, 0.1], [0.292, 0.046], [0.284, 0.038], [0.222, 0.038], [0.214, 0.048], [0.226, 0.1], [0.234, 0.15], [0.226, 0.186], [0.2, 0.214]]);
+    for (let y = 0.055; y < 0.15; y += 0.009) line(ctx, 0.222 + (y < 0.1 ? (y - 0.05) * 0.25 : 0.012), y, 0.296 + (y - 0.05) * 0.17, y, 'rgba(255,255,255,0.035)', 0.002);
+    seam(ctx, [0.2, 0.214, 0.244, 0.235, 0.268, 0.235]);
+    triggerGuard(ctx, [[0.319, 0.166], [0.33, 0.133], [0.4, 0.132], [0.418, 0.148], [0.42, 0.18]], '#1e2023', 0.0065);
+    strip(ctx, [0.358, 0.2, 0.355, 0.178, 0.364, 0.152], 0.008, '#141517');
+    box(ctx, 0.422, 0.174, 0.452, 0.205, K, 0.2, 0.004); pin(ctx, 0.436, 0.19, 0.006, '#3d4146');
+    // selector (S above, F in red) and the rear push button
+    fillCircle(ctx, 0.212, 0.287, 0.0085, '#1a1b1d', 'rgba(255,255,255,0.15)', 0.002); pin(ctx, 0.212, 0.287, 0.004, '#4a4f55');
+    part(ctx, vol(ctx, 0.24, 0.275, '#2f3236', 0.25), [[0.218, 0.262], [0.24, 0.276], [0.248, 0.262], [0.236, 0.245]]);
+    engrave(ctx, 'S', 0.212, 0.262, 0.012, 'rgba(255,255,255,0.75)');
+    engrave(ctx, 'F', 0.216, 0.246, 0.011, '#c8262a');
+    // ---- upper receiver around the barrel (aluminium), rear hinge lug
+    fillRR(ctx, 0.15, 0.284, 0.055, 0.04, 0.016, vol(ctx, 0.284, 0.324, AL, 0.22), EDGE, 0.0025); pin(ctx, 0.172, 0.303, 0.006, '#4a4f55');
+    part(ctx, vol(ctx, 0.205, 0.322, AL, 0.22), [[0.19, 0.322], [0.6, 0.322], [0.6, 0.205], [0.268, 0.205], [0.268, 0.29], [0.19, 0.29]]);
+    part(ctx, vol(ctx, 0.3, 0.33, AL, 0.25), [[0.41, 0.322], [0.418, 0.332], [0.445, 0.332], [0.452, 0.322]]);
+    pin(ctx, 0.431, 0.31, 0.006, '#4a4f55'); pin(ctx, 0.586, 0.31, 0.004, '#4a4f55');
+    // window down the side of the barrel; the barrel and slot show through it
+    fillRR(ctx, 0.272, 0.212, 0.312, 0.08, 0.02, '#0f1012', 'rgba(255,255,255,0.12)', 0.002);
+    fillRR(ctx, 0.282, 0.224, 0.014, 0.057, 0.007, '#060607', 'rgba(255,255,255,0.1)', 0.0015);
+    fillRR(ctx, 0.31, 0.222, 0.255, 0.06, 0.03, cyl(ctx, 0.222, 0.282, '#25272a', 0.35), 'rgba(0,0,0,0.6)', 0.002);
+    seam(ctx, [0.385, 0.226, 0.385, 0.278], 'rgba(0,0,0,0.45)', 0.002);
+    engrave(ctx, '252-000111', 0.44, 0.252, 0.009, 'rgba(255,255,255,0.6)');
+    engrave(ctx, 'GLM  CAL. 40 MM', 0.33, 0.311, 0.0085, 'rgba(255,255,255,0.6)');
+    engrave(ctx, 'WARNING', 0.525, 0.302, 0.0065, 'rgba(255,255,255,0.45)');
+    // ---- muzzle end: latch housing, spring, barrel crown
+    part(ctx, vol(ctx, 0.2, 0.322, K, 0.2), [[0.598, 0.322], [0.625, 0.322], [0.648, 0.31], [0.66, 0.29], [0.66, 0.212], [0.652, 0.2], [0.598, 0.2]]);
+    ctx.strokeStyle = '#6d737a'; ctx.lineWidth = 0.0022; ctx.beginPath();
+    for (let i = 0; i <= 10; i++) { const y = 0.222 + i * 0.006; ctx.lineTo(i % 2 ? 0.648 : 0.628, y); } ctx.stroke();
+    fillRR(ctx, 0.656, 0.216, 0.024, 0.08, 0.008, cyl(ctx, 0.216, 0.296, '#1b1c1e', 0.3), EDGE, 0.002);
+    // under-barrel latch bar with its bent release
+    bar(ctx, 0.45, 0.194, 0.675, 0.202, '#2c2f33', 0.3, 0.002);
+    strip(ctx, [0.664, 0.198, 0.678, 0.19, 0.678, 0.15], 0.006, '#2c2f33');
+    // ---- folding leaf sight on its stand-off mount (leaf folded down)
+    shpHoles(ctx, vol(ctx, 0.322, 0.372, K, 0.2), [[0.4, 0.322], [0.565, 0.322], [0.565, 0.372], [0.4, 0.372]],
+      [[[0.428, 0.33], [0.538, 0.33], [0.538, 0.352], [0.518, 0.364], [0.448, 0.364], [0.428, 0.352]]]);
+    seam(ctx, [0.448, 0.364, 0.483, 0.34, 0.518, 0.364], 'rgba(0,0,0,0.6)', 0.004);
+    part(ctx, vol(ctx, 0.36, 0.395, K, 0.22), [[0.345, 0.372], [0.605, 0.372], [0.608, 0.39], [0.6, 0.397], [0.35, 0.397], [0.342, 0.385]]);
+    box(ctx, 0.348, 0.354, 0.372, 0.374, K, 0.2, 0.003); box(ctx, 0.574, 0.354, 0.6, 0.374, K, 0.2, 0.003);
+    bar(ctx, 0.365, 0.397, 0.575, 0.407, '#202225', 0.3, 0.002);     // the folded leaf
+    part(ctx, vol(ctx, 0.395, 0.43, K, 0.2), [[0.584, 0.397], [0.6, 0.397], [0.6, 0.43], [0.592, 0.432], [0.588, 0.41]]);
+    pin(ctx, 0.36, 0.39, 0.0065, '#4a4f55'); pin(ctx, 0.583, 0.39, 0.0065, '#4a4f55');
+    // ---- folding vertical foregrip, hanging under the muzzle end
+    part(ctx, vol(ctx, 0.0, 0.2, K, 0.2), [[0.564, 0.198], [0.628, 0.198], [0.626, 0.12], [0.618, 0.01], [0.604, -0.002], [0.568, 0.0], [0.56, 0.02], [0.558, 0.12]]);
+    for (let y = 0.028; y < 0.075; y += 0.0075) fillRR(ctx, 0.556, y, 0.024, 0.0045, 0.002, '#141517', null);
+    seam(ctx, [0.584, 0.08, 0.586, 0.15], 'rgba(0,0,0,0.5)', 0.002); seam(ctx, [0.6, 0.02, 0.602, 0.15], 'rgba(0,0,0,0.5)', 0.002);
+    pin(ctx, 0.585, 0.167, 0.009, '#3d4146');
+    ctx.restore();
   },
 });
 
@@ -765,32 +805,69 @@ defItem({
   },
 });
 
-/* ============================================================ CLAYMORE, side-on: thin slab on scissor legs */
+/* ============================================================ CLAYMORE (M18A1), drawn three-quarter like the US Army
+   manual figure: the long axis runs into the screen, so the curved case shows its convex FRONT (toward +x, where the
+   balls fly) and its concave back along the top face. Two scissor-leg pairs, two detonator wells, slit sight on top. */
 (function () {
   const d = ITEM.claymore;
+  // case: 216 mm long (z), 83 mm tall, 35 mm thick, bowed forward. Oblique projection: z recedes up and to the right, so the
+  // near end, the top and the convex front face are the three faces in view.
+  const L = 0.108, BOW = 0.03, T = 0.034, YT = 0.042, YB = -0.043, X0 = 0.017, KX = 0.55, KY = 0.2;
+  const xf = z => X0 + BOW * (1 - (z / L) ** 2), xb = z => xf(z) - T;
+  const P = (x, y, z) => [x + KX * z, y + KY * z];
+  const arc = (fx, y, z0, z1, n = 14) => { const o = []; for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n; o.push(P(fx(z), y, z)); } return o; };
+  const WELL = [-0.062, 0.062];
+  const wellTop = z => P((xf(z) + xb(z)) / 2, YT + 0.014, z);
   d.minY = 0.19;
-  d.fix = [{ box: [0.03, 0.055, 0, 0.005] }, { poly: [[-0.065, -0.185], [0.065, -0.185], [0.025, -0.05], [-0.025, -0.05]], density: 3 }];
-  d.bb = [-0.08, -0.19, 0.08, 0.095];
-  d.lightFx = function (it) { if (it.st.armed && G.time > it.st.armed && Math.floor(G.time * 2) % 2) { const q = it.wp(-0.01, 0.075); addLight(q.x, q.y, 0.2, '255,60,40', 0.7); } };
+  d.fix = [{ box: [0.07, 0.055, 0.0, 0.005] }, { poly: [[-0.07, -0.188], [0.07, -0.188], [0.03, -0.05], [-0.03, -0.05]], density: 3 }];
+  d.bb = [-0.085, -0.2, 0.085, 0.09];
+  d.lightFx = function (it) { if (it.st.armed && G.time > it.st.armed && Math.floor(G.time * 2) % 2) { const w = wellTop(WELL[0]), q = it.wp(w[0], w[1] + 0.004); addLight(q.x, q.y, 0.2, '255,60,40', 0.7); } };
   d.draw = function (ctx, it) {
-    const OD = '#565e3c';
-    // scissor legs: an inverted V from the hinge under the body, spiked feet
-    for (const s of [-1, 1]) {
-      strip(ctx, [0.0, -0.048, s * 0.058, -0.178], 0.009, '#2f3424');
-      part(ctx, '#23271b', [[s * 0.05, -0.176], [s * 0.07, -0.176], [s * 0.062, -0.19]], null);
-    }
-    pin(ctx, 0.0, -0.05, 0.005, '#4a4f3c');
-    // body (end view of the curved case: front face to +x)
-    part(ctx, vol(ctx, -0.05, 0.06, OD, 0.22), [[-0.028, -0.05], [0.028, -0.05], [0.032, -0.042], [0.034, 0.052], [0.028, 0.06], [-0.028, 0.06], [-0.032, 0.052], [-0.032, -0.042]], 'rgba(0,0,0,0.5)', 0.0025);
-    line(ctx, 0.03, -0.04, 0.03, 0.05, 'rgba(255,255,255,0.15)', 0.002);
-    seam(ctx, [-0.026, -0.04, -0.026, 0.05], 'rgba(0,0,0,0.3)', 0.0018);
-    seam(ctx, [-0.03, 0.0, 0.032, 0.0], 'rgba(0,0,0,0.2)', 0.0015);
-    // detonator wells and the slit sight on top
-    for (const x of [-0.014, 0.012]) box(ctx, x - 0.007, 0.06, x + 0.007, 0.074, '#4a5133', 0.25, 0.002);
-    part(ctx, vol(ctx, 0.06, 0.092, '#3e4630', 0.25), [[-0.004, 0.06], [0.004, 0.06], [0.003, 0.092], [-0.003, 0.092]]);
-    if (it.st && it.st.armed) {
-      curveWire(ctx, -0.014, 0.074, -0.05, 0.09, -0.07, 0.0, '#2c2f28', 0.004);
-    }
+    const OD = '#5a6240', legC = '#3a3f2c';
+    const legPair = (z, front) => {
+      const h = P((xf(z) + xb(z)) / 2, YB + 0.004, z);
+      for (const s of front ? [-1, 1] : [1, -1]) {
+        const f = P((xf(z) + xb(z)) / 2 + s * 0.05, -0.173, z);
+        strip(ctx, [h[0], h[1], f[0], f[1] + 0.012], 0.0075, legC);
+        part(ctx, '#2a2e20', [[f[0] - 0.004, f[1] + 0.013], [f[0] + 0.004, f[1] + 0.013], [f[0] + s * 0.002, f[1] - 0.006]], null);
+      }
+      pin(ctx, h[0], h[1], 0.0045, '#7a6a3a');
+    };
+    legPair(0.075, false);                                   // far pair, partly behind the case
+    // front face: the convex side, lit in the middle where it bulges toward the viewer and the target
+    const ff = [...arc(xf, YT, -L, L), ...arc(xf, YB, L, -L)];
+    const a = P(xf(L), 0, L), b = P(xf(-L), 0, -L), g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
+    g.addColorStop(0, shade(OD, -0.45)); g.addColorStop(0.45, shade(OD, 0.12)); g.addColorStop(0.62, shade(OD, 0.2)); g.addColorStop(1, shade(OD, -0.15));
+    part(ctx, g, ff, 'rgba(0,0,0,0.55)', 0.0022);
+    // raised rim around the face and the embossed lettering
+    const rim = [...arc(z => xf(z) + 0.001, YT - 0.008, -L + 0.012, L - 0.012), ...arc(z => xf(z) + 0.001, YB + 0.008, L - 0.012, -L + 0.012)];
+    part(ctx, null, rim, 'rgba(255,255,255,0.1)', 0.0018);
+    ctx.save();
+    const c = P(xf(0), 0, 0), n = Math.hypot(KX, KY);
+    ctx.translate(c[0], c[1]); ctx.transform(KX / n, KY / n, 0, 1, 0, 0);
+    engrave(ctx, 'FRONT', -0.004, 0.011, 0.0095, 'rgba(25,30,15,0.55)');
+    engrave(ctx, 'TOWARD ENEMY', -0.004, -0.005, 0.0082, 'rgba(25,30,15,0.55)');
+    ctx.restore();
+    // near end, in shadow, with its cloth-tab eyelet
+    const e = [P(xf(-L), YT, -L), P(xb(-L), YT, -L), P(xb(-L), YB, -L), P(xf(-L), YB, -L)];
+    part(ctx, shade(OD, -0.38), e, 'rgba(0,0,0,0.55)', 0.0022);
+    const ey = P((xf(-L) + xb(-L)) / 2, 0.0, -L); fillCircle(ctx, ey[0], ey[1], 0.0035, '#23271b');
+    // top face: convex front edge, concave back edge
+    part(ctx, shade(OD, 0.28), [...arc(xf, YT, -L, L), ...arc(xb, YT, L, -L)], 'rgba(0,0,0,0.5)', 0.0022);
+    seam(ctx, arc(xb, YT, -L, L).flat(), 'rgba(0,0,0,0.35)', 0.0018);
+    // slit-type peep sight in the middle of the top
+    const sp = P((xf(0) + xb(0)) / 2, YT, 0);
+    part(ctx, vol(ctx, sp[1], sp[1] + 0.016, '#4c5434', 0.25), [[sp[0] - 0.009, sp[1] - 0.002], [sp[0] + 0.009, sp[1] - 0.002], [sp[0] + 0.009, sp[1] + 0.014], [sp[0] - 0.009, sp[1] + 0.014]], 'rgba(0,0,0,0.5)', 0.0018);
+    line(ctx, sp[0] - 0.006, sp[1] + 0.007, sp[0] + 0.006, sp[1] + 0.007, '#14160f', 0.0025);
+    // detonator wells with their shipping plugs (an arming cap sits in one when armed)
+    const armed = it.st && it.st.armed;
+    WELL.forEach((z, i) => {
+      const w = P((xf(z) + xb(z)) / 2, YT, z);
+      fillRR(ctx, w[0] - 0.0075, w[1] - 0.002, 0.015, 0.016, 0.003, vol(ctx, w[1], w[1] + 0.014, '#3f462d', 0.3), 'rgba(0,0,0,0.55)', 0.0018);
+      fillRR(ctx, w[0] - 0.0095, w[1] + 0.01, 0.019, 0.005, 0.002, '#353b26', 'rgba(0,0,0,0.5)', 0.0015);
+      if (armed && i === 0) curveWire(ctx, w[0], w[1] + 0.015, w[0] - 0.06, w[1] + 0.05, w[0] - 0.09, -0.15, '#3b2a1e', 0.0035);
+    });
+    legPair(-0.075, true);                                   // near pair, in front of the case
   };
 })();
 

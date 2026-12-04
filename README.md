@@ -46,15 +46,21 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
 - **Fire.** Started only by real fire (flamethrower, Molotov, flares, the Ignite tool, burning fuel); explosions scorch but don't set things alight. Spreads between limbs and wood, chars skin and causes shock.
 - **Blood loss.** Pulses with the heartbeat, clots over time and leads to fainting and death.
-- **Liquid blood.** Wounds pour connected streams, fresh stumps spurt in time with the heart for several seconds, drops splash, run down walls and bodies as drips and spread into pools on the floor.
+- **Liquid blood.** Bullets throw a puff of spray where they go in and a jet out of the exit wound. Wounds pour connected streams, fresh stumps spurt in time with the heart for several seconds, drops splash, run down walls and bodies as drips and spread into pools on the floor.
 
 Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click a dummy and pick Inspect to open its stats: vitals, a body map, injury counts and current conditions.
 
 **Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, thunder hammer, baseball bat, crowbar, chainsaw, chainsword, shuriken.
 
-**Firearms.** Pistol, .44 revolver, SMG, assault rifle, lever-action rifle, pump shotgun, double-barrel shotgun, .50 cal sniper, minigun (spin-up), crossbow (pins targets), compound bow (hold to draw), flare gun, harpoon gun (tethered; use again to reel in on its own, it drops the catch and reloads when it gets back, a third press cuts loose), taser (makes the target convulse), flamethrower.
+**Firearms.** Real guns, each firing its actual cartridge: bullet speed, energy, penetration and wound size come from a ballistics table, so a 9 mm and a .50 BMG behave very differently.
+- Pistols and SMGs: Glock 17, .44 Magnum, Desert Eagle, Uzi, MP9, Kriss Vector, P90.
+- Rifles: AK-47, M4A1-S (suppressed), AUG, AWP, Mosin-Nagant, M40, Barrett M82.
+- Shotguns: SPAS-12, Mossberg 590, AA-12, Saiga-12 loaded with Dragon's Breath (sets targets alight).
+- Heavy: PKM, MG 42, M2 Browning, minigun (spin-up).
 
-**Explosives.** Frag grenade (shrapnel), C4 (sticky, timed), landmine, claymore (directional, tripped by anyone in front), RPG, explosive barrel and fuel pump (chain reactions), Molotov.
+**Other ranged weapons.** Crossbow and compound bow (hold to draw; arrows and bolts are barbed and stay lodged in what they hit), taser (makes the target convulse), harpoon gun (tethered; use again to reel in on its own, it drops the catch and reloads when it gets back, a third press cuts loose; the reel turns as the line runs), detonator flare gun (use again while the flare is out to blow it up), flamethrower.
+
+**Explosives.** RPG-7 firing a PG-7V rocket, M320 grenade launcher (40 mm grenades arm after a few metres), frag grenade (shrapnel), flashbang (blinds the screen and stuns dummies that can see it), C4 (sticky, timed, with a keypad countdown), landmine, claymore (directional, tripped by anyone in front of its convex FRONT face), explosive barrel and fuel pump (chain reactions), Molotov.
 
 **Sci-fi.** Energy sword, laser sword, twin laser staff, plasma grenade (sticky), singularity grenade (black hole), railgun, plasma rifle, plasma cutter (slices limbs), ray gun, plasma cannon (charged orb that zaps everything nearby), tesla gun (chain lightning), freeze ray (frozen dummies shatter), gravity gun.
 
@@ -64,7 +70,7 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Props.** Crates (breakable, flammable), steel crate, plank, brick, concrete block, steel ball, tyre, table, chair, sofa, bed, hay bale, sandbags, park bench, street lamp, glass pane (shatters into sharp shards), ramp, fixed platform, wall, spike strip.
 
-**Building parts.** A sandbox kit in its own tab: brick, concrete and wooden walls, windows, doors, barn doors, concrete slabs, wooden floors, roof panels, steel beams and columns, stairs, sign boards, glass, sandbags and hay. Parts snap onto whatever is under the cursor and weld themselves to the parts they touch. The Weld tool (`8`) joins any two objects; click a weld marker to cut it. Welds snap under heavy load or a hard jolt, and parts crack and break into bricks, rubble, splinters or bent steel, so buildings come apart piece by piece.
+**Building parts.** A sandbox kit in its own tab (the fuel pump lives here too): brick, concrete and wooden walls, windows, doors, barn doors, concrete slabs, wooden floors, roof panels, steel beams and columns, stairs, sign boards, glass, sandbags and hay. Parts snap onto whatever is under the cursor and weld themselves to the parts they touch. The Weld tool (`8`) joins any two objects; click a weld marker to cut it. Welds snap under heavy load or a hard jolt, and parts crack and break into bricks, rubble, splinters or bent steel, so buildings come apart piece by piece.
 
 **Buildings.** Presets assembled from the same parts, with no fixed backgrounds: house, two-storey townhouse with a balcony, gas station with explosive pumps and a mini mart, barn with a hayloft, concrete bunker with a firing slit, 12 m watchtower, and a Town Street preset that lays out a whole street with locals.
 
@@ -78,6 +84,11 @@ js/combat.js        bullets, beams, blades, impalement, explosions, fire
 js/items.js         every spawnable item
 js/tanks.js         plate-built tanks, crews, armour penetration and driving
 js/arsenal.js       newer weapons and the extra model detail
+js/guns.js          firearm framework: calibres, ballistics, firing and drawing helpers
+js/gunmodels.js     side-profile firearm models traced from reference photos
+js/arsenal2.js      more weapons (bow, harpoon, taser, flamethrower)
+js/arsenal3.js      side-profile models for the bows, launchers and explosives; M320, flashbang
+js/turrets.js       sentry guns
 js/town.js          furniture and street props
 js/build.js         building parts, welds, snap placement, building presets
 js/marks.js         bruises, fractures, burns and other visible damage
