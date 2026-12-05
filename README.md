@@ -27,7 +27,8 @@ Runs entirely in the browser. No build step needed to play.
 | Light or dark background (remembered between visits) | `B` |
 | Spawn a dummy at the cursor | `G` |
 | Spawn the last item you picked from the catalog again | `R` |
-| Drive a tank | Right-click › Drive, then `A` `D` drive, `W` `S` aim the gun, `Space` fire, `Esc` get out |
+| Drive a vehicle (any machine with an engine and someone in a seat) | Right-click any part › Drive, then `A` `D` drive, `W` `S` aim the gun, `Space` fire, `Esc` get out |
+| Put a dummy in a seat / take it out | Drop it on the seat / right-click › Get out |
 | Clear blood and debris | `C` |
 | Delete under cursor | `X` / `Del` |
 | Delete tool: drag a box to select everything inside (`Shift` adds more), then delete it all | `Enter` / `Del` (`Esc` clears) |
@@ -76,13 +77,18 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Gadgets.** Life syringe (heals and revives; syringes inject without leaving a wound), adrenaline, sedative, hanging lamp, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
 
-**Tanks.** M4 Sherman, Tiger I and Leopard 2, each spawned with a crew of four. Hulls are bolted together from separate armour plates on a frame with sprung road wheels and treads, so plates dent, get holed and fall off. Every plate has a real thickness (Sherman 63 mm sloped glacis, Tiger 100 mm flat front, Leopard 600 mm composite), and shells compare their penetration against the plate's thickness and impact angle. A penetrating shell explodes inside and sometimes cooks off the ammunition and throws the turret off. Shallow hits ricochet. A tank needs its driver to move and a gunner to fire.
+**Universal parts.** Vehicles and buildings are not special objects. They are ordinary parts joined together, and the arrangement is what makes something a car, a tank or a house. Every part keeps working on its own and in anything you build.
+
+**Vehicle parts.** Frame rails, floor plates, body and sloped panels, doors, bumpers, canvas covers, windows and windshields, car, off-road and tank road wheels, drive sprockets and idlers, petrol, V8 and tank diesel engines, fuel tanks and jerry cans, car, bench and crew seats, head and tail lights, light, standard, heavy, sloped and composite armour plates, interior panels, 75 mm, 88 mm and 120 mm cannons and ammo racks. Placing a part joins it to what it touches: wheels go on sprung axles, cannons on a traversing mount, everything else is welded. A set of parts joined together is a machine. If it has an engine, a seated dummy can drive it. If it has wheels with a sprocket, it runs on tracks. If it has a cannon, a crewed seat can aim and fire it. Parts take damage separately: tyres go flat, glass shatters, fuel tanks leak and explode, ammo racks cook off, and shot-off plates fall away. Shells compare their penetration with each plate's thickness and slope, so armour behaves like the real thing: the Sherman's 63 mm sloped glacis, the Tiger's flat 100 mm front, the Leopard's composite.
+
+**Vehicles.** Blueprints made only from those parts: sedan, pickup truck, six-wheel army truck with troops, a bare rolling chassis to build on, and the M4 Sherman, Tiger I and Leopard 2 tanks with their crews. Take one apart with the Delete tool or right-click › Detach part, then bolt on anything else.
+
 
 **Props.** Crates (breakable, flammable), steel crate, plank, brick, concrete block, steel ball, tyre, table, chair, sofa, bed, hay bale, sandbags, park bench, street lamp, glass pane (shatters into sharp shards), ramp, fixed platform, wall, spike strip.
 
-**Building parts.** A sandbox kit in its own tab (the fuel pump lives here too): brick, concrete and wooden walls, windows, doors, barn doors, concrete slabs, wooden floors, roof panels, steel beams and columns, stairs, sign boards, glass, sandbags and hay. Parts snap onto whatever is under the cursor and weld themselves to the parts they touch. The Weld tool (`8`) joins any two objects; click a weld marker to cut it. Welds snap under heavy load or a hard jolt, and parts crack and break into bricks, rubble, splinters or bent steel, so buildings come apart piece by piece.
+**Building parts.** Brick, rendered, concrete, stone, timber and clapboard walls (each plastered or panelled on its inside face), windows with curtains, shop windows, panel, glazed, steel and barn doors, floor slabs with boards, tiles, carpet or lino, foundations, tiled, slate and metal roof slopes with gutters, room back walls (wallpaper, kitchen, brick, planks), steel beams and columns, timber posts and beams, stairs, railings, a smoking chimney and lit sign boards. Parts snap onto whatever is under the cursor and weld themselves to the parts they touch. Back walls are background only: nothing collides with them, they hang off the structure they are welded to and crumble away when it is wrecked. The Weld tool (`8`) joins any two objects; click a weld marker to cut it. Welds snap under heavy load or a hard jolt, and parts crack and break into bricks, rubble, splinters, glass or bent steel, so buildings come apart piece by piece.
 
-**Buildings.** Presets assembled from the same parts, with no fixed backgrounds: house, two-storey townhouse with a balcony, gas station with explosive pumps and a mini mart, barn with a hayloft, concrete bunker with a firing slit, 12 m watchtower, and a Town Street preset that lays out a whole street with locals.
+**Buildings.** Presets built from those same parts, and their catalog pictures are drawn from the same list: a brick cottage with a fireplace, attic and tiled roof; a two-storey townhouse with a staircase, kitchen, bedroom and balcony; a plank barn with a hayloft and tin roof; a concrete bunker with a firing slit and steel door; a gas station with a canopy, explosive pumps and a stocked mini mart; a timber watchtower; and a Town Street preset that lays out a whole street with locals.
 
 ## Project layout
 
@@ -92,7 +98,6 @@ js/core.js          world, materials, entities, contact handling, particles, sim
 js/ragdoll.js       dummy anatomy, balance controller, physiology and injuries
 js/combat.js        bullets, beams, blades, impalement, explosions, fire
 js/items.js         every spawnable item
-js/tanks.js         plate-built tanks, crews, armour penetration and driving
 js/timestop.js      time stop: freezes the world, holds fired rounds until it restarts
 js/arsenal.js       newer weapons and the extra model detail
 js/guns.js          firearm framework: calibres, ballistics, firing and drawing helpers
@@ -102,7 +107,11 @@ js/arsenal3.js      side-profile models for the bows, launchers and explosives; 
 js/turrets.js       sentry guns
 js/armor.js         body armour: ratings, stopping rounds and blades, drawing, armoured dummies
 js/town.js          furniture and street props
-js/build.js         building parts, welds, snap placement, building presets
+js/build.js         welds, breaking parts into debris, snap placement
+js/components.js    universal part framework: joins, machines, driving, seats, cannon shells
+js/vparts.js        vehicle parts: panels, wheels, engines, seats, armour, cannons
+js/vehicles.js      vehicle blueprints (cars, trucks, tanks) made only from those parts
+js/houses.js        building parts and the building presets made from them
 js/marks.js         bruises, fractures, burns and other visible damage
 js/render.js        camera and canvas rendering
 js/ui.js            input, tools, catalog, inspector

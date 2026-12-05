@@ -30,7 +30,7 @@ function partDef(id, type, p, o = {}) {
   const P = Object.assign({}, S.defaults || {}, p);
   const d = Object.assign({ id, comp: type, p: P, cat: S.cat || 'vparts', snap: true, bullet: false, noSheen: true, ld: 0.05, ad: 0.2 }, o);
   d.part = !!S.building;
-  d.mat = P.mat || S.mat;
+  d.mat = P.mat || (S.matOf ? S.matOf(P) : S.mat);
   d.fix = S.fix(P);
   d.z = S.z ? S.z(P) : 20;
   d.build = buildComp;
@@ -57,7 +57,7 @@ function buildComp(it, x, y, a, sy) {
   const ud = { comp: d.comp, bpart: !!S.building };
   if (p.armor) ud.armor = p.armor;
   if (S.ud) Object.assign(ud, S.ud(p, it));
-  const b = makeBody(it, { x, y, angle: a, mat: p.mat || S.mat || 'metal', sy, ld: 0.05, ad: 0.2, group: p._g || 0, ud }, fx);
+  const b = makeBody(it, { x, y, angle: a, mat: p.mat || (S.matOf ? S.matOf(p) : S.mat) || 'metal', sy, ld: 0.05, ad: 0.2, group: p._g || 0, ud }, fx);
   const m = S.mass ? S.mass(p) : null;
   if (m) setMass(b, m);
   delete p._g;
