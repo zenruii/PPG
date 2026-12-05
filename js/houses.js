@@ -620,7 +620,7 @@ for (const id of ['glass', 'sandbag', 'haybale']) if (ITEM[id]) ITEM[id].cat = '
 /* ================================================================ house kit
    Builds a structure on a 3 m storey grid. Every call spawns one universal
    part; with record set, it only notes the parts down (for catalog pictures). */
-function HKit(x, flip, record) {
+function HKit(x, flip, record, y0 = 0) {
   const f = flip ? -1 : 1, parts = [], rec = [];
   const K = {
     f, parts, rec,
@@ -629,13 +629,13 @@ function HKit(x, flip, record) {
     put(type, lx, y, p, mirror = false, ang = 0) {
       const fl = !!flip !== !!mirror;
       if (record) { rec.push({ type, p, x: lx, y, mirror, ang }); return { rec: true, p }; }
-      const it = spawnPart('hx_' + type, Object.assign({}, p), x + lx * f, y, fl, ang * f);
+      const it = spawnPart('hx_' + type, Object.assign({}, p), x + lx * f, y + y0, fl, ang * f);
       parts.push(it);
       return it;
     },
     item(id, lx, y, fl = false, ang = 0) {
       if (record) { rec.push({ item: id, x: lx, y, mirror: fl, ang }); return null; }
-      const it = new Item(ITEM[id], x + lx * f, y, !!flip !== !!fl, ang * f);
+      const it = new Item(ITEM[id], x + lx * f, y + y0, !!flip !== !!fl, ang * f);
       parts.push(it);
       return it;
     },
@@ -662,6 +662,7 @@ function HKit(x, flip, record) {
     },
     hang(lx, y, to, len) {
       if (record || !to) return null;
+      y += y0;
       const lamp = new Item(ITEM.lampc, x + lx * f, y - len - 0.08, false);
       makeRope(to.body, lamp.body, v2(x + lx * f, y), lamp.body.getWorldPoint(v2(0, 0.08)), len, false);
       parts.push(lamp);
@@ -669,13 +670,13 @@ function HKit(x, flip, record) {
     },
     hinge(door, lx, yTop, to) {
       if (record || !door || !to) return;
-      const j = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 5, motorSpeed: 0 }, to.body, door.body, v2(x + lx * f, yTop)));
+      const j = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 5, motorSpeed: 0 }, to.body, door.body, v2(x + lx * f, yTop + y0)));
       door.joints.push(j);
     },
     /* weld two parts that do not touch: the wall either side of a door or slit carries the lintel */
     tie(a, b, lx, y) {
       if (record || !a || !b || a.rec || b.rec) return;
-      weldBodies(a.body, b.body, v2(x + lx * f, y));
+      weldBodies(a.body, b.body, v2(x + lx * f, y + y0));
     },
     /* weld every structural part to its neighbours; back walls hang off one part each */
     weldAll() {
@@ -695,7 +696,7 @@ function HKit(x, flip, record) {
 const GF = 0.3, ST = 3.0;           // ground floor level (top of foundation) and storey height
 
 function buildHouse(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 3.5, t = 0.25;
   const fL = K.slab(-hw - 0.1, 0, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   K.slab(0, hw + 0.1, GF, GF, { style: 'foundation', floor: 'none', ceiling: false, seed: 4 });
@@ -729,7 +730,7 @@ function buildHouse(x, y, flip, rec) {
 }
 
 function buildTownhouse(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 3.2, t = 0.25, sty = 'plaster', paint = '#d9c9a6';
   const fnd = K.slab(-hw - 0.1, hw + 0.1, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   const f1 = GF + ST + 0.25, f2 = f1 + ST, roofTop = f2 + 0.3;
@@ -771,7 +772,7 @@ function buildTownhouse(x, y, flip, rec) {
 }
 
 function buildBarn(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 4.0, t = 0.16, paint = '#8a2f24', top = GF + 3.4;
   const fL = K.slab(-hw - 0.1, 0, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   K.slab(0, hw + 0.1, GF, GF, { style: 'foundation', floor: 'none', ceiling: false, seed: 4 });
@@ -790,12 +791,12 @@ function buildBarn(x, y, flip, rec) {
   K.hinge(bd, -hw + t / 2, GF + 2.6, above);
   for (const [lx, ly] of [[0.9, top + 0.3], [2.0, top + 0.3], [1.45, top + 0.9], [3.1, top + 0.3]]) K.item('haybale', lx, ly);
   K.item('haybale', 2.6, GF + 0.3); K.item('haybale', 2.6, GF + 0.9);
-  if (!rec) spawnItem('pitchfork', K.X(-1.4), GF + 0.4, flip, Math.PI / 2 - 0.25);
+  if (!rec) spawnItem('pitchfork', K.X(-1.4), (y || 0) + GF + 0.4, flip, Math.PI / 2 - 0.25);
   return K;
 }
 
 function buildBunker(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 3.0, t = 0.4, top = GF + 2.7;
   const fnd = K.slab(-hw - 0.15, hw + 0.15, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   K.back(-hw + t, hw - t, GF, top, { style: 'concrete', col: '#6b6e70',
@@ -816,7 +817,7 @@ function buildBunker(x, y, flip, rec) {
 }
 
 function buildGasStation(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   // forecourt canopy on steel columns
   K.slab(-7.6, -0.2, 0.2, 0.2, { floor: 'none', ceiling: false, paint: '#5f6266' });
   for (const lx of [-6.15, -1.65]) K.put('bbeam', lx, 0.2 + 2.4, { len: 4.8, h: 0.22, style: 'steel', vert: true, paint: '#d8d8d4' });
@@ -844,7 +845,7 @@ function buildGasStation(x, y, flip, rec) {
 }
 
 function buildTower(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 1.2, p1 = 5.0, p2 = 7.4;
   for (const lx of [-hw, hw]) K.put('bbeam', lx, p1 / 2, { len: p1, h: 0.2, style: 'timber', vert: true });
   K.put('bback', 0, p1 / 2, { w: hw * 2 - 0.2, h: p1, style: 'lattice', col: '#6a4a2c', z: 8.8, deco: [{ t: 'ladder', x: 0.4, y0: -p1 / 2, y1: p1 / 2 }] });
@@ -858,14 +859,14 @@ function buildTower(x, y, flip, rec) {
 }
 
 function buildTownStreet(x, y, flip) {
-  const f = flip ? -1 : 1;
-  buildTownhouse(x - 16 * f, 0, flip);
-  new Item(ITEM.streetlamp, x - 10.6 * f, 0, flip);
-  new Item(ITEM.bench, x - 9.2 * f, 0.02, flip);
-  buildHouse(x - 3 * f, 0, flip);
-  new Item(ITEM.streetlamp, x + 2.6 * f, 0, !flip);
-  buildGasStation(x + 14 * f, 0, flip);
-  for (const lx of [-12.5, -8, 1, 4.8]) new Dummy(x + lx * f, 0, Math.random() < 0.5 ? 1 : -1);
+  const f = flip ? -1 : 1, Y = (lx) => groundMax(x + lx * f - 4, x + lx * f + 4);
+  buildTownhouse(x - 16 * f, Y(-16), flip);
+  new Item(ITEM.streetlamp, x - 10.6 * f, groundY(x - 10.6 * f), flip);
+  new Item(ITEM.bench, x - 9.2 * f, groundY(x - 9.2 * f) + 0.02, flip);
+  buildHouse(x - 3 * f, Y(-3), flip);
+  new Item(ITEM.streetlamp, x + 2.6 * f, groundY(x + 2.6 * f), !flip);
+  buildGasStation(x + 14 * f, Y(14), flip);
+  for (const lx of [-12.5, -8, 1, 4.8]) new Dummy(x + lx * f, groundY(x + lx * f), Math.random() < 0.5 ? 1 : -1);
 }
 
 /* ---------- catalog: pictures drawn from the same parts the preset spawns ---------- */
@@ -913,7 +914,7 @@ const HPRESETS = [
 ];
 for (const [id, name, desc, fn] of HPRESETS) {
   const rec = recordBuild(fn), bb = recordBounds(rec);
-  defItem({ id, name, desc, cat: 'structures', ground: true, bb, spawn: (x, y, f) => fn(x, 0, f), ghost: (ctx, flip) => drawRecord(ctx, rec, flip), icon: (ctx) => drawRecord(ctx, rec, false) });
+  defItem({ id, name, desc, cat: 'structures', ground: true, bb, spawn: (x, y, f) => fn(x, groundMax(x + bb[0], x + bb[2]), f), ghost: (ctx, flip) => drawRecord(ctx, rec, flip), icon: (ctx) => drawRecord(ctx, rec, false) });
 }
 {
   const rec = [...recordBuild(buildTownhouse).map((r) => Object.assign({}, r, { x: r.x - 16 })), ...recordBuild(buildHouse).map((r) => Object.assign({}, r, { x: r.x - 3 })), ...recordBuild(buildGasStation).map((r) => Object.assign({}, r, { x: r.x + 14 }))];

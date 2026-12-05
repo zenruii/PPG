@@ -40,7 +40,7 @@ const Combat = (() => {
       const ud = b.getUserData(), oud = ob.getUserData();
       const rv = v2(ev.rv.x * sg, ev.rv.y * sg);
       if (d.sharp && ev.p && !ofx.isSensor()) sharpHit(fx, ofx, ev.p, rv);
-      if (ud.onTouch) ud.onTouch(b, ob, ev.p, ofx, ev.n);
+      if (ud.onTouch) ud.onTouch(b, ob, ev.p, ofx, ev.n, rv);
       if (ev.strike && ev.p && ud.blunt > 1 && oud.part && !b.isStatic()) {
         // blunt weapon strike: closing speed scaled by how much mass is behind it
         const n = ev.n;
@@ -274,7 +274,7 @@ const Combat = (() => {
     const ud = b.getUserData();
     if (!ud.stains) return;
     const lp = b.getLocalPoint(p);
-    ud.stains.push({ x: lp.x, y: ud.isGround ? 2 : lp.y, r: 0.012 * Math.sqrt(cal), c: '#0b0b0d', hole: true, a: 0 });
+    ud.stains.push({ x: lp.x, y: ud.isGround ? 2 : lp.y, wy: p.y, r: 0.012 * Math.sqrt(cal), c: '#0b0b0d', hole: true, a: 0 });
     if (ud.stains.length > 60) ud.stains.shift();
     G.stainBodies.add(b);
   }

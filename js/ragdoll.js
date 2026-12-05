@@ -195,7 +195,7 @@ class Dummy extends Entity {
     const pv = this.pvCom;
     this.pvCom = { x: vx, y: vy };
     if (pv) {
-      const dv = Math.hypot(vx - pv.x, vy - pv.y + 9.8 * dt);
+      const dv = Math.hypot(vx - pv.x - G.g.x * dt, vy - pv.y - G.g.y * dt);
       this.dvAcc = (this.dvAcc || 0) * 0.75 + dv;
       if (this.dvAcc > 9.5 && G.time - (this.lastDecel || -9) > 0.2) {
         this.lastDecel = G.time;
@@ -216,7 +216,7 @@ class Dummy extends Entity {
       const v = h.body.getLinearVelocity();
       const hp = h.pv; h.pv = { x: v.x, y: v.y };
       if (hp) {
-        h.dvAcc = (h.dvAcc || 0) * 0.7 + Math.hypot(v.x - hp.x, v.y - hp.y + 9.8 * dt);
+        h.dvAcc = (h.dvAcc || 0) * 0.7 + Math.hypot(v.x - hp.x - G.g.x * dt, v.y - hp.y - G.g.y * dt);
         if (h.dvAcc > 14 && G.time - (h.lastDecel || -9) > 0.2) {
           h.lastDecel = G.time;
           const e = h.dvAcc - 14;
@@ -448,8 +448,8 @@ class Dummy extends Entity {
       // being shoved or hit makes them stumble instead of standing rigid
       // a sudden change in body velocity (a shove, a hit, a blast) starts a stumble
       const cv = this.pvCom || { x: 0 };
-      if (Math.abs(cv.x) > 1.9 && this.stagger > 0) { this.state = 'fallen'; this.fallenT = 0; this.stagger = 0; this.step = null; }
-      else if ((this.dvAcc || 0) > (this.stagCool > 0 ? 1.4 : 0.45) && !(this.stagger > 0.05) && !this.step) {
+      if (Math.abs(cv.x - (this.walkV || 0)) > 1.9 && this.stagger > 0) { this.state = 'fallen'; this.fallenT = 0; this.stagger = 0; this.step = null; }
+      else if ((this.dvAcc || 0) > (this.stagCool > 0 ? 1.4 : this.walkV ? 1.2 : 0.45) && !(this.stagger > 0.05) && !this.step) {
         this.stagger = Math.max(this.stagger || 0, 0.35 + Math.min(this.dvAcc, 3) * 0.2);
         this.stagDir = Math.sign(cv.x) || this.stagDir || 1;
       } else if (this.stagger > 0 && Math.abs(cv.x) > 0.25) this.stagDir = Math.sign(cv.x);
@@ -476,7 +476,7 @@ class Dummy extends Entity {
     const P = this.parts, f = this.f;
     const ch = P.chest.body, ab = P.abdomen.body;
     const k = s * r;
-    const W = this.mass * 9.8;
+    const W = this.mass * Math.max(0, -G.g.y);
     const t = G.time + this.phase;
     const stag = !getup && this.stagger > 0 ? clamp(this.stagger / 0.5, 0, 1) : 0;
     const dir = this.stagDir || 1;
@@ -485,7 +485,9 @@ class Dummy extends Entity {
     const hurtLean = (weak.F + weak.B) * 0.06;
     // idle sway + breathing, lean into a stumble, hunch when hurt
     const sway = 0.022 * Math.sin(t * 0.7) + 0.01 * Math.sin(t * 1.9);
-    const lean = -0.03 * f + sway - dir * 0.16 * stag - f * hurtLean - f * clamp(this.pain / 400, 0, 0.12);
+    // walking (set by behaviours): lean into the walk and let the body travel ahead of the feet
+    const wv = !getup && !stag && this.walkV ? this.walkV * clamp(k, 0.3, 1) : 0;
+    const lean = -0.03 * f + sway - dir * 0.16 * stag - f * hurtLean - f * clamp(this.pain / 400, 0, 0.12) - wv * 0.07;
     this.servo(ch, lean, 360 * k * (1 - 0.45 * stag), 8);
     this.servo(ab, lean * 0.5, 300 * k * (1 - 0.45 * stag), 8);
     let feetMid = ab.getPosition().x;
@@ -502,7 +504,8 @@ class Dummy extends Entity {
         const c = this.com();
         const vx = ab.getLinearVelocity().x;
         // while stumbling the body is allowed to travel; the steps catch it
-        const Fx = clamp(-1500 * (c.x - fx) - 260 * vx, -0.3 * W, 0.3 * W) * k * (1 - 0.45 * stag);
+        const Fx = wv ? clamp(-900 * (c.x - fx - wv * 0.1) - 320 * (vx - wv), -0.3 * W, 0.3 * W) * k
+          : clamp(-1500 * (c.x - fx) - 260 * vx, -0.3 * W, 0.3 * W) * k * (1 - 0.45 * stag);
         ab.applyForceToCenter(v2(Fx, 0), true);
         if (!getup) {
           for (const sd of ['F', 'B']) {
@@ -515,7 +518,7 @@ class Dummy extends Entity {
       }
     }
     // stumble steps
-    if (!getup) this.updateStep(stag, dir, feetMid);
+    if (!getup) this.updateStep(stag, dir, feetMid, wv);
     const abA = ab.getAngle(), chA = ch.getAngle();
     const tuck = getup && this.getupT < 0.45;
     const shift = 0.035 * Math.sin(t * 0.45);
@@ -534,7 +537,12 @@ class Dummy extends Entity {
       } else {
         const bend = 0.05 + 0.55 * weak[sd] + 0.9 * (shock[sd] || 0) + 0.12 * stag;
         const planted = this.step ? -this.step.dir * 0.12 : 0;
-        this.drive(th, angNorm(f * stance + planted + f * bend * 0.45 - abA), 700 * legK);
+        if (wv) {
+          // walking: the planted leg pivots under the hips like an inverted pendulum
+          const hp = th.body.getWorldPoint(v2(0, th.d.hh)), fp = ft.body.getPosition();
+          const geo = clamp(Math.atan2(fp.x - hp.x, hp.y - fp.y), -0.6, 0.6);
+          this.drive(th, angNorm(geo - wv * 0.06 - abA), 700 * legK, 6);
+        } else this.drive(th, angNorm(f * stance + planted + f * bend * 0.45 - abA), 700 * legK);
         this.drive(sh, f * -bend, 650 * legK);
       }
       this.drive(ft, angNorm(-sh.body.getAngle()), 200 * k);
@@ -566,7 +574,7 @@ class Dummy extends Entity {
   }
 
   /* a stumbling step: swing the trailing foot out in the direction the body is falling */
-  updateStep(stag, dir, feetMid) {
+  updateStep(stag, dir, feetMid, wv = 0) {
     const P = this.parts;
     if (this.step) {
       this.step.t += DT;
@@ -577,10 +585,17 @@ class Dummy extends Entity {
     const c = this.com();
     const off = c.x - feetMid;
     const vx = (this.pvCom || { x: 0 }).x;
-    if (stag <= 0.02) return;
-    const need = Math.abs(off) > 0.06 || Math.abs(vx) > 0.25;
-    if (!need) return;
-    const d = Math.sign(off || vx) || dir;
+    let d;
+    if (wv && stag <= 0.02) {
+      // walking: step whenever the body has got ahead of the feet
+      d = Math.sign(wv);
+      if (off * d < -0.04 && Math.abs(vx) < Math.abs(wv) * 0.3) return;
+    } else {
+      if (stag <= 0.02) return;
+      const need = Math.abs(off) > 0.06 || Math.abs(vx) > 0.25;
+      if (!need) return;
+      d = Math.sign(off || vx) || dir;
+    }
     // the foot further behind in the fall direction steps
     let side = null, worst = 1e9;
     for (const sd of ['F', 'B']) {
@@ -590,7 +605,8 @@ class Dummy extends Entity {
     }
     if (side === this.lastStepSide && Math.random() < 0.5) side = side === 'F' ? 'B' : 'F';
     if (!side) return;
-    this.step = { side, t: 0, dur: 0.24 + Math.random() * 0.06, dir: d, reach: clamp(Math.abs(off) * 4 + Math.abs(vx) * 0.4, 0, 1) };
+    this.step = wv && stag <= 0.02 ? { side, t: 0, dur: 0.3 - Math.min(0.08, Math.abs(wv) * 0.03), dir: d, reach: clamp(0.35 + Math.abs(wv) * 0.25, 0, 1), walk: true }
+      : { side, t: 0, dur: 0.24 + Math.random() * 0.06, dir: d, reach: clamp(Math.abs(off) * 4 + Math.abs(vx) * 0.4, 0, 1) };
   }
 
   /* arms shoot out toward the ground to break a fall */

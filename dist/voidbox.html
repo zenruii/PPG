@@ -95,6 +95,32 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #toast { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 6px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font: 500 12px var(--f-mono); z-index: 6; pointer-events: none; }
 #toast.show { animation: toastIn .16s ease-out; }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -4px); } }
+/* world panel */
+#world { position: absolute; top: calc(62px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: 320px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; z-index: 5; display: flex; flex-direction: column; gap: 14px; }
+#world[hidden] { display: none; }
+#world header { display: flex; justify-content: space-between; align-items: center; }
+#world header b { font: 700 16px var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; }
+#world header button { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--mute); cursor: pointer; }
+#world header svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+#world section { display: flex; flex-direction: column; gap: 8px; }
+#world h3 { margin: 0; display: flex; justify-content: space-between; gap: 8px; font: 600 11px var(--f-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); }
+#world h3 output { font: 500 11px var(--f-mono); letter-spacing: 0; text-transform: none; color: var(--fg); }
+#world .maps { display: grid; gap: 6px; }
+#world .map { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--fg); cursor: pointer; text-align: left; }
+#world .map b { font: 600 13px var(--f-display); letter-spacing: 0.04em; }
+#world .map small { font-size: 11px; color: var(--mute); }
+#world .map.on { border-color: var(--accent); }
+#world .map.arm { background: var(--accent); color: var(--accent-ink); }
+#world .map.arm small { color: var(--accent-ink); }
+#world .map.arm b::after { content: " · click again to load"; font-weight: 500; }
+#world .note { margin: 0; font-size: 11px; color: var(--mute); }
+#world input[type=range] { width: 100%; accent-color: var(--accent); }
+#world .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#world .seg:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
+#world .seg button, #world footer button { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); font-size: 12px; cursor: pointer; }
+#world .seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#world footer button { width: 100%; }
+@media (max-width: 760px) { #world { top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); right: 10px; left: 10px; width: auto; max-height: 56%; } }
 /* inspector */
 #inspector { position: absolute; top: calc(62px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: 300px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; z-index: 4; display: flex; flex-direction: column; gap: 12px; }
 #inspector header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -151,6 +177,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #help .foot small { color: var(--mute); }
 #help-close { height: 34px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-ink); font: 700 13px var(--f-display); letter-spacing: 0.06em; cursor: pointer; }
 
+@media (max-width: 1560px) { .tbtn kbd { display: none; } }
+@media (max-width: 1360px) and (min-width: 761px) { .tbtn span { display: none; } .tbtn { padding: 0 9px; } }
 @media (max-width: 760px) {
   #app { grid-template-columns: 1fr; }
   #catalog { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-102%); transition: transform .2s ease; box-shadow: 10px 0 30px rgba(0,0,0,0.5); }
@@ -160,7 +188,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   #tools { overflow-x: auto; max-width: calc(100% - 52px); scrollbar-width: none; }
   .tbtn span, .tbtn kbd { display: none; }
   .tbtn { padding: 0 8px; }
-  #sim { margin-left: 0; }
+  #sim { margin-left: 0; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  #sim .sbtn { flex: none; }
   #inspector { top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); right: 10px; left: 10px; width: auto; max-height: 46%; }
   #hint { font-size: 11px; }
 }
@@ -185,6 +214,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
     <section id="inspector" hidden aria-label="Dummy inspector"></section>
     <div id="hint" aria-live="polite"></div>
     <div id="ctx" role="menu" hidden></div>
+    <section id="world" hidden aria-label="World settings"></section>
     <div id="toast" role="status" hidden></div>
     <button id="use" type="button" hidden>Use</button>
     <div id="help" hidden>
@@ -215,6 +245,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
           <div class="row"><span>Health overlay</span><span><kbd>L</kbd></span></div>
           <div class="row"><span>Light / dark background</span><span><kbd>B</kbd></span></div>
           <div class="row"><span>Clear blood &amp; debris</span><span><kbd>C</kbd></span></div>
+          <div class="row"><span>Undo</span><span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span></div>
+          <div class="row"><span>Camera follows what's under the cursor</span><span><kbd>V</kbd></span></div>
+          <div class="row"><span>Cycle a dummy's behaviour</span><span><kbd>N</kbd></span></div>
+          <div class="row"><span>Maps, gravity, wind</span><span><kbd>M</kbd></span></div>
         </div>
         <div class="foot"><small>Automatic weapons fire while <kbd>Space</kbd> or <kbd>F</kbd> is held.</small><button id="help-close" type="button">Got it</button></div>
       </div>
@@ -669,13 +703,13 @@ function addStain(body, wx, wy, r, color) {
     const s = st[i];
     if (s.hole) continue;
     const reach = isG ? Math.max(s.r, s.tr || 0) * 1.5 : s.r * 0.9;
-    if (Math.abs(s.x - lp.x) < reach && (isG || Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05)) {
+    if (Math.abs(s.x - lp.x) < reach && (isG ? Math.abs((s.wy || 0) - wy) < 0.35 : Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05)) {
       if (isG) { s.tr = Math.min(maxR, Math.sqrt((s.tr || s.r) ** 2 + r * r * 0.9)); if (Math.abs(s.x - lp.x) > s.r * 0.5) s.x += (lp.x - s.x) * 0.08; }
       else if (s.r < maxR) s.r += r * 0.12;
       return;
     }
   }
-  st.push(isG ? { x: lp.x, y: 2, r: r * 0.35, tr: r, c: color, a: rand(0, TAU) } : { x: lp.x, y: lp.y, r, c: color, a: rand(0, TAU) });
+  st.push(isG ? { x: lp.x, y: 2, wy, r: r * 0.35, tr: r, c: color, a: rand(0, TAU) } : { x: lp.x, y: lp.y, r, c: color, a: rand(0, TAU) });
   if (st.length > (isG ? 450 : 48)) st.shift();
   G.stainBodies.add(body);
 }
@@ -766,7 +800,7 @@ function updateParticles(dt) {
     const ox = p.x, oy = p.y;
     switch (p.type) {
       case 'blood':
-        p.vy -= 9.8 * dt; p.vx *= 0.995;
+        p.vy += G.g.y * dt; p.vx += (G.g.x + (G.wind - p.vx) * 0.4) * dt; p.vx *= 0.995;
         p.x += p.vx * dt; p.y += p.vy * dt;
         {
           const h = rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => !fx.getBody().getUserData().noStain && fx.getBody() !== p.src);
@@ -783,19 +817,20 @@ function updateParticles(dt) {
         nd++;
         break;
       case 'spark':
-        p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.y < 0) { p.y = 0; p.vy *= -0.4; p.vx *= 0.6; }
+        p.vy += G.g.y * dt; p.vx += G.g.x * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        { const gy = groundY(p.x); if (p.y < gy) { p.y = gy; p.vy *= -0.4; p.vx *= 0.6; } }
         break;
       case 'debris': case 'shell':
-        p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt;
-        if (p.bloody && p.y < p.size * 0.5 && p.vy < -1) { addStain(G.ground, p.x, 0, p.size * 1.6, pick(BLOOD)); if (p.vy < -3) bloodSplash(p.x, 0.01, 0, 1, 2, p.vy * -0.25); }
-        if (p.y < p.size * 0.5) { p.y = p.size * 0.5; p.vy *= -0.35; p.vx *= 0.6; p.w *= 0.6; if (p.type === 'shell' && Math.abs(p.vy) > 0.8 && Math.random() < 0.5) Sound.play('shell', 0.15); }
+        p.vy += G.g.y * dt; p.vx += G.g.x * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt;
+        { const gy = groundY(p.x);
+        if (p.bloody && p.y < gy + p.size * 0.5 && p.vy < -1) { addStain(G.ground, p.x, gy, p.size * 1.6, pick(BLOOD)); if (p.vy < -3) bloodSplash(p.x, gy + 0.01, 0, 1, 2, p.vy * -0.25); }
+        if (p.y < gy + p.size * 0.5) { p.y = gy + p.size * 0.5; p.vy *= -0.35; p.vx *= 0.6; p.w *= 0.6; if (p.type === 'shell' && Math.abs(p.vy) > 0.8 && Math.random() < 0.5) Sound.play('shell', 0.15); } }
         break;
       case 'smoke':
-        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.15 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.size += dt * 0.25;
+        p.vx = p.vx * 0.985 + (G.wind - p.vx) * 0.6 * dt; p.vy = p.vy * 0.985 + 0.15 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.size += dt * 0.25;
         break;
       case 'fire':
-        p.vy += 2.2 * dt; p.vx *= 0.97; p.x += p.vx * dt; p.y += p.vy * dt; p.size *= (1 - dt * 1.2);
+        p.vy += 2.2 * dt; p.vx = p.vx * 0.97 + (G.wind - p.vx) * 0.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.size *= (1 - dt * 1.2);
         break;
       case 'flame':
         // flamethrower stream: collides and ignites
@@ -850,6 +885,7 @@ function simStep() {
     for (const d of now) d.fn();
   }
   Input.applyDrag(dt);
+  if (typeof World !== 'undefined') World.step(dt);
   for (const e of G.entities.slice()) if (!e.dead) e.update(dt);
   Combat.update(dt);
 
@@ -876,7 +912,7 @@ function simStep() {
     const pv = fleshPrevVel.get(b);
     if (!pv) continue;
     const v = b.getLinearVelocity();
-    const dvx = v.x - pv.x, dvy = v.y - pv.y + 9.8 * dt;
+    const dvx = v.x - pv.x - G.g.x * dt, dvy = v.y - pv.y - G.g.y * dt;
     const dv = Math.hypot(dvx, dvy);
     Combat.onImpact(b, r.other, dv, r.J, r.contact);
   }
@@ -885,12 +921,12 @@ function simStep() {
   if (G.steps % 10 === 0) {
     for (let b = G.world.getBodyList(); b; b = b.getNext()) {
       if (!b.isDynamic() || b._dead) continue;
-      const p = b.getPosition();
-      if (p.y > 3 || p.y < -3.5 || Math.abs(p.x) > 595) continue;
+      const p = b.getPosition(), gy = groundY(p.x);
+      if (p.y > gy + 3 || p.y < gy - 3.5) continue;
       let minY = 1e9, maxY = -1e9;
       for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) { const ab = fx.getAABB(0); minY = Math.min(minY, ab.lowerBound.y); maxY = Math.max(maxY, ab.upperBound.y); }
-      if (minY < -0.12 && maxY < 2.5) {
-        b.setTransform(v2(p.x, p.y - minY + 0.01), b.getAngle());
+      if (minY < gy - 0.12 && maxY < gy + 2.5) {
+        b.setTransform(v2(p.x, p.y - minY + gy + 0.01), b.getAngle());
         const v = b.getLinearVelocity();
         if (v.y < 0) b.setLinearVelocity(v2(v.x, 0));
       }
@@ -1039,7 +1075,7 @@ const R = { cv: null, ctx: null, W: 0, H: 0, dpr: 1, frameLights: [], sprites: {
 
 /* play-area backgrounds: the black void, or a light lab grey that is easier to see on */
 const THEMES = {
-  dark: { bg: '#030405', haze: 'rgba(30,34,44,', hazeA: 0.28, ground: '#0d0e11', groundTop: '#1c1e23', groundFade: 'rgba(13,14,17,0)', line: '#3a3d45',
+  dark: { bg: '#030405', haze: 'rgba(30,34,44,', hazeA: 0.28, ground: '#16181d', groundTop: '#1c1e23', groundFade: 'rgba(22,24,29,0)', line: '#3a3d45',
     tick: 'rgba(120,126,140,0.25)', ruler: 'rgba(120,126,140,0.45)', hole: '#060607', blend: 'lighter', lights: 1, tracer: null,
     label: 'rgba(242,194,48,0.9)', frame: 'rgba(242,194,48,0.35)' },
   light: { bg: '#dde1e6', haze: 'rgba(255,255,255,', hazeA: 0.55, ground: '#8d939b', groundTop: '#a9afb7', groundFade: 'rgba(141,147,155,0)', line: '#4a5059',
@@ -1251,29 +1287,47 @@ function render(frameDt) {
   Input.drawScreenOverlay(ctx);
 }
 
+/* the box: solid ground below the floor and terrain, and solid wall past the sides and ceiling */
 function drawGround(ctx, v) {
-  const x0 = Math.max(v.x0, -600), x1 = Math.min(v.x1, 600);
+  const hw = BOX.w / 2, H = BOX.h, T = BOX.terrain;
+  const X0 = Math.min(v.x0, -hw) - 1, X1 = Math.max(v.x1, hw) + 1, Y0 = Math.min(v.y0, 0) - 1, Y1 = Math.max(v.y1, H) + 1;
   ctx.fillStyle = THEME.ground;
-  ctx.fillRect(x0, -30, x1 - x0, 30);
-  const g = ctx.createLinearGradient(0, 0, 0, -1.2);
-  g.addColorStop(0, THEME.groundTop); g.addColorStop(1, THEME.groundFade);
-  ctx.fillStyle = g; ctx.fillRect(x0, -1.2, x1 - x0, 1.2);
-  line(ctx, x0, 0, x1, 0, THEME.line, 2 / Cam.z);
-  // tick marks
+  ctx.fillRect(X0, Y0, X1 - X0, -Y0);                 // under the floor
+  ctx.fillRect(X0, Y0, -hw - X0, Y1 - Y0);            // left wall
+  ctx.fillRect(hw, Y0, X1 - hw, Y1 - Y0);             // right wall
+  ctx.fillRect(-hw, H, BOX.w, Y1 - H);                // ceiling
+  if (T) {
+    ctx.beginPath(); ctx.moveTo(T[0][0], -0.1);
+    for (const [x, y] of T) ctx.lineTo(x, y);
+    ctx.lineTo(T[T.length - 1][0], -0.1); ctx.closePath(); ctx.fill();
+  }
+  // the inside edge of the box
+  ctx.strokeStyle = THEME.line; ctx.lineWidth = 2 / Cam.z; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-hw, 0.0);
+  if (T) for (const [x, y] of T) ctx.lineTo(x, y); else ctx.lineTo(hw, 0);
+  ctx.lineTo(hw, 0); ctx.lineTo(hw, H); ctx.lineTo(-hw, H); ctx.lineTo(-hw, 0);
+  ctx.stroke();
+  // tick marks along the floor
+  const x0 = Math.max(v.x0, -hw), x1 = Math.min(v.x1, hw);
   ctx.strokeStyle = THEME.tick; ctx.lineWidth = 1 / Cam.z;
   ctx.beginPath();
   for (let x = Math.ceil(x0); x <= x1; x++) {
-    const h = x % 5 === 0 ? 0.16 : 0.06;
-    ctx.moveTo(x, 0); ctx.lineTo(x, -h);
+    const h = x % 5 === 0 ? 0.16 : 0.06, gy = T ? groundY(x) : 0;
+    ctx.moveTo(x, gy); ctx.lineTo(x, gy - h);
   }
   ctx.stroke();
-  // blood puddles
+  // blood and bullet holes: pools lie on the surface, splashes on walls are round
   const st = G.ground.getUserData().stains;
   for (const s of st) {
     if (s.x < x0 - 1 || s.x > x1 + 1) continue;
-    if (s.hole) { ctx.fillStyle = THEME.hole; ctx.fillRect(s.x - s.r, -s.r * 2, s.r * 2, s.r * 2); continue; }
+    const gy = T ? groundY(s.x) : 0, wy = s.wy != null ? s.wy : gy, onFloor = Math.abs(wy - gy) < 0.3;
+    if (s.hole) { ctx.fillStyle = THEME.hole; if (onFloor) ctx.fillRect(s.x - s.r, gy - s.r * 2, s.r * 2, s.r * 2); else fillCircle(ctx, s.x, wy, s.r, THEME.hole); continue; }
     ctx.fillStyle = s.c;
-    ctx.beginPath(); ctx.ellipse(s.x, 0.004, s.r * 1.7, Math.min(s.r * 0.25, 0.03), 0, 0, TAU); ctx.fill();
+    ctx.beginPath();
+    if (onFloor) ctx.ellipse(s.x, gy + 0.004, s.r * 1.7, Math.min(s.r * 0.25, 0.03), 0, 0, TAU);
+    else ctx.arc(s.x, wy, s.r * 0.8, 0, TAU);
+    ctx.fill();
   }
 }
 
@@ -1283,7 +1337,8 @@ function drawRuler(ctx, v) {
   ctx.font = '10px "IBM Plex Mono", ui-monospace, monospace';
   ctx.textAlign = 'center';
   for (let x = Math.ceil(v.x0 / 5) * 5; x <= v.x1; x += 5) {
-    const p = worldToScreen(x, -0.2);
+    if (Math.abs(x) > BOX.w / 2) continue;
+    const p = worldToScreen(x, groundY(x) - 0.2);
     if (p.y > R.H - 4) continue;
     ctx.fillText(x + ' m', p.x, p.y + 12);
   }
@@ -1639,7 +1694,7 @@ class Dummy extends Entity {
     const pv = this.pvCom;
     this.pvCom = { x: vx, y: vy };
     if (pv) {
-      const dv = Math.hypot(vx - pv.x, vy - pv.y + 9.8 * dt);
+      const dv = Math.hypot(vx - pv.x - G.g.x * dt, vy - pv.y - G.g.y * dt);
       this.dvAcc = (this.dvAcc || 0) * 0.75 + dv;
       if (this.dvAcc > 9.5 && G.time - (this.lastDecel || -9) > 0.2) {
         this.lastDecel = G.time;
@@ -1660,7 +1715,7 @@ class Dummy extends Entity {
       const v = h.body.getLinearVelocity();
       const hp = h.pv; h.pv = { x: v.x, y: v.y };
       if (hp) {
-        h.dvAcc = (h.dvAcc || 0) * 0.7 + Math.hypot(v.x - hp.x, v.y - hp.y + 9.8 * dt);
+        h.dvAcc = (h.dvAcc || 0) * 0.7 + Math.hypot(v.x - hp.x - G.g.x * dt, v.y - hp.y - G.g.y * dt);
         if (h.dvAcc > 14 && G.time - (h.lastDecel || -9) > 0.2) {
           h.lastDecel = G.time;
           const e = h.dvAcc - 14;
@@ -1892,8 +1947,8 @@ class Dummy extends Entity {
       // being shoved or hit makes them stumble instead of standing rigid
       // a sudden change in body velocity (a shove, a hit, a blast) starts a stumble
       const cv = this.pvCom || { x: 0 };
-      if (Math.abs(cv.x) > 1.9 && this.stagger > 0) { this.state = 'fallen'; this.fallenT = 0; this.stagger = 0; this.step = null; }
-      else if ((this.dvAcc || 0) > (this.stagCool > 0 ? 1.4 : 0.45) && !(this.stagger > 0.05) && !this.step) {
+      if (Math.abs(cv.x - (this.walkV || 0)) > 1.9 && this.stagger > 0) { this.state = 'fallen'; this.fallenT = 0; this.stagger = 0; this.step = null; }
+      else if ((this.dvAcc || 0) > (this.stagCool > 0 ? 1.4 : this.walkV ? 1.2 : 0.45) && !(this.stagger > 0.05) && !this.step) {
         this.stagger = Math.max(this.stagger || 0, 0.35 + Math.min(this.dvAcc, 3) * 0.2);
         this.stagDir = Math.sign(cv.x) || this.stagDir || 1;
       } else if (this.stagger > 0 && Math.abs(cv.x) > 0.25) this.stagDir = Math.sign(cv.x);
@@ -1920,7 +1975,7 @@ class Dummy extends Entity {
     const P = this.parts, f = this.f;
     const ch = P.chest.body, ab = P.abdomen.body;
     const k = s * r;
-    const W = this.mass * 9.8;
+    const W = this.mass * Math.max(0, -G.g.y);
     const t = G.time + this.phase;
     const stag = !getup && this.stagger > 0 ? clamp(this.stagger / 0.5, 0, 1) : 0;
     const dir = this.stagDir || 1;
@@ -1929,7 +1984,9 @@ class Dummy extends Entity {
     const hurtLean = (weak.F + weak.B) * 0.06;
     // idle sway + breathing, lean into a stumble, hunch when hurt
     const sway = 0.022 * Math.sin(t * 0.7) + 0.01 * Math.sin(t * 1.9);
-    const lean = -0.03 * f + sway - dir * 0.16 * stag - f * hurtLean - f * clamp(this.pain / 400, 0, 0.12);
+    // walking (set by behaviours): lean into the walk and let the body travel ahead of the feet
+    const wv = !getup && !stag && this.walkV ? this.walkV * clamp(k, 0.3, 1) : 0;
+    const lean = -0.03 * f + sway - dir * 0.16 * stag - f * hurtLean - f * clamp(this.pain / 400, 0, 0.12) - wv * 0.07;
     this.servo(ch, lean, 360 * k * (1 - 0.45 * stag), 8);
     this.servo(ab, lean * 0.5, 300 * k * (1 - 0.45 * stag), 8);
     let feetMid = ab.getPosition().x;
@@ -1946,7 +2003,8 @@ class Dummy extends Entity {
         const c = this.com();
         const vx = ab.getLinearVelocity().x;
         // while stumbling the body is allowed to travel; the steps catch it
-        const Fx = clamp(-1500 * (c.x - fx) - 260 * vx, -0.3 * W, 0.3 * W) * k * (1 - 0.45 * stag);
+        const Fx = wv ? clamp(-900 * (c.x - fx - wv * 0.1) - 320 * (vx - wv), -0.3 * W, 0.3 * W) * k
+          : clamp(-1500 * (c.x - fx) - 260 * vx, -0.3 * W, 0.3 * W) * k * (1 - 0.45 * stag);
         ab.applyForceToCenter(v2(Fx, 0), true);
         if (!getup) {
           for (const sd of ['F', 'B']) {
@@ -1959,7 +2017,7 @@ class Dummy extends Entity {
       }
     }
     // stumble steps
-    if (!getup) this.updateStep(stag, dir, feetMid);
+    if (!getup) this.updateStep(stag, dir, feetMid, wv);
     const abA = ab.getAngle(), chA = ch.getAngle();
     const tuck = getup && this.getupT < 0.45;
     const shift = 0.035 * Math.sin(t * 0.45);
@@ -1978,7 +2036,12 @@ class Dummy extends Entity {
       } else {
         const bend = 0.05 + 0.55 * weak[sd] + 0.9 * (shock[sd] || 0) + 0.12 * stag;
         const planted = this.step ? -this.step.dir * 0.12 : 0;
-        this.drive(th, angNorm(f * stance + planted + f * bend * 0.45 - abA), 700 * legK);
+        if (wv) {
+          // walking: the planted leg pivots under the hips like an inverted pendulum
+          const hp = th.body.getWorldPoint(v2(0, th.d.hh)), fp = ft.body.getPosition();
+          const geo = clamp(Math.atan2(fp.x - hp.x, hp.y - fp.y), -0.6, 0.6);
+          this.drive(th, angNorm(geo - wv * 0.06 - abA), 700 * legK, 6);
+        } else this.drive(th, angNorm(f * stance + planted + f * bend * 0.45 - abA), 700 * legK);
         this.drive(sh, f * -bend, 650 * legK);
       }
       this.drive(ft, angNorm(-sh.body.getAngle()), 200 * k);
@@ -2010,7 +2073,7 @@ class Dummy extends Entity {
   }
 
   /* a stumbling step: swing the trailing foot out in the direction the body is falling */
-  updateStep(stag, dir, feetMid) {
+  updateStep(stag, dir, feetMid, wv = 0) {
     const P = this.parts;
     if (this.step) {
       this.step.t += DT;
@@ -2021,10 +2084,17 @@ class Dummy extends Entity {
     const c = this.com();
     const off = c.x - feetMid;
     const vx = (this.pvCom || { x: 0 }).x;
-    if (stag <= 0.02) return;
-    const need = Math.abs(off) > 0.06 || Math.abs(vx) > 0.25;
-    if (!need) return;
-    const d = Math.sign(off || vx) || dir;
+    let d;
+    if (wv && stag <= 0.02) {
+      // walking: step whenever the body has got ahead of the feet
+      d = Math.sign(wv);
+      if (off * d < -0.04 && Math.abs(vx) < Math.abs(wv) * 0.3) return;
+    } else {
+      if (stag <= 0.02) return;
+      const need = Math.abs(off) > 0.06 || Math.abs(vx) > 0.25;
+      if (!need) return;
+      d = Math.sign(off || vx) || dir;
+    }
     // the foot further behind in the fall direction steps
     let side = null, worst = 1e9;
     for (const sd of ['F', 'B']) {
@@ -2034,7 +2104,8 @@ class Dummy extends Entity {
     }
     if (side === this.lastStepSide && Math.random() < 0.5) side = side === 'F' ? 'B' : 'F';
     if (!side) return;
-    this.step = { side, t: 0, dur: 0.24 + Math.random() * 0.06, dir: d, reach: clamp(Math.abs(off) * 4 + Math.abs(vx) * 0.4, 0, 1) };
+    this.step = wv && stag <= 0.02 ? { side, t: 0, dur: 0.3 - Math.min(0.08, Math.abs(wv) * 0.03), dir: d, reach: clamp(0.35 + Math.abs(wv) * 0.25, 0, 1), walk: true }
+      : { side, t: 0, dur: 0.24 + Math.random() * 0.06, dir: d, reach: clamp(Math.abs(off) * 4 + Math.abs(vx) * 0.4, 0, 1) };
   }
 
   /* arms shoot out toward the ground to break a fall */
@@ -3067,7 +3138,7 @@ const Combat = (() => {
       const ud = b.getUserData(), oud = ob.getUserData();
       const rv = v2(ev.rv.x * sg, ev.rv.y * sg);
       if (d.sharp && ev.p && !ofx.isSensor()) sharpHit(fx, ofx, ev.p, rv);
-      if (ud.onTouch) ud.onTouch(b, ob, ev.p, ofx, ev.n);
+      if (ud.onTouch) ud.onTouch(b, ob, ev.p, ofx, ev.n, rv);
       if (ev.strike && ev.p && ud.blunt > 1 && oud.part && !b.isStatic()) {
         // blunt weapon strike: closing speed scaled by how much mass is behind it
         const n = ev.n;
@@ -3301,7 +3372,7 @@ const Combat = (() => {
     const ud = b.getUserData();
     if (!ud.stains) return;
     const lp = b.getLocalPoint(p);
-    ud.stains.push({ x: lp.x, y: ud.isGround ? 2 : lp.y, r: 0.012 * Math.sqrt(cal), c: '#0b0b0d', hole: true, a: 0 });
+    ud.stains.push({ x: lp.x, y: ud.isGround ? 2 : lp.y, wy: p.y, r: 0.012 * Math.sqrt(cal), c: '#0b0b0d', hole: true, a: 0 });
     if (ud.stains.length > 60) ud.stains.shift();
     G.stainBodies.add(b);
   }
@@ -4710,7 +4781,7 @@ defItem({ id: 'spikes', name: 'Spike Strip', desc: 'Fixed spikes. Drop dummies o
 
 /* ============================================================ PEOPLE */
 defItem({ id: 'dummy', name: 'Dummy', desc: 'A grey crash-test dummy. Feels pain, bleeds, breaks bones and tries to stand.', cat: 'people',
-  spawn: (x, y, f) => new Dummy(x, Math.max(0.0, y), f ? 1 : -1), bb: [-0.25, 0, 0.25, 1.8],
+  spawn: (x, y, f) => new Dummy(x, Math.max(groundY(x), y), f ? 1 : -1), bb: [-0.25, 0, 0.25, 1.8],
   ghost(ctx, flip) { drawDummyIcon(ctx, flip ? 1 : -1); }, icon(ctx) { drawDummyIcon(ctx, 1); } });
 function drawDummyIcon(ctx, f) {
   ctx.save(); ctx.scale(f, 1);
@@ -4829,7 +4900,7 @@ function spawnItem(id, x, y, flip = false, ang = 0) {
   if (!d.static) {
     const bb = d.bb || fixBounds(d.fix);
     const minY = d.minY != null ? d.minY : Math.max(0.05, -Math.min(bb[1], 0) + 0.02);
-    y = Math.max(y, minY);
+    y = Math.max(y, minY + groundMax(x + bb[0], x + bb[2]));
   } else if (d.minY != null && y < d.minY) y = d.minY;
   return new Item(d, x, y, flip, ang);
 }
@@ -8504,7 +8575,7 @@ for (const [id, kit, name, desc] of [
   ['dummy_heavy', 'heavy', 'Heavy Armor Dummy', 'Russian-style assault kit: titanium helmet with a slotted steel face shield, a high-collared assault vest, and armour on every limb, down to armoured gloves and boots. Only heavy rifles and explosives hurt it.'],
 ]) {
   defItem({ id, name, desc, cat: 'people', bb: [-0.25, 0, 0.25, 1.85],
-    spawn: (x, y, f) => { const d = new Dummy(x, Math.max(0.0, y), f ? 1 : -1); d.setArmor(kit); return d; },
+    spawn: (x, y, f) => { const d = new Dummy(x, Math.max(groundY(x), y), f ? 1 : -1); d.setArmor(kit); return d; },
     ghost(ctx, flip) { drawArmoredIcon(ctx, flip ? 1 : -1, kit); }, icon(ctx) { drawArmoredIcon(ctx, 1, kit); } });
 }
 
@@ -10362,7 +10433,7 @@ function defVehicle(key, B) {
   const bb = blueprintBounds(B);
   defItem({
     id: key, name: B.name, desc: B.desc, cat: 'vehicles', ground: true, bb,
-    spawn: (x, y, flip) => buildVehicle(key, x, flip),
+    spawn: (x, y, flip) => buildVehicle(key, x, flip, groundMax(x - 4.5, x + 4.5) + 0.02),
     icon(ctx) { drawBlueprint(ctx, B, false); },
     ghost(ctx, flip) { drawBlueprint(ctx, B, flip); },
   });
@@ -11250,7 +11321,7 @@ for (const id of ['glass', 'sandbag', 'haybale']) if (ITEM[id]) ITEM[id].cat = '
 /* ================================================================ house kit
    Builds a structure on a 3 m storey grid. Every call spawns one universal
    part; with record set, it only notes the parts down (for catalog pictures). */
-function HKit(x, flip, record) {
+function HKit(x, flip, record, y0 = 0) {
   const f = flip ? -1 : 1, parts = [], rec = [];
   const K = {
     f, parts, rec,
@@ -11259,13 +11330,13 @@ function HKit(x, flip, record) {
     put(type, lx, y, p, mirror = false, ang = 0) {
       const fl = !!flip !== !!mirror;
       if (record) { rec.push({ type, p, x: lx, y, mirror, ang }); return { rec: true, p }; }
-      const it = spawnPart('hx_' + type, Object.assign({}, p), x + lx * f, y, fl, ang * f);
+      const it = spawnPart('hx_' + type, Object.assign({}, p), x + lx * f, y + y0, fl, ang * f);
       parts.push(it);
       return it;
     },
     item(id, lx, y, fl = false, ang = 0) {
       if (record) { rec.push({ item: id, x: lx, y, mirror: fl, ang }); return null; }
-      const it = new Item(ITEM[id], x + lx * f, y, !!flip !== !!fl, ang * f);
+      const it = new Item(ITEM[id], x + lx * f, y + y0, !!flip !== !!fl, ang * f);
       parts.push(it);
       return it;
     },
@@ -11292,6 +11363,7 @@ function HKit(x, flip, record) {
     },
     hang(lx, y, to, len) {
       if (record || !to) return null;
+      y += y0;
       const lamp = new Item(ITEM.lampc, x + lx * f, y - len - 0.08, false);
       makeRope(to.body, lamp.body, v2(x + lx * f, y), lamp.body.getWorldPoint(v2(0, 0.08)), len, false);
       parts.push(lamp);
@@ -11299,13 +11371,13 @@ function HKit(x, flip, record) {
     },
     hinge(door, lx, yTop, to) {
       if (record || !door || !to) return;
-      const j = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 5, motorSpeed: 0 }, to.body, door.body, v2(x + lx * f, yTop)));
+      const j = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -1.45, upperAngle: 1.45, enableMotor: true, maxMotorTorque: 5, motorSpeed: 0 }, to.body, door.body, v2(x + lx * f, yTop + y0)));
       door.joints.push(j);
     },
     /* weld two parts that do not touch: the wall either side of a door or slit carries the lintel */
     tie(a, b, lx, y) {
       if (record || !a || !b || a.rec || b.rec) return;
-      weldBodies(a.body, b.body, v2(x + lx * f, y));
+      weldBodies(a.body, b.body, v2(x + lx * f, y + y0));
     },
     /* weld every structural part to its neighbours; back walls hang off one part each */
     weldAll() {
@@ -11325,7 +11397,7 @@ function HKit(x, flip, record) {
 const GF = 0.3, ST = 3.0;           // ground floor level (top of foundation) and storey height
 
 function buildHouse(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 3.5, t = 0.25;
   const fL = K.slab(-hw - 0.1, 0, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   K.slab(0, hw + 0.1, GF, GF, { style: 'foundation', floor: 'none', ceiling: false, seed: 4 });
@@ -11359,7 +11431,7 @@ function buildHouse(x, y, flip, rec) {
 }
 
 function buildTownhouse(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 3.2, t = 0.25, sty = 'plaster', paint = '#d9c9a6';
   const fnd = K.slab(-hw - 0.1, hw + 0.1, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   const f1 = GF + ST + 0.25, f2 = f1 + ST, roofTop = f2 + 0.3;
@@ -11401,7 +11473,7 @@ function buildTownhouse(x, y, flip, rec) {
 }
 
 function buildBarn(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 4.0, t = 0.16, paint = '#8a2f24', top = GF + 3.4;
   const fL = K.slab(-hw - 0.1, 0, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   K.slab(0, hw + 0.1, GF, GF, { style: 'foundation', floor: 'none', ceiling: false, seed: 4 });
@@ -11420,12 +11492,12 @@ function buildBarn(x, y, flip, rec) {
   K.hinge(bd, -hw + t / 2, GF + 2.6, above);
   for (const [lx, ly] of [[0.9, top + 0.3], [2.0, top + 0.3], [1.45, top + 0.9], [3.1, top + 0.3]]) K.item('haybale', lx, ly);
   K.item('haybale', 2.6, GF + 0.3); K.item('haybale', 2.6, GF + 0.9);
-  if (!rec) spawnItem('pitchfork', K.X(-1.4), GF + 0.4, flip, Math.PI / 2 - 0.25);
+  if (!rec) spawnItem('pitchfork', K.X(-1.4), (y || 0) + GF + 0.4, flip, Math.PI / 2 - 0.25);
   return K;
 }
 
 function buildBunker(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 3.0, t = 0.4, top = GF + 2.7;
   const fnd = K.slab(-hw - 0.15, hw + 0.15, GF, GF, { style: 'foundation', floor: 'none', ceiling: false });
   K.back(-hw + t, hw - t, GF, top, { style: 'concrete', col: '#6b6e70',
@@ -11446,7 +11518,7 @@ function buildBunker(x, y, flip, rec) {
 }
 
 function buildGasStation(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   // forecourt canopy on steel columns
   K.slab(-7.6, -0.2, 0.2, 0.2, { floor: 'none', ceiling: false, paint: '#5f6266' });
   for (const lx of [-6.15, -1.65]) K.put('bbeam', lx, 0.2 + 2.4, { len: 4.8, h: 0.22, style: 'steel', vert: true, paint: '#d8d8d4' });
@@ -11474,7 +11546,7 @@ function buildGasStation(x, y, flip, rec) {
 }
 
 function buildTower(x, y, flip, rec) {
-  const K = HKit(x, flip, rec);
+  const K = HKit(x, flip, rec, y || 0);
   const hw = 1.2, p1 = 5.0, p2 = 7.4;
   for (const lx of [-hw, hw]) K.put('bbeam', lx, p1 / 2, { len: p1, h: 0.2, style: 'timber', vert: true });
   K.put('bback', 0, p1 / 2, { w: hw * 2 - 0.2, h: p1, style: 'lattice', col: '#6a4a2c', z: 8.8, deco: [{ t: 'ladder', x: 0.4, y0: -p1 / 2, y1: p1 / 2 }] });
@@ -11488,14 +11560,14 @@ function buildTower(x, y, flip, rec) {
 }
 
 function buildTownStreet(x, y, flip) {
-  const f = flip ? -1 : 1;
-  buildTownhouse(x - 16 * f, 0, flip);
-  new Item(ITEM.streetlamp, x - 10.6 * f, 0, flip);
-  new Item(ITEM.bench, x - 9.2 * f, 0.02, flip);
-  buildHouse(x - 3 * f, 0, flip);
-  new Item(ITEM.streetlamp, x + 2.6 * f, 0, !flip);
-  buildGasStation(x + 14 * f, 0, flip);
-  for (const lx of [-12.5, -8, 1, 4.8]) new Dummy(x + lx * f, 0, Math.random() < 0.5 ? 1 : -1);
+  const f = flip ? -1 : 1, Y = (lx) => groundMax(x + lx * f - 4, x + lx * f + 4);
+  buildTownhouse(x - 16 * f, Y(-16), flip);
+  new Item(ITEM.streetlamp, x - 10.6 * f, groundY(x - 10.6 * f), flip);
+  new Item(ITEM.bench, x - 9.2 * f, groundY(x - 9.2 * f) + 0.02, flip);
+  buildHouse(x - 3 * f, Y(-3), flip);
+  new Item(ITEM.streetlamp, x + 2.6 * f, groundY(x + 2.6 * f), !flip);
+  buildGasStation(x + 14 * f, Y(14), flip);
+  for (const lx of [-12.5, -8, 1, 4.8]) new Dummy(x + lx * f, groundY(x + lx * f), Math.random() < 0.5 ? 1 : -1);
 }
 
 /* ---------- catalog: pictures drawn from the same parts the preset spawns ---------- */
@@ -11543,13 +11615,1129 @@ const HPRESETS = [
 ];
 for (const [id, name, desc, fn] of HPRESETS) {
   const rec = recordBuild(fn), bb = recordBounds(rec);
-  defItem({ id, name, desc, cat: 'structures', ground: true, bb, spawn: (x, y, f) => fn(x, 0, f), ghost: (ctx, flip) => drawRecord(ctx, rec, flip), icon: (ctx) => drawRecord(ctx, rec, false) });
+  defItem({ id, name, desc, cat: 'structures', ground: true, bb, spawn: (x, y, f) => fn(x, groundMax(x + bb[0], x + bb[2]), f), ghost: (ctx, flip) => drawRecord(ctx, rec, flip), icon: (ctx) => drawRecord(ctx, rec, false) });
 }
 {
   const rec = [...recordBuild(buildTownhouse).map((r) => Object.assign({}, r, { x: r.x - 16 })), ...recordBuild(buildHouse).map((r) => Object.assign({}, r, { x: r.x - 3 })), ...recordBuild(buildGasStation).map((r) => Object.assign({}, r, { x: r.x + 14 }))];
   defItem({ id: 'townstreet', name: 'Town Street', desc: 'A whole street of part-built buildings, lamps, a bench and some locals.', cat: 'structures', ground: true, bb: recordBounds(rec),
     spawn: (x, y, f) => buildTownStreet(x, 0, f), ghost: (ctx, flip) => drawRecord(ctx, rec, flip), icon: (ctx) => drawRecord(ctx, rec, false) });
 }
+
+/* ---- js/world.js ---- */
+'use strict';
+/* ============================================================
+   The box everything lives in
+   - Floor, walls and ceiling are one static body (G.ground), so
+     nothing can leave and nothing exists outside it.
+   - Maps set the box size, gravity and an optional terrain line
+     (a heightfield of plain hills and cliffs), and spawn a scene.
+   - World settings: gravity strength and direction, wind.
+   - Follow camera (V) and undo (Ctrl+Z).
+   ============================================================ */
+const BOX = { w: 120, h: 40, terrain: null };
+G.g = { x: 0, y: -9.8 };
+G.wind = 0;
+G.map = 'crossroads';
+try { const m = localStorage.getItem('voidbox.map'); if (m) G.map = m; } catch (e) {}
+
+/* height of the ground surface at x (0 on a flat floor) */
+function groundY(x) {
+  const T = BOX.terrain;
+  if (!T) return 0;
+  if (x <= T[0][0]) return T[0][1];
+  for (let i = 1; i < T.length; i++) {
+    if (x > T[i][0]) continue;
+    const [x0, y0] = T[i - 1], [x1, y1] = T[i];
+    return x1 - x0 < 1e-6 ? Math.max(y0, y1) : y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+  }
+  return T[T.length - 1][1];
+}
+/* highest ground between x0 and x1: where something wide should be set down */
+function groundMax(x0, x1) {
+  let m = Math.max(groundY(x0), groundY(x1));
+  if (BOX.terrain) for (const [x, y] of BOX.terrain) if (x >= x0 && x <= x1) m = Math.max(m, y);
+  return m;
+}
+const camZmin = () => Math.max(4, Math.min(R.W / (BOX.w + 8), R.H / (BOX.h + 6)));
+
+/* rebuild the floor, walls, ceiling and terrain for a map */
+function buildBox(map) {
+  BOX.w = map.w || 120; BOX.h = map.h || 40;
+  BOX.terrain = map.terrain ? map.terrain(BOX.w / 2) : null;
+  const b = G.ground;
+  for (let fx = b.getFixtureList(); fx;) { const n = fx.getNext(); b.destroyFixture(fx); fx = n; }
+  const hw = BOX.w / 2, H = BOX.h, T = 4, oy = 2;          // the ground body sits at y = -2
+  const add = (shape) => b.createFixture(shape, { friction: 0.9, restitution: MAT.stone.restitution, userData: { mat: 'stone' } });
+  add(Sh.box(hw + T, 2, 0, 0));                                   // floor, top at y = 0
+  add(Sh.box(T / 2, H / 2 + T, -hw - T / 2, H / 2 + oy));         // left wall
+  add(Sh.box(T / 2, H / 2 + T, hw + T / 2, H / 2 + oy));          // right wall
+  add(Sh.box(hw + T, T / 2, 0, H + T / 2 + oy));                  // ceiling
+  const Tr = BOX.terrain;
+  if (Tr) for (let i = 0; i < Tr.length - 1; i++) {
+    const [x0, y0] = Tr[i], [x1, y1] = Tr[i + 1];
+    if (x1 - x0 < 0.01 || (y0 < 0.005 && y1 < 0.005)) continue;
+    const pts = [[x0, 0], [x1, 0]];
+    if (y1 > 0.005) pts.push([x1, y1]);
+    if (y0 > 0.005) pts.push([x0, y0]);
+    add(Sh.poly(pts.map(([x, y]) => [x, y + oy])));
+  }
+  b.getUserData().stains.length = 0;
+}
+
+/* ---------- maps ---------- */
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function heightfield(hw, step, fn) { const out = []; for (let x = -hw; x <= hw + 1e-6; x += step) out.push([x, Math.max(0, fn(x))]); return out; }
+const on = (x) => groundY(x);
+const MAPS = {
+  crossroads: {
+    name: 'Crossroads', desc: 'Flat ground: a weapon rack, armoured dummies, a cottage, a tank and a car.', w: 120, h: 40, g: 9.8,
+    cam: { x: 0.4, y: 3.2 },
+    scene() {
+      // left edge: a crewed Sherman and a watchtower with a lookout under a hanging lamp
+      spawnItem('sherman', -22, 0, false);
+      const T = spawnItem('tower', -15.5, 0, false);
+      const roof = T && T.parts.filter((e) => e.def.comp === 'bslab').pop();
+      if (roof) T.hang(0.75, 7.4, roof, 0.55);
+      new Dummy(-15.9, 5.25, 1);
+      // cover and crates
+      spawnItem('crate', -11.6, 0.4); spawnItem('crate_s', -10.8, 0.25);
+      for (const [x, y] of [[-9.95, 0.12], [-9.2, 0.12], [-8.45, 0.12], [-9.6, 0.36], [-8.85, 0.36], [-9.2, 0.6]]) spawnItem('sandbag', x, y);
+      // weapon rack
+      spawnItem('platform', -5.8, 1.05);
+      spawnItem('glock', -6.9, 1.2); spawnItem('ak47', -5.85, 1.22); spawnItem('mossberg', -4.75, 1.22);
+      spawnItem('katana', -6.6, 0.1); spawnItem('grenade', -5.2, 0.1); spawnItem('bat', -4.2, 0.1);
+      // the spawn: a lit sign on two posts over three dummies in rising armour
+      for (const x of [-2.5, 2.5]) spawnPart('hx_bbeam', { len: 3.3, h: 0.16, style: 'steel', vert: true, paint: '#d8d8d4' }, x, 1.67);
+      spawnPart('hx_bsign', { w: 5.4, h: 0.75, text: ['VOIDBOX'], bg: '#1f2229', fg: '#f2c230' }, 0, 3.72);
+      for (const e of G.entities) if (e.def && (e.def.comp === 'bsign' || e.def.comp === 'bbeam') && Math.abs(e.body.getPosition().x) < 3) {
+        autoWeld(e.body, 3);
+        // the posts stand to one side in depth: dummies walk past them
+        if (e.def.comp === 'bbeam') for (let fx = e.body.getFixtureList(); fx; fx = fx.getNext()) fx.setFilterMaskBits(fx.getFilterMaskBits() & ~CAT.FLESH);
+      }
+      new Dummy(-1.3, 0, -1);
+      spawnItem('dummy_light', 0, 0, false);
+      spawnItem('dummy_heavy', 1.3, 0, false);
+      spawnItem('glass', 3.6, 0.61);
+      // the cottage, fully in frame, with someone home
+      buildHouse(8.5, 0, false);
+      new Dummy(7.4, 0.3, -1);
+      // right edge: a sedan lined up on a ramp with a barrel past it
+      spawnItem('sedan', 16.2, 0, false);
+      spawnItem('ramp', 20.6, 0);
+      spawnItem('barrel', 23.6, 0.45);
+    },
+  },
+  hills: {
+    name: 'Hills', desc: 'Rolling hills to drive over, with a steep one to jump.', w: 160, h: 44, g: 9.8,
+    cam: { x: 0, y: 4 },
+    terrain: (hw) => heightfield(hw, 0.8, (x) => {
+      const base = 1.6 + 1.7 * Math.sin(0.085 * x + 1.1) + 0.8 * Math.sin(0.23 * x + 0.4);
+      const flat = 1.6 + 1.7 * Math.sin(1.1) + 0.8 * Math.sin(0.4);
+      const jump = 4.2 * Math.exp(-(((x - 34) / 4.2) ** 2));
+      return lerp(flat, base, smooth(5, 9, Math.abs(x))) + jump;
+    }),
+    scene() {
+      buildVehicle('chassis', -6, false, groundMax(-8, -4) + 0.05);
+      buildVehicle('pickup', 10, false, groundMax(7.5, 12.5) + 0.05);
+      for (const [x, f] of [[-2.2, -1], [0, -1], [2.2, 1], [-16, 1], [22, -1]]) new Dummy(x, on(x) + 0.02, f);
+      spawnItem('dummy_light', 4, on(4) + 0.02, false);
+      for (const x of [-12, -11.2, 27]) spawnItem('crate', x, on(x) + 0.4);
+      spawnItem('barrel', 30, on(30) + 0.45);
+      spawnItem('platform', -3, on(-3) + 1.1);
+      spawnItem('ak47', -3.6, on(-3) + 1.25); spawnItem('glock', -2.4, on(-3) + 1.25);
+    },
+  },
+  cliffs: {
+    name: 'Cliffs', desc: 'A high plateau, a ledge halfway down, and a long drop.', w: 120, h: 44, g: 9.8,
+    cam: { x: -3, y: 6 },
+    terrain: (hw) => [[-hw, 10], [-7, 10], [-6.95, 4.5], [-4.5, 4.5], [-4.45, 0], [16, 0], [22, 1.8], [28, 0], [hw, 0]],
+    scene() {
+      buildVehicle('sedan', -22, false, 10.02);
+      for (const [x, f] of [[-9.5, 1], [-11.5, 1], [-13.5, -1]]) new Dummy(x, 10.02, f);
+      new Dummy(-5.6, 4.52, 1);
+      for (const x of [1, 3.2]) new Dummy(x, 0.02, -1);
+      spawnItem('spikes', -2.2, 0); spawnItem('spikes', -0.9, 0);
+      spawnItem('crate', 6, 0.4); spawnItem('crate', 6.1, 1.2); spawnItem('barrel', 7.2, 0.45);
+      spawnItem('glass', 9, 0.61);
+      spawnItem('platform', -16, 11.1);
+      spawnItem('mossberg', -16.6, 11.25); spawnItem('grenade', -15.4, 11.2);
+    },
+  },
+  moon: {
+    name: 'Moon', desc: 'One sixth gravity and a few craters. Everything floats a little.', w: 140, h: 48, g: 1.62,
+    cam: { x: 0, y: 4 },
+    terrain: (hw) => heightfield(hw, 0.6, (x) => {
+      let y = 0.8;
+      for (const [cx, r] of [[-26, 5], [-9, 2.6], [17, 4], [40, 6]]) {
+        const d = Math.abs(x - cx) / r;
+        if (d < 1) y -= 0.7 * (1 - d * d);
+        else if (d < 1.5) y += 0.35 * Math.sin((d - 1) / 0.5 * Math.PI);
+      }
+      return y;
+    }),
+    scene() {
+      buildVehicle('chassis', -3, false, groundMax(-5, -1) + 0.05);
+      for (const [x, f] of [[2, -1], [4, -1], [-12, 1], [10, -1]]) new Dummy(x, on(x) + 0.02, f);
+      spawnItem('dummy_heavy', 6, on(6) + 0.02, false);
+      for (const x of [13, 14.1]) spawnItem('crate', x, on(x) + 0.4);
+      spawnItem('ball', 0, on(0) + 0.3);
+      spawnItem('barrel', -18, on(-18) + 0.45);
+    },
+  },
+  empty: { name: 'Empty Box', desc: 'Flat floor and nothing else. Build from scratch.', w: 120, h: 40, g: 9.8, cam: { x: 0, y: 3.2 }, scene() {} },
+};
+
+const World = {
+  get map() { return MAPS[G.map] || MAPS.crossroads; },
+  /* rebuild the box for the current map, then lay out its scene */
+  load(id) {
+    if (id && MAPS[id]) { G.map = id; try { localStorage.setItem('voidbox.map', id); } catch (e) {} }
+    const M = this.map;
+    buildBox(M);
+    this.setGravity(M.g, this.dir || 'down');
+    M.scene();
+    if (typeof MachFx !== 'undefined') MachFx.ensure && MachFx.ensure();
+  },
+  frameCam(instant) {
+    const M = this.map, small = window.innerWidth < 760;
+    Cam.tz = small ? 40 : Math.max(30, Math.min(80, R.W / 25.5));
+    Cam.tx = M.cam.x + (small ? -0.9 : 0); Cam.ty = M.cam.y;
+    if (instant) { Cam.z = Cam.tz; Cam.x = Cam.tx; Cam.y = Cam.ty; }
+  },
+  dir: 'down',
+  gmag: 9.8,
+  setGravity(mag, dir) {
+    this.gmag = mag; this.dir = dir || this.dir;
+    const d = { down: [0, -1], up: [0, 1], left: [-1, 0], right: [1, 0] }[this.dir] || [0, -1];
+    G.g = { x: d[0] * mag, y: d[1] * mag };
+    G.world.setGravity(v2(G.g.x, G.g.y));
+    for (let b = G.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) b.setAwake(true);
+    if (typeof WorldPanel !== 'undefined') WorldPanel.sync();
+  },
+  setWind(w) { G.wind = w; if (typeof WorldPanel !== 'undefined') WorldPanel.sync(); },
+  /* each step: wind pushes on anything with surface to catch it */
+  step(dt) {
+    if (Math.abs(G.wind) < 0.05) return;
+    for (let b = G.world.getBodyList(); b; b = b.getNext()) {
+      if (!b.isDynamic()) continue;
+      const ud = b.getUserData();
+      if (ud && ud.anchored) continue;
+      let y0 = 1e9, y1 = -1e9;
+      for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) { if (fx.isSensor()) continue; const ab = fx.getAABB(0); y0 = Math.min(y0, ab.lowerBound.y); y1 = Math.max(y1, ab.upperBound.y); }
+      if (y1 < y0) continue;
+      const rel = G.wind - b.getLinearVelocity().x;
+      b.applyForceToCenter(v2(0.3 * rel * Math.abs(rel) * Math.min(2.5, y1 - y0), 0), true);
+    }
+  },
+};
+
+/* ---------- world panel: maps, gravity, wind ---------- */
+const WorldPanel = {
+  el: null,
+  init() {
+    const el = this.el = document.getElementById('world');
+    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    el.innerHTML = `<header><b>World</b><button type="button" data-a="close" aria-label="Close">${svg('close')}</button></header>
+      <section><h3>Map</h3><div class="maps">${Object.entries(MAPS).map(([id, M]) => `<button type="button" class="map" data-map="${id}"><b>${M.name}</b><small>${M.desc}</small></button>`).join('')}</div>
+      <p class="note">Loading a map clears the scene.</p></section>
+      <section><h3>Gravity <output id="w-gv"></output></h3>
+        <input type="range" id="w-g" min="0" max="2" step="0.01" aria-label="Gravity strength">
+        <div class="seg"><button type="button" data-g="0">Zero-g</button><button type="button" data-g="1.62">Moon</button><button type="button" data-g="9.8">Earth</button><button type="button" data-g="19.6">2 g</button></div>
+        <div class="seg" aria-label="Gravity direction"><button type="button" data-d="down">Down</button><button type="button" data-d="up">Up</button><button type="button" data-d="left">Left</button><button type="button" data-d="right">Right</button></div></section>
+      <section><h3>Wind <output id="w-wv"></output></h3>
+        <input type="range" id="w-w" min="-25" max="25" step="0.5" aria-label="Wind speed">
+        <div class="seg"><button type="button" data-w="-12">Left gale</button><button type="button" data-w="0">Calm</button><button type="button" data-w="12">Right gale</button></div></section>
+      <footer><button type="button" data-a="defaults">Map defaults</button></footer>`;
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      Sound.init();
+      if (b.dataset.a === 'close') return this.toggle(false);
+      if (b.dataset.a === 'defaults') { World.setGravity(World.map.g, 'down'); World.setWind(0); return; }
+      if (b.dataset.map) {
+        if (b.classList.contains('arm')) { b.classList.remove('arm'); Undo.clear(); World.dir = 'down'; G.wind = 0; G.map = b.dataset.map; Game.reset(); this.sync(); return; }
+        for (const x of el.querySelectorAll('.map.arm')) x.classList.remove('arm');
+        b.classList.add('arm'); setTimeout(() => b.classList.remove('arm'), 2500);
+        return;
+      }
+      if (b.dataset.g != null) World.setGravity(+b.dataset.g, World.dir);
+      if (b.dataset.d) World.setGravity(World.gmag, b.dataset.d);
+      if (b.dataset.w != null) World.setWind(+b.dataset.w);
+    });
+    el.querySelector('#w-g').addEventListener('input', (e) => World.setGravity(+e.target.value * 9.8, World.dir));
+    el.querySelector('#w-w').addEventListener('input', (e) => World.setWind(+e.target.value));
+    this.sync();
+  },
+  toggle(v) { this.el.hidden = v === undefined ? !this.el.hidden : !v; if (!this.el.hidden) this.sync(); UI.syncSim && UI.syncSim(); },
+  sync() {
+    const el = this.el; if (!el) return;
+    const g = World.gmag;
+    el.querySelector('#w-g').value = (g / 9.8).toFixed(2);
+    el.querySelector('#w-gv').textContent = g < 0.01 ? 'zero-g' : `${(g / 9.8).toFixed(2)} g · ${g.toFixed(1)} m/s²`;
+    el.querySelector('#w-w').value = G.wind;
+    el.querySelector('#w-wv').textContent = Math.abs(G.wind) < 0.05 ? 'calm' : `${Math.abs(G.wind).toFixed(1)} m/s ${G.wind < 0 ? 'to the left' : 'to the right'}`;
+    for (const b of el.querySelectorAll('[data-map]')) b.classList.toggle('on', b.dataset.map === G.map);
+    for (const b of el.querySelectorAll('[data-d]')) b.classList.toggle('on', b.dataset.d === World.dir);
+    for (const b of el.querySelectorAll('[data-g]')) b.classList.toggle('on', Math.abs(+b.dataset.g - g) < 0.05);
+    for (const b of el.querySelectorAll('[data-w]')) b.classList.toggle('on', Math.abs(+b.dataset.w - G.wind) < 0.05);
+  },
+};
+
+/* ---------- follow camera ---------- */
+function entCenter(e) {
+  if (!e || e.dead) return null;
+  if (e.kind === 'dummy') return e.parts.chest.body.getWorldCenter();
+  const b = e.body || (e.bodies && e.bodies.find((q) => !q._dead));
+  return b && !b._dead ? b.getWorldCenter() : null;
+}
+const Follow = {
+  ent: null,
+  set(e) { this.ent = e && !e.dead ? e : null; if (this.ent) UI.toast(`Following ${this.ent.name}`); },
+  toggle(e) { if (this.ent && (!e || e === this.ent)) { this.ent = null; UI.toast('Camera free'); } else this.set(e); },
+  frame(dt) {
+    if (!this.ent) return;
+    const c = entCenter(this.ent);
+    if (!c) { this.ent = null; return; }
+    const k = Math.min(1, dt * 5);
+    Cam.tx += (c.x - Cam.tx) * k; Cam.ty += (c.y + 0.6 - Cam.ty) * k;
+  },
+};
+
+/* ---------- undo ----------
+   Every user edit is wrapped: whatever appeared is removed again, whatever
+   disappeared is put back as new, and new welds, ropes and pins are cut. */
+const Undo = {
+  stack: [],
+  clear() { this.stack.length = 0; },
+  snapRec(e) {
+    if (e.kind === 'dummy') {
+      const ab = e.parts.abdomen.body.getPosition();
+      return { dummy: true, x: ab.x, y: e.lowestY ? e.lowestY() : ab.y - 1, f: e.f, kit: e.armorKit || null };
+    }
+    if (e.kind !== 'item' || !e.def || !e.body || e.body._dead || e.def.debris) return null;
+    const p = e.body.getPosition(), a = e.body.getAngle(), flip = e.sy < 0;
+    const fx = e.body.getFixtureList();
+    return { id: e.def.id, x: p.x, y: p.y, ang: a - (flip ? Math.PI : 0), flip, p: e.p ? JSON.parse(JSON.stringify(e.p)) : null, g: fx ? fx.getFilterGroupIndex() : 0, anchored: isAnchored(e) };
+  },
+  wrap(fn, label) {
+    const before = new Map();
+    for (const e of G.entities) if (e !== G.groundEnt && !e.dead) before.set(e, null);
+    // positions are only needed for things that might disappear; record them lazily but before fn runs
+    for (const e of before.keys()) before.set(e, this.snapRec(e));
+    const w0 = new Set(G.welds || []), r0 = new Set(G.ropes), p0 = new Set(G.pins);
+    const out = fn();
+    const added = G.entities.filter((e) => e !== G.groundEnt && !e.dead && !before.has(e) && !e.def?.debris);
+    const removed = [...before].filter(([e, r]) => e.dead && r).map(([, r]) => r);
+    const joints = [...(G.welds || []).filter((w) => !w0.has(w)).map((w) => w.j), ...G.ropes.filter((r) => !r0.has(r)).map((r) => r.j), ...G.pins.filter((p) => !p0.has(p)).map((p) => p.j)];
+    if (added.length || removed.length || joints.length) {
+      this.stack.push({ added, removed, joints, label });
+      if (this.stack.length > 40) this.stack.shift();
+    }
+    return out;
+  },
+  /* a drag that moved something: remember where its bodies were */
+  beginMove(e) {
+    if (!e || e.dead) return;
+    this.move = { e, st: e.bodies.filter((b) => !b._dead).map((b) => [b, b.getPosition().clone ? b.getPosition().clone() : v2(b.getPosition().x, b.getPosition().y), b.getAngle()]) };
+  },
+  endMove() {
+    const m = this.move; this.move = null;
+    if (!m || m.e.dead) return;
+    const moved = m.st.some(([b, p]) => !b._dead && Math.hypot(b.getPosition().x - p.x, b.getPosition().y - p.y) > 0.4);
+    if (moved) { this.stack.push({ move: m }); if (this.stack.length > 40) this.stack.shift(); }
+  },
+  undo() {
+    const a = this.stack.pop();
+    if (!a) { UI.toast('Nothing to undo'); return; }
+    if (a.move) {
+      for (const [b, p, ang] of a.move.st) if (!b._dead) { b.setTransform(p, ang); b.setLinearVelocity(v2(0, 0)); b.setAngularVelocity(0); b.setAwake(true); }
+      UI.toast('Undid move'); return;
+    }
+    for (const j of a.joints) if (!j._dead) killJoint(j);
+    G.welds = (G.welds || []).filter((w) => !w.j._dead);
+    G.ropes = G.ropes.filter((r) => !r.j._dead); G.pins = G.pins.filter((p) => !p.j._dead);
+    for (const e of a.added) if (!e.dead) { if (G.vehicle === e) G.vehicle = null; if (Follow.ent === e) Follow.ent = null; e.remove(); }
+    const back = [];
+    for (const r of a.removed) {
+      if (r.dummy) { const d = new Dummy(r.x, Math.max(groundY(r.x), r.y), r.f); if (r.kit && d.setArmor) d.setArmor(r.kit); continue; }
+      const def = ITEM[r.id]; if (!def) continue;
+      if (r.p) COMP_P = Object.assign({}, r.p, r.g < 0 ? { _g: r.g } : {});
+      const it = new Item(def, r.x, r.y, r.flip, r.ang);
+      COMP_P = null;
+      if (r.anchored) setAnchored(it, true);
+      back.push(it);
+    }
+    for (const it of back) {
+      if (it.dead || !it.body) continue;
+      if (it.def.part && typeof autoWeld === 'function') autoWeld(it.body);
+      else if (typeof isComp === 'function' && isComp(it)) autoJoin(it);
+    }
+    if (back.some((it) => isComp(it)) && typeof MachFx !== 'undefined' && MachFx.ensure) MachFx.ensure();
+    const n = a.added.length + a.removed.length + a.joints.length;
+    UI.toast(`Undid ${a.label || 'edit'}${n > 1 ? ` (${n} changes)` : ''}`);
+    Sound.play('click', 0.5);
+  },
+};
+
+/* ---- js/behave.js ---- */
+'use strict';
+/* ============================================================
+   Dummy behaviours
+   - idle:    stands around (the old behaviour)
+   - wander:  strolls to random spots, pauses, turns at walls and drops
+   - flee:    runs from explosions, gunfire, fire and armed fighters
+   - follow:  walks after the cursor
+   - fight:   picks up the nearest weapon and goes for the nearest dummy;
+              guns are aimed and fired, melee weapons swung, fists thrown
+   Walking itself lives in Dummy.balance (walkV); this file decides
+   where to go and works the arms.
+   ============================================================ */
+const BEHAVIOURS = [
+  ['idle', 'Idle'], ['wander', 'Wander'], ['flee', 'Flee danger'], ['follow', 'Follow cursor'], ['fight', 'Fight'],
+];
+const BEH_NAME = Object.fromEntries(BEHAVIOURS);
+
+/* ---- danger the flee behaviour runs from ---- */
+G.threats = [];
+function addThreat(x, y, r, life = 5) {
+  G.threats.push({ x, y, r, t: G.time, life });
+  if (G.threats.length > 60) G.threats.shift();
+}
+{
+  const ex = Combat.explode;
+  Combat.explode = function (x, y, o = {}) { addThreat(x, y, (o.r || 3) + 6, 7); return ex.apply(this, arguments); };
+  const ig = Combat.ignite;
+  Combat.ignite = function (b) { if (b && !b._dead) { const p = b.getPosition(); addThreat(p.x, p.y, 4, 4); } return ig.apply(this, arguments); };
+  const fg = fireGun;
+  fireGun = function (it) { if (it && it.body && !it.body._dead) { const p = it.body.getPosition(); addThreat(p.x, p.y, 14, 3); } return fg.apply(this, arguments); };
+}
+
+/* ---- weapons a dummy can pick up ---- */
+function weaponKind(e) {
+  if (!e || e.dead || e.kind !== 'item' || !e.def || !e.body || e.body._dead) return null;
+  const d = e.def;
+  if (d.static || d.spawn || d.comp || d.part || d.inject || d.med || isAnchored(e)) return null;
+  if (e.body.getMass() > 20) return null;
+  if (d.gun) return 'gun';
+  if (d.cat === 'melee') return 'melee';
+  return null;
+}
+function weaponLen(e) { const bb = e.def.bb || fixBounds(e.def.fix || []); return bb[2] - gripX(e); }
+/* where the hand closes on it: guns are modelled with the grip at the origin, melee weapons near the back end */
+function gripX(e) {
+  if (e.def.gun) return 0;
+  const bb = e.def.bb || fixBounds(e.def.fix || []);
+  return bb[0] + Math.min(0.09, (bb[2] - bb[0]) * 0.14);
+}
+
+Object.assign(Dummy.prototype, {
+  get mode() { return this._mode || 'idle'; },
+  set mode(m) { this._mode = m; this.bh = null; this.walkV = 0; if (m !== 'fight' && this.held && !this.keepHeld) this.drop(); },
+
+  /* mirror the whole ragdoll in place so it faces the other way */
+  turn() {
+    const P = this.partList, cx = this.parts.abdomen.body.getPosition().x;
+    if (P.some((p) => p.detached || p.body._dead)) return false;
+    // only free bodies can be mirrored: anything welded, pinned, roped or impaled stays put
+    const held = this.held;
+    for (const p of P) for (let je = p.body.getJointList(); je; je = je.next) {
+      const o = je.other.getUserData();
+      if (o && o.ent === this) continue;
+      if (held && je.joint === held.j) continue;
+      return false;
+    }
+    const heldIt = held ? held.it : null;
+    if (held) this.drop(true);
+    const old = this.joints.slice();
+    this.joints = [];
+    for (const p of P) {
+      const b = p.body, q = b.getPosition(), v = b.getLinearVelocity();
+      b.setTransform(v2(2 * cx - q.x, q.y), -b.getAngle());
+      b.setLinearVelocity(v2(-v.x, v.y)); b.setAngularVelocity(-b.getAngularVelocity());
+      // everything painted on the part flips with it
+      for (const w of p.wounds) { w.lx = -w.lx; w.nx = -w.nx; w.ang = -w.ang; if (w.trails) for (const t of w.trails) t.ang = Math.PI - t.ang; }
+      for (const k of ['bruises', 'burns', 'soot']) if (p[k]) for (const m of p[k]) { m.lx = -m.lx; if (m.ang != null) m.ang = -m.ang; }
+      if (p.fracture) p.fracture.side = -p.fracture.side;
+      if (p.armor && p.armor.marks) for (const m of p.armor.marks) m.x = -m.x;
+      for (const s of b.getUserData().stains) s.x = -s.x;
+      if (p.med) for (const m of p.med) if (m.x != null) m.x = -m.x;
+      p.path = null;
+    }
+    for (const p of P) {
+      const j = p.joint;
+      if (!j) continue;
+      const la = j.getLocalAnchorA(), lb = j.getLocalAnchorB();
+      const lo = j.getLowerLimit(), hi = j.getUpperLimit(), base = j._base;
+      const nj = G.world.createJoint(new PL.RevoluteJoint({ enableLimit: true, lowerAngle: -hi, upperAngle: -lo, enableMotor: true, maxMotorTorque: 5, motorSpeed: 0,
+        localAnchorA: v2(-la.x, la.y), localAnchorB: v2(-lb.x, lb.y), referenceAngle: -j.getReferenceAngle() }, p.parent.body, p.body));
+      nj._base = base ? [-base[1], -base[0]] : [-hi, -lo];
+      p.joint = nj;
+      this.joints.push(nj);
+    }
+    for (const j of old) killJoint(j);
+    this.f = -this.f;
+    this.step = null;
+    this.turnCool = 0.6;
+    if (heldIt && !heldIt.dead) this.grab(heldIt);
+    return true;
+  },
+
+  hand() { const la = this.parts.larmF; return la.detached || la.body._dead ? null : la.body.getWorldPoint(v2(0, -la.d.hh + 0.03)); },
+
+  grab(it) {
+    if (this.held) this.drop();
+    const la = this.parts.larmF;
+    if (la.detached || la.body._dead || !weaponKind(it) || it.heldBy) return false;
+    if (Input.drag && Input.drag.ent === it) Input.endDrag();
+    const want = this.f > 0 ? 1 : -1;
+    if (it.sy !== want) it = flipItem(it);
+    const hand = this.hand(), a = la.body.getAngle() - Math.PI / 2, g = gripX(it);
+    it.body.setTransform(v2(hand.x - Math.cos(a) * g, hand.y - Math.sin(a) * g), a);
+    it.body.setLinearVelocity(la.body.getLinearVelocity()); it.body.setAngularVelocity(0); it.body.setAwake(true);
+    const groups = [];
+    for (let fx = it.body.getFixtureList(); fx; fx = fx.getNext()) { groups.push([fx, fx.getFilterGroupIndex()]); fx.setFilterGroupIndex(this.group); }
+    const j = G.world.createJoint(new PL.WeldJoint({ frequencyHz: 0, dampingRatio: 0 }, la.body, it.body, hand));
+    this.held = { it, j, groups, kind: weaponKind(it) };
+    it.heldBy = this;
+    Sound.play('click', 0.4);
+    return true;
+  },
+  drop(quiet) {
+    const h = this.held;
+    if (!h) return;
+    this.held = null;
+    killJoint(h.j);
+    if (!h.it.dead) { for (const [fx, g] of h.groups) fx.setFilterGroupIndex(g); h.it.heldBy = null; if (h.it.def.release) h.it.releaseActivate(); }
+    if (!quiet) this.bh && (this.bh.regrab = 1.5);
+  },
+
+  /* point the front arm (and whatever it holds) at a world point */
+  aimArm(T, k, gain = 14) {
+    const P = this.parts, ch = P.chest.body;
+    const sh = P.uarmF.body.getWorldPoint(v2(0, P.uarmF.d.hh));
+    const th = Math.atan2(T.x - sh.x, -(T.y - sh.y));
+    this.drive(P.uarmF, angNorm(th - ch.getAngle()), 320 * k, gain);
+    this.drive(P.larmF, 0, 200 * k, gain);
+    if (this.held && this.held.kind === 'gun') {
+      this.drive(P.uarmB, angNorm(th - 0.2 * this.f - ch.getAngle()), 140 * k, 10);
+      this.drive(P.larmB, this.f * 0.55, 70 * k, 10);
+    }
+    return th;
+  },
+  swingArm(T, k, ph) {
+    // raise the arm behind the head, then bring it down hard at the target
+    const P = this.parts, ch = P.chest.body, f = this.f;
+    const sh = P.uarmF.body.getWorldPoint(v2(0, P.uarmF.d.hh));
+    const th = Math.atan2(T.x - sh.x, -(T.y - sh.y));
+    const up = ph < 0.55;
+    const tgt = up ? f * 2.7 : th - f * 0.25;
+    this.drive(P.uarmF, angNorm(tgt - ch.getAngle()), (up ? 220 : 950) * k, up ? 8 : 16);
+    this.drive(P.larmF, up ? f * 0.9 : 0, (up ? 90 : 420) * k, 14);
+  },
+  guard(k) {
+    const P = this.parts, f = this.f, ch = P.chest.body;
+    this.drive(P.uarmF, angNorm(f * 0.75), 120 * k, 10); this.drive(P.larmF, f * 2.0, 80 * k, 10);
+    this.drive(P.uarmB, angNorm(f * 0.95), 120 * k, 10); this.drive(P.larmB, f * 2.2, 80 * k, 10);
+  },
+  coverHead(k) {
+    const P = this.parts, f = this.f, ch = P.chest.body;
+    for (const sd of ['F', 'B']) { this.drive(P['uarm' + sd], angNorm(f * 2.5), 140 * k, 10); this.drive(P['larm' + sd], f * 2.0, 90 * k, 10); }
+  },
+
+  /* walk toward x; returns 'here', 'going', 'turning' or 'blocked' */
+  goTo(tx, speed, tol = 0.45) {
+    const B = this.bh, ab = this.parts.abdomen.body, x = ab.getPosition().x;
+    const dx = tx - x;
+    if (Math.abs(dx) < tol) { this.walkV = 0; return 'here'; }
+    const dir = Math.sign(dx);
+    if (dir !== this.f) {
+      this.walkV = 0;
+      if (!(this.turnCool > 0) && !this.step && Math.abs(ab.getLinearVelocity().x) < 0.7) this.turn();
+      return 'turning';
+    }
+    const gy = groundY(x), hw = BOX.w / 2;
+    if (x + dir * 1.0 > hw - 0.5 || x + dir * 1.0 < -hw + 0.5) { this.walkV = 0; return 'blocked'; }
+    if (groundY(x + dir * 0.9) < gy - 1.1 || groundY(x + dir * 0.6) > gy + 0.5) { this.walkV = 0; return 'blocked'; }
+    // something in the way: no progress for a while
+    if (B.px == null || Math.abs(x - B.px) > 0.3) { B.px = x; B.pt = G.time; }
+    else if (G.time - B.pt > 1.8) { B.px = null; this.walkV = 0; return 'blocked'; }
+    this.walkV = dir * speed;
+    return 'going';
+  },
+
+  /* nothing solid between the muzzle and the target (other dummies count as fair game) */
+  lineOfFire(m, T) {
+    const q = T.parts.chest.body.getPosition();
+    let ok = true;
+    G.world.rayCast(m, q, (fx, pt, n, fr) => {
+      if (fx.isSensor()) return -1;
+      const ud = fx.getBody().getUserData();
+      if (ud && (ud.ent === this || (this.held && ud.ent === this.held.it))) return -1;
+      if (ud && ud.part) { ok = true; return fr; }
+      if (fx.getBody().isStatic() || fx.getBody().getMass() > 30) { ok = false; return fr; }
+      return -1;
+    });
+    return ok;
+  },
+  nearestThreat() {
+    const c = this.parts.chest.body.getPosition();
+    let best = null, bd = 1e9;
+    for (const t of G.threats) {
+      if (G.time - t.t > t.life) continue;
+      const d = Math.hypot(t.x - c.x, t.y - c.y);
+      if (d < t.r && d < bd) { bd = d; best = t; }
+    }
+    for (const o of G.dummies) {
+      if (o === this || !o.alive || !o.held || o.mode !== 'fight' || o.cons < 0.5) continue;
+      const q = o.parts.chest.body.getPosition(), d = Math.hypot(q.x - c.x, q.y - c.y);
+      if (d < 12 && d < bd) { bd = d; best = { x: q.x, y: q.y }; }
+    }
+    return best;
+  },
+  pickTarget() {
+    const c = this.parts.chest.body.getPosition();
+    let best = null, bd = 1e9;
+    for (const o of G.dummies) {
+      if (o === this || o.dead || !o.alive || o.parts.chest.body._dead) continue;
+      const q = o.parts.chest.body.getPosition();
+      const d = Math.hypot(q.x - c.x, q.y - c.y) + (o.cons < 0.35 ? 12 : 0) + (o.state !== 'stand' ? 3 : 0);
+      if (d < bd && d < 40) { bd = d; best = o; }
+    }
+    return best;
+  },
+  nearestWeapon() {
+    const c = this.parts.abdomen.body.getPosition();
+    let best = null, bd = 16;
+    for (const e of G.entities) {
+      if (e.kind !== 'item' || e.heldBy || !weaponKind(e) || (this.bh && this.bh.skip && this.bh.skip.has(e))) continue;
+      const q = e.body.getPosition();
+      if (q.y > c.y + 1.2 || q.y < groundY(q.x) - 0.2) continue;   // has to be in reach from the floor
+      const d = Math.abs(q.x - c.x) + Math.abs(q.y - c.y) * 0.5 + (weaponKind(e) === 'gun' ? 0 : 2);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  },
+
+  behave(dt) {
+    this.walkV = 0;
+    if (this.turnCool > 0) this.turnCool -= dt;
+    const h = this.held;
+    if (h) {
+      const lost = h.it.dead || h.j._dead || this.parts.larmF.detached;
+      if (lost) { this.held = null; if (!h.it.dead) { for (const [fx, g] of h.groups) fx.setFilterGroupIndex(g); h.it.heldBy = null; } }
+      else if (!this.alive || this.cons < 0.35 || this.tased > 0 || this.parts.larmF.broken || this.parts.uarmF.broken) this.drop();
+    }
+    const mode = this.mode;
+    if (mode === 'idle' && !this.held) return;
+    if (!this.alive || this.cons < 0.6 || this.seat || this.frozen > 0 || this.tased > 0 || this.state !== 'stand' || this.isGrabbed()) return;
+    const B = this.bh || (this.bh = { wait: rand(0.3, 1.5), t: 0 });
+    B.t += dt;
+    if (B.regrab > 0) B.regrab -= dt;
+    const k = this.strength(), ab = this.parts.abdomen.body.getPosition(), c = this.parts.chest.body.getPosition();
+
+    if (mode === 'wander') {
+      if (B.tx == null) {
+        if ((B.wait -= dt) > 0) return;
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        B.tx = clamp(ab.x + dir * rand(3, 11), -BOX.w / 2 + 1.5, BOX.w / 2 - 1.5);
+      }
+      const r = this.goTo(B.tx, 1.0);
+      if (r === 'here') { B.tx = null; B.wait = rand(1.2, 4.5); }
+      else if (r === 'blocked') { B.tx = clamp(ab.x - Math.sign(B.tx - ab.x) * rand(3, 8), -BOX.w / 2 + 1.5, BOX.w / 2 - 1.5); }
+    } else if (mode === 'follow') {
+      if (!Input.over) return;
+      const tx = Input.wx;
+      if (Math.abs(tx - ab.x) > 1.2) this.goTo(tx, Math.abs(tx - ab.x) > 6 ? 1.6 : 1.0);
+    } else if (mode === 'flee') {
+      const t = this.nearestThreat();
+      if (!t) { B.cower = 0; return; }
+      const away = Math.sign(ab.x - t.x) || -this.f;
+      const r = this.goTo(clamp(ab.x + away * 8, -BOX.w / 2 + 1, BOX.w / 2 - 1), 1.7);
+      if (r === 'blocked' || r === 'here') { this.walkV = 0; this.coverHead(k); }
+    } else if (mode === 'fight') {
+      const T = B.target && B.target.alive && !B.target.dead && B.target.cons > 0.2 ? B.target : (B.target = this.pickTarget());
+      if (!this.held && !(B.regrab > 0)) {
+        // arm yourself first if there is something lying close by
+        const w = this.nearestWeapon();
+        if (w) {
+          const q = w.body.getPosition(), hd = this.hand();
+          if (hd && Math.hypot(q.x - hd.x, q.y - hd.y) < 0.9) { this.grab(w); return; }
+          if (Math.abs(q.x - ab.x) < 0.5) { this.grab(w); return; }
+          const r = this.goTo(q.x, 1.3);
+          if (r !== 'blocked') return;
+          (B.skip || (B.skip = new Set())).add(w);   // can't get to that one: forget it
+          B.regrab = 1;
+        }
+      }
+      if (!T) return;
+      const tc = T.parts.chest.body.getPosition(), dx = tc.x - ab.x;
+      if (Math.sign(dx) !== this.f && Math.abs(dx) > 0.3) { this.goTo(tc.x, 1); return; }
+      const hk = this.held && this.held.kind;
+      if (hk === 'gun') {
+        const it = this.held.it;
+        if (Math.abs(dx) > 16) this.goTo(tc.x - Math.sign(dx) * 10, 1.4);
+        const aimP = v2(tc.x, tc.y - 0.05 + Math.abs(dx) * 0.004);
+        this.aimArm(aimP, k);
+        const fw = it.fwd(), m = it.body.getPosition();
+        const want = Math.atan2(aimP.y - m.y, aimP.x - m.x), err = Math.abs(angNorm(Math.atan2(fw.y, fw.x) - want));
+        const auto = !!it.def.hold;
+        if (err < 0.12 && this.lineOfFire(m, T)) {
+          if (auto) {
+            if (B.burstEnd > G.time) { if (!B.firing) { it.activate(); B.firing = true; } else it.holdActivate(dt); }
+            else if (B.firing) { it.releaseActivate(); B.firing = false; B.next = G.time + rand(0.4, 1.1); }
+            else if (G.time > (B.next || 0)) B.burstEnd = G.time + rand(0.25, 0.7);
+          } else if (G.time > (B.next || 0)) { it.activate(); B.next = G.time + rand(0.35, 0.85); }
+        } else if (B.firing) { it.releaseActivate(); B.firing = false; }
+      } else {
+        const it = hk ? this.held.it : null;
+        const reach = hk ? 0.45 + weaponLen(it) * 0.7 : 0.95;
+        const head = T.parts.head.body.getPosition();
+        if (Math.abs(dx) > reach) {
+          this.goTo(tc.x - Math.sign(dx) * (reach - 0.3), hk ? 1.5 : 1.3, 0.12);
+          if (hk) this.swingArm(v2(tc.x, tc.y + 0.2), k * 0.7, 0.2); else this.guard(k);
+          B.sw = 0;
+        } else {
+          B.sw = (B.sw || 0) + dt / (hk ? 0.8 : 0.6);
+          if (B.sw >= 1) { B.sw -= 1; B.hit = false; }
+          if (hk) this.swingArm(v2(tc.x, tc.y + 0.2), k, B.sw);
+          else if (B.sw < 0.55) this.guard(k);
+          else {
+            // a jab at the head; landing it is checked directly so fists actually hurt
+            this.aimArm(v2(head.x, head.y - 0.05), k * 1.8, 18);
+            const fist = this.hand();
+            if (fist && !B.hit) {
+              for (const q of [T.parts.head, T.parts.chest, T.parts.abdomen]) {
+                if (q.detached || q.body._dead) continue;
+                const c2 = q.body.getPosition();
+                if (Math.hypot(c2.x - fist.x, c2.y - fist.y) > (q.n === 'head' ? 0.2 : 0.24)) continue;
+                B.hit = true;
+                T.impact(q, rand(6.5, 10.5) * clamp(k, 0.4, 1.2), 6, 0, this.parts.larmF.body, fist);
+                q.body.applyLinearImpulse(v2(this.f * 12, 3), c2, true);
+                if (T.state === 'stand') T.stagger = Math.max(T.stagger || 0, 0.3);
+                Sound.play('punt', 0.5);
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+});
+
+{
+  const up = Dummy.prototype.update;
+  Dummy.prototype.update = function (dt) { up.call(this, dt); this.behave(dt); };
+  const rm = Dummy.prototype.onRemove;
+  Dummy.prototype.onRemove = function () { if (this.held) this.drop(true); rm.call(this); };
+}
+/* set every dummy's behaviour at once */
+function setAllBehaviour(m) { for (const d of G.dummies) d.mode = m; }
+
+/* ---- js/medical.js ---- */
+'use strict';
+/* ============================================================
+   Medical kit
+   Hold an item against a dummy (or throw it at one) to use it on the
+   part it touches:
+   - Bandage       slows bleeding from the wounds on that part to a trickle
+   - Tourniquet    on an arm or leg: stops all bleeding below it, hurts
+   - Splint        on a broken arm or leg: it can bear weight again
+   - Blood Bag     tops blood back up over a few seconds
+   - Defibrillator on the chest: restarts a dead dummy if the body can
+                   still live, otherwise just a nasty shock (reusable)
+   - First Aid Kit bandages and splints everything at once (3 uses)
+   ============================================================ */
+CATS.splice(CATS.findIndex((c) => c.id === 'misc') + 1, 0, { id: 'medical', name: 'Medical' });
+for (const id of ['syr_life', 'syr_adr', 'syr_sed']) if (ITEM[id]) ITEM[id].cat = 'medical';
+
+const limbRoot = (p) => { let q = p; while (q.parent && q.parent.kind === q.kind) q = q.parent; return q; };
+const limbParts = (root) => { const out = []; const walk = (p) => { out.push(p); for (const c of p.children) if (c.kind === root.kind) walk(c); }; walk(root); return out; };
+const localY = (p, pt) => pt ? clamp(p.body.getLocalPoint(v2(pt.x, pt.y)).y, -(p.d.hh || p.d.r) * 0.7, (p.d.hh || p.d.r) * 0.7) : 0;
+
+Object.assign(Dummy.prototype, {
+  /* returns a message when something was done, or null when the item would be wasted */
+  treat(kind, p, pt, it) {
+    const P = this.partList;
+    p.med = p.med || [];
+    switch (kind) {
+      case 'bandage': {
+        const ws = p.wounds.filter((w) => !w.internal && w.bleed > 0.01);
+        if (!ws.length) return null;
+        for (const w of ws) { w.bleed *= 0.08; w.plug = true; w.gush = 0; }
+        if (p.med.filter((m) => m.t === 'band').length < 3) p.med.push({ t: 'band', y: ws.length === 1 ? clamp(ws[0].ly, -(p.d.hh || p.d.r) * 0.7, (p.d.hh || p.d.r) * 0.7) : localY(p, pt) });
+        this.log('Bandaged · ' + p.label);
+        return 'Bandaged the ' + p.label;
+      }
+      case 'tourniquet': {
+        if (p.kind !== 'arm' && p.kind !== 'leg') return null;
+        const root = limbRoot(p);
+        if (root.tq) return null;
+        root.tq = true;
+        root.med = root.med || [];
+        root.med.push({ t: 'tq', y: (root.d.hh || 0) * 0.55 });
+        for (const q of limbParts(root)) for (const w of q.wounds) { w.bleed = 0; w.gush = 0; }
+        if (this.alive) this.pain += 18;
+        this.log('Tourniquet · ' + root.label);
+        return 'Tourniquet on the ' + root.label;
+      }
+      case 'splint': {
+        if ((p.kind !== 'arm' && p.kind !== 'leg') || !p.broken) {
+          const b = P.find((q) => (q.kind === 'arm' || q.kind === 'leg') && q.broken && !q.detached && q.kind === p.kind);
+          if (!b) return null;
+          p = b; p.med = p.med || [];
+        }
+        p.broken = false; p.splint = true;
+        p.med.push({ t: 'splint' });
+        const fix = (j) => { if (j && !j._dead && j._base) j.setLimits(j._base[0], j._base[1]); };
+        fix(p.joint); for (const c of p.children) fix(c.joint);
+        if (this.alive) this.pain = Math.max(0, this.pain - 20);
+        this.log('Splinted · ' + p.label);
+        return 'Splinted the ' + p.label;
+      }
+      case 'blood': {
+        if (!this.alive && this.deadT > 60) return null;
+        if (this.blood + (this.transfuse || 0) > 97) return null;
+        this.transfuse = (this.transfuse || 0) + 45;
+        this.log('Blood transfusion');
+        return 'Transfusing blood';
+      }
+      case 'defib': {
+        if (it && it.cool > 0) return null;
+        if (p.kind !== 'torso') return null;
+        if (it) it.cool = 2.2;
+        const c = this.parts.chest.body;
+        Sound.play('zap', 0.9);
+        sparks(pt ? pt.x : c.getPosition().x, pt ? pt.y : c.getPosition().y, 0, 1, 14);
+        for (const q of [this.parts.chest, this.parts.abdomen]) if (!q.body._dead) q.body.applyLinearImpulse(v2(0, 22), q.body.getWorldCenter(), true);
+        if (this.alive) { this.tase(0.5); this.pain += 25; this.log('Defibrillator shock'); return 'Shocked a living dummy'; }
+        const why = this.reviveBlock();
+        if (why) { this.log('Defibrillator · ' + why); return 'No rhythm: ' + why; }
+        this.alive = true; this.deadT = 0; this.cause = null; this.cons = 0.15; this.koTimer = 6;
+        this.brain = Math.max(this.brain, 40); this.heartHit = false;
+        this.state = 'fallen'; this.fallenT = 0;
+        this.log('Revived by defibrillator');
+        Sound.play('heal', 0.6);
+        return 'Heart restarted';
+      }
+      case 'kit': {
+        let n = 0;
+        for (const q of P) {
+          const ws = q.wounds.filter((w) => !w.internal && w.bleed > 0.01);
+          if (ws.length) { q.med = q.med || []; for (const w of ws) { w.bleed *= 0.08; w.plug = true; w.gush = 0; } if (!q.med.some((m) => m.t === 'band')) q.med.push({ t: 'band', y: clamp(ws[0].ly, -(q.d.hh || q.d.r) * 0.7, (q.d.hh || q.d.r) * 0.7) }); n++; }
+          if (q.broken && (q.kind === 'arm' || q.kind === 'leg') && !q.detached) { this.treat('splint', q, null); n++; }
+        }
+        if (!n) return null;
+        if (this.alive) this.pain *= 0.6;
+        this.log('First aid');
+        return `First aid: ${n} treatment${n > 1 ? 's' : ''}`;
+      }
+    }
+    return null;
+  },
+  /* why a dead dummy can't be brought back, or null if it can */
+  reviveBlock() {
+    if (this.parts.head.detached || this.parts.abdomen.detached) return 'body too badly damaged';
+    if (this.deadT > 120) return 'too long ago';
+    if (this.brain <= 0 || this.neckBroken) return 'fatal head or neck injury';
+    if (this.parts.chest.hp <= -25 || this.parts.abdomen.hp <= -60) return 'fatal trauma';
+    if (this.blood < 25) return 'not enough blood (use a blood bag)';
+    if (this.partList.reduce((a, p) => a + p.char, 0) / this.partList.length > 0.8) return 'burned';
+    if (this.bleedRate > 4) return 'still bleeding out';
+    return null;
+  },
+});
+
+{
+  // tourniquets stop the limb bleeding; transfusions run in
+  const phys = Dummy.prototype.physiology;
+  Dummy.prototype.physiology = function (dt) {
+    for (const p of this.partList) {
+      if (!p.tq) continue;
+      for (const q of limbParts(p)) for (const w of q.wounds) { w.bleed = 0; w.gush = 0; }
+    }
+    if (this.transfuse > 0) { const a = Math.min(this.transfuse, dt * 9); this.transfuse -= a; this.blood = Math.min(100, this.blood + a); }
+    phys.call(this, dt);
+  };
+  const heal = Dummy.prototype.heal;
+  Dummy.prototype.heal = function () { heal.call(this); this.transfuse = 0; for (const p of this.partList) { p.med = []; p.tq = false; p.splint = false; } };
+  // dressings, straps and splints are drawn on top of the part
+  const dp = Dummy.prototype.drawPart;
+  Dummy.prototype.drawPart = function (ctx, p) {
+    dp.call(this, ctx, p);
+    if (!p.med || !p.med.length || p.body._dead) return;
+    const b = p.body, q = b.getPosition(), d = p.d, hw = d.hw || d.r, hh = d.hh || d.r;
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(b.getAngle());
+    for (const m of p.med) {
+      if (m.t === 'band') {
+        fillRR(ctx, -hw - 0.006, m.y - 0.032, hw * 2 + 0.012, 0.064, 0.008, '#eceae4', 'rgba(0,0,0,0.25)', 0.005);
+        line(ctx, -hw, m.y - 0.012, hw, m.y - 0.008, 'rgba(0,0,0,0.12)', 0.004);
+        line(ctx, -hw, m.y + 0.012, hw, m.y + 0.016, 'rgba(0,0,0,0.12)', 0.004);
+        fillCircle(ctx, 0, m.y, 0.012, 'rgba(160,20,28,0.55)');
+      } else if (m.t === 'tq') {
+        fillRR(ctx, -hw - 0.008, m.y - 0.018, hw * 2 + 0.016, 0.036, 0.006, '#1d1f22', 'rgba(255,255,255,0.15)', 0.004);
+        fillRR(ctx, -0.018, m.y - 0.024, 0.036, 0.048, 0.006, '#d8402f');
+      } else if (m.t === 'splint') {
+        for (const sx of [-1, 1]) fillRR(ctx, sx * (hw + 0.004) - 0.012, -hh * 0.85, 0.024, hh * 1.7, 0.005, '#b58a55', 'rgba(0,0,0,0.35)', 0.004);
+        for (const y of [-hh * 0.55, hh * 0.55]) fillRR(ctx, -hw - 0.018, y - 0.014, hw * 2 + 0.036, 0.028, 0.004, '#eceae4', 'rgba(0,0,0,0.2)', 0.004);
+      }
+    }
+    ctx.restore();
+  };
+}
+
+/* the arm hangs in front of the chest, so a touch near a part that needs it counts for that part */
+function medPart(d, kind, p, pt) {
+  if (!pt) return p;
+  const near = (ok) => {
+    if (ok(p)) return p;
+    let best = p, bd = 0.5;
+    for (const q of d.partList) {
+      if (q.detached || q.body._dead || !ok(q)) continue;
+      const c = q.body.getPosition(), dd = Math.hypot(c.x - pt.x, c.y - pt.y);
+      if (dd < bd) { bd = dd; best = q; }
+    }
+    return best;
+  };
+  const bleeding = (q) => q.wounds.some((w) => !w.internal && w.bleed > 0.01);
+  if (kind === 'defib') return near((q) => q.kind === 'torso');
+  if (kind === 'bandage') return near(bleeding);
+  if (kind === 'tourniquet') return near((q) => (q.kind === 'arm' || q.kind === 'leg') && limbParts(limbRoot(q)).some(bleeding));
+  if (kind === 'splint') return near((q) => (q.kind === 'arm' || q.kind === 'leg') && q.broken);
+  return p;
+}
+
+/* touching a dummy with a medical item uses it there */
+function medTouch(it, b, ob, pt, rv) {
+  if (it.dead || it.spent) return;
+  const oud = ob.getUserData();
+  if (!oud || !oud.part || !oud.ent || oud.ent.kind !== 'dummy') return;
+  const held = Input.isHeld(b);
+  if (!held && (!rv || Math.hypot(rv.x, rv.y) < 2)) return;
+  if (G.time - (it.medT || -9) < 0.5) return;
+  it.medT = G.time;
+  const msg = oud.ent.treat(it.def.med, medPart(oud.ent, it.def.med, oud.part, pt), pt, it);
+  if (!msg) { if (held && it.def.med !== 'defib') UI.toast(`${it.def.name}: nothing to treat there`); return; }
+  UI.toast(msg);
+  if (it.def.med !== 'defib') Sound.play('heal', 0.35);
+  if (it.def.uses) { it.uses = (it.uses == null ? it.def.uses : it.uses) - 1; if (it.uses > 0) return; }
+  if (it.def.med === 'defib') return;
+  it.spent = true;
+  defer(() => { if (!it.dead) it.remove(); });
+}
+function medItem(d) {
+  d.cat = 'medical';
+  const init = d.init;
+  d.init = (it) => { it.body.getUserData().onTouch = (b, ob, pt, ofx, n, rv) => medTouch(it, b, ob, pt, rv); if (init) init(it); };
+  return defItem(d);
+}
+
+medItem({
+  id: 'bandage', name: 'Bandage', desc: 'Press onto a bleeding part to slow the bleeding to a trickle.', med: 'bandage', mat: 'plastic', mass: 0.15,
+  fix: [{ box: [0.07, 0.045] }],
+  draw(ctx) {
+    fillRR(ctx, -0.07, -0.045, 0.14, 0.09, 0.03, '#efede7', 'rgba(0,0,0,0.3)', 0.006);
+    for (const x of [-0.035, 0, 0.035]) line(ctx, x, -0.04, x, 0.04, 'rgba(0,0,0,0.1)', 0.004);
+    fillRR(ctx, 0.05, -0.02, 0.05, 0.04, 0.006, '#efede7', 'rgba(0,0,0,0.25)', 0.004);
+  },
+});
+medItem({
+  id: 'tourniquet', name: 'Tourniquet', desc: 'Strap round an arm or leg: everything below it stops bleeding. It hurts.', med: 'tourniquet', mat: 'plastic', mass: 0.2,
+  fix: [{ box: [0.12, 0.022] }],
+  draw(ctx) {
+    fillRR(ctx, -0.12, -0.016, 0.24, 0.032, 0.008, '#1d1f22', 'rgba(255,255,255,0.15)', 0.004);
+    fillRR(ctx, -0.03, -0.026, 0.06, 0.052, 0.008, '#d8402f', 'rgba(0,0,0,0.3)', 0.004);
+    line(ctx, -0.07, 0.024, 0.06, 0.024, '#d8402f', 0.008);
+  },
+});
+medItem({
+  id: 'splint', name: 'Splint', desc: 'Touch a broken arm or leg to splint it so the dummy can stand on it again.', med: 'splint', mat: 'wood', mass: 0.4,
+  fix: [{ box: [0.2, 0.035] }],
+  draw(ctx) {
+    fillRR(ctx, -0.2, 0.005, 0.4, 0.028, 0.006, '#b58a55', 'rgba(0,0,0,0.35)', 0.004);
+    fillRR(ctx, -0.2, -0.033, 0.4, 0.028, 0.006, '#a87d4a', 'rgba(0,0,0,0.35)', 0.004);
+    for (const x of [-0.12, 0.12]) fillRR(ctx, x - 0.016, -0.04, 0.032, 0.08, 0.004, '#eceae4', 'rgba(0,0,0,0.25)', 0.004);
+  },
+});
+medItem({
+  id: 'bloodbag', name: 'Blood Bag', desc: 'Puts 45% blood back over five seconds. Needed before a bled-out dummy can be shocked back.', med: 'blood', mat: 'plastic', mass: 0.5,
+  fix: [{ box: [0.075, 0.1] }],
+  draw(ctx) {
+    fillRR(ctx, -0.075, -0.1, 0.15, 0.2, 0.03, '#8e1119', 'rgba(255,255,255,0.35)', 0.006);
+    fillRR(ctx, -0.05, -0.02, 0.1, 0.07, 0.008, '#f2f0ea');
+    line(ctx, -0.03, 0.025, 0.03, 0.025, '#8e1119', 0.006); line(ctx, 0, 0.005, 0, 0.045, '#8e1119', 0.006);
+    line(ctx, 0, -0.1, 0, -0.14, 'rgba(230,230,230,0.8)', 0.008);
+  },
+});
+medItem({
+  id: 'defib', name: 'Defibrillator', desc: 'Press the paddle to a chest. Restarts a dead dummy if its body can still live; a nasty shock otherwise. Recharges in 2 s.', med: 'defib', mat: 'plastic', mass: 2.2,
+  fix: [{ box: [0.15, 0.1] }],
+  draw(ctx, it) {
+    fillRR(ctx, -0.15, -0.1, 0.3, 0.2, 0.025, '#e9b10f', 'rgba(0,0,0,0.35)', 0.006);
+    fillRR(ctx, -0.12, -0.07, 0.15, 0.14, 0.012, '#24272c');
+    const ready = !(it.cool > 0);
+    fillCircle(ctx, -0.045, 0, 0.04, ready ? '#3ddc84' : '#6b3030');
+    line(ctx, -0.06, 0, -0.03, 0, '#24272c', 0.008); line(ctx, -0.045, -0.015, -0.045, 0.015, '#24272c', 0.008);
+    fillRR(ctx, 0.05, -0.06, 0.08, 0.12, 0.015, '#d9d9d9', 'rgba(0,0,0,0.35)', 0.005);
+    if (ready && Math.sin(G.time * 6) > 0) fillCircle(ctx, 0.12, 0.08, 0.01, '#3ddc84');
+  },
+});
+medItem({
+  id: 'firstaid', name: 'First Aid Kit', desc: 'Bandages every bleeding wound and splints every broken limb in one go. Three uses.', med: 'kit', uses: 3, mat: 'plastic', mass: 1.2,
+  fix: [{ box: [0.16, 0.11] }],
+  draw(ctx, it) {
+    fillRR(ctx, -0.16, -0.11, 0.32, 0.22, 0.03, '#f0eee8', 'rgba(0,0,0,0.35)', 0.006);
+    fillRR(ctx, -0.07, -0.125, 0.14, 0.03, 0.01, '#5b5f66');
+    ctx.fillStyle = '#c9262f'; ctx.fillRect(-0.02, -0.065, 0.04, 0.13); ctx.fillRect(-0.065, -0.02, 0.13, 0.04);
+    const u = it.uses == null ? 3 : it.uses;
+    for (let i = 0; i < 3; i++) fillCircle(ctx, -0.12 + i * 0.03, -0.08, 0.008, i < u ? '#3ddc84' : 'rgba(0,0,0,0.25)');
+  },
+});
+
+/* ---- js/thrusters.js ---- */
+'use strict';
+/* ============================================================
+   Thrusters and rockets
+   - Thruster:       welds onto whatever it is placed or dropped on,
+                     F toggles a steady push along the way it points
+   - Rocket Booster: welds on the same way; F lights 3.5 s of hard thrust
+   - Firework:       a loose rocket, F launches it and it bursts at the top
+   All push along their +x axis (the nozzle is at the back), so rotate
+   them with Q / E while placing and flip with F.
+   ============================================================ */
+
+const contains = (o, p) => { for (let f = o.getFixtureList(); f; f = f.getNext()) if (!f.isSensor() && f.testPoint(p)) return true; return false; };
+/* weld a body onto the thing it touches (not the ground) */
+function attachTouching(b) {
+  if (!b || b._dead) return null;
+  for (let je = b.getJointList(); je; je = je.next) if (!je.joint._dead && je.joint.getType && je.joint.getType() === 'weld-joint') return null;
+  const ab = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  // bounds from the shapes at the body's current transform (the broadphase lags a step behind a setTransform)
+  for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) { const q = new PL.AABB(); fx.getShape().computeAABB(q, b.getTransform(), 0); ab.x0 = Math.min(ab.x0, q.lowerBound.x); ab.y0 = Math.min(ab.y0, q.lowerBound.y); ab.x1 = Math.max(ab.x1, q.upperBound.x); ab.y1 = Math.max(ab.y1, q.upperBound.y); }
+  const cand = new Set();
+  G.world.queryAABB(new PL.AABB(v2(ab.x0 - 0.05, ab.y0 - 0.05), v2(ab.x1 + 0.05, ab.y1 + 0.05)), (fx) => { if (!fx.isSensor()) cand.add(fx.getBody()); return true; });
+  const c = b.getWorldCenter();
+  let best = null, bp = null, bd = 1e9;
+  for (const o of cand) {
+    if (o === b || o._dead) continue;
+    const ou = o.getUserData();
+    if (!ou || ou.isGround || !o.isDynamic() || sensorOnly(o)) continue;
+    const p = touchPoint(b, o) || touchPoint(o, b) || (contains(o, c) ? c : null);
+    if (!p) continue;
+    // the heaviest thing touching it (a car's frame before a trim panel or its driver)
+    const d = -o.getMass() + (ou.part ? 1e4 : 0);
+    if (d < bd) { bd = d; best = o; bp = p; }
+  }
+  if (!best) return null;
+  const w = weldBodies(b, best, bp, 60000);
+  Sound.play('metal', 0.4);
+  sparks(bp.x, bp.y, 0, 1, 6);
+  return w;
+}
+
+/* exhaust: flame, smoke and a light behind the nozzle */
+function exhaust(it, nx, size, dt) {
+  const b = it.body, fw = it.fwd(), n = it.wp(nx, 0), v = b.getLinearVelocity();
+  const k = Math.min(1, dt * 60);
+  for (let i = 0; i < Math.ceil(2 * size * k); i++) {
+    const s = rand(4, 9) * size;
+    addP({ type: 'fire', x: n.x - fw.x * 0.04, y: n.y - fw.y * 0.04, vx: v.x - fw.x * s + rand(-0.6, 0.6), vy: v.y - fw.y * s + rand(-0.6, 0.6), life: rand(0.08, 0.2) * (0.7 + size * 0.4), size: rand(0.06, 0.12) * size });
+  }
+  if (Math.random() < 0.5 * k) smoke(n.x - fw.x * 0.3, n.y - fw.y * 0.3, 1, 0.08 * size, 'rgba(150,150,155,', 1.2, v.x * 0.3 - fw.x * 2, v.y * 0.3 - fw.y * 2);
+  G.lights.push({ x: n.x - fw.x * 0.2, y: n.y - fw.y * 0.2, r: 1.6 * Math.sqrt(size), col: '255,170,80', a: 0.4, life: 0.05, max: 0.05 });
+}
+function push(it, F) {
+  const b = it.body, fw = it.fwd();
+  b.applyForce(v2(fw.x * F, fw.y * F), b.getWorldCenter(), true);
+}
+const drawNozzle = (ctx, x, r) => {
+  ctx.fillStyle = '#3a3e45'; ctx.beginPath(); ctx.moveTo(x, -r * 0.55); ctx.lineTo(x - r * 0.9, -r); ctx.lineTo(x - r * 0.9, r); ctx.lineTo(x, r * 0.55); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 0.006; ctx.stroke();
+};
+
+defItem({
+  id: 'thruster', name: 'Thruster', desc: 'Welds onto whatever it is placed or dropped on. F switches a steady push on and off. Rotate with Q / E while placing.', cat: 'misc', mat: 'metal', mass: 6, attach: true,
+  fix: [{ box: [0.2, 0.09] }],
+  activate(it) { it.st.on = !it.st.on; Sound.play(it.st.on ? 'whoosh' : 'click', 0.5); if (!it.st.on && it.hum) { it.hum.stop(); it.hum = null; } },
+  update(it, dt) {
+    if (!it.st.on) return;
+    push(it, 1600);
+    exhaust(it, -0.29, 1, dt);
+    if (!it.hum) it.hum = Sound.hum(55, 0.05);
+  },
+  draw(ctx, it) {
+    drawNozzle(ctx, -0.2, 0.09);
+    fillRR(ctx, -0.2, -0.09, 0.4, 0.18, 0.03, '#5a616b', C.rim);
+    fillRR(ctx, -0.12, -0.09, 0.03, 0.18, 0.004, 'rgba(0,0,0,0.3)');
+    fillRR(ctx, 0.08, -0.06, 0.08, 0.12, 0.012, '#2a2d32');
+    fillCircle(ctx, 0.12, 0, 0.025, it.st && it.st.on ? '#ff9a3c' : '#4a3a30');
+    for (const x of [-0.05, 0.02]) line(ctx, x, -0.09, x, 0.09, 'rgba(0,0,0,0.25)', 0.006);
+  },
+});
+
+defItem({
+  id: 'booster', name: 'Rocket Booster', desc: 'A strap-on solid rocket. Welds onto what it touches; F lights it for 3.5 s of hard thrust. One use.', cat: 'misc', mat: 'metal', mass: 9, attach: true,
+  fix: [{ box: [0.38, 0.1] }, { poly: [[0.38, 0.1], [0.55, 0], [0.38, -0.1]] }],
+  activate(it) {
+    if (it.st.lit || it.st.spent) return;
+    it.st.lit = true; it.st.fuel = 3.5;
+    Sound.play('rocket', 0.9);
+  },
+  update(it, dt) {
+    const s = it.st;
+    if (!s.lit) return;
+    s.fuel -= dt;
+    if (s.fuel <= 0) { s.lit = false; s.spent = true; if (it.hum) { it.hum.stop(); it.hum = null; } smoke(it.wp(-0.4, 0).x, it.wp(-0.4, 0).y, 6, 0.2, 'rgba(120,120,125,', 2); return; }
+    push(it, 3600);
+    exhaust(it, -0.48, 1.8, dt);
+    if (!it.hum) it.hum = Sound.hum(42, 0.08);
+    G.shake = Math.max(G.shake, 0.08);
+  },
+  draw(ctx, it) {
+    const s = it.st || {};
+    drawNozzle(ctx, -0.38, 0.1);
+    fillRR(ctx, -0.38, -0.1, 0.76, 0.2, 0.03, s.spent ? '#6a6d72' : '#e6e3dc', C.rim);
+    ctx.fillStyle = s.spent ? '#55585c' : '#c9262f'; ctx.beginPath(); ctx.moveTo(0.38, 0.1); ctx.lineTo(0.55, 0); ctx.lineTo(0.38, -0.1); ctx.closePath(); ctx.fill();
+    for (const x of [-0.2, 0.05, 0.25]) line(ctx, x, -0.1, x, 0.1, 'rgba(0,0,0,0.18)', 0.008);
+    if (!s.spent) { fillRR(ctx, -0.1, -0.035, 0.2, 0.07, 0.01, '#1d1f22'); ctx.fillStyle = '#f2c230'; ctx.fillRect(-0.08, -0.012, 0.16, 0.024); }
+  },
+});
+
+defItem({
+  id: 'firework', name: 'Firework Rocket', desc: 'F launches it along its stick. It climbs for a second, then bursts in a shower of sparks.', cat: 'misc', mat: 'plastic', mass: 0.5, bullet: true,
+  fix: [{ box: [0.16, 0.03] }, { poly: [[0.16, 0.03], [0.24, 0], [0.16, -0.03]] }, { box: [0.22, 0.008, -0.36, 0], mat: 'wood' }],
+  activate(it) {
+    if (it.st.lit || it.st.done) return;
+    it.st.lit = true; it.st.fuel = 1.2; it.st.col = pick(['255,90,90', '120,220,255', '255,220,90', '160,255,140', '230,140,255']);
+    Sound.play('whoosh', 0.7);
+  },
+  update(it, dt) {
+    const s = it.st;
+    if (!s.lit) return;
+    s.fuel -= dt;
+    push(it, 13);
+    // fins keep it flying straight: turn the nose into the direction of travel
+    const b = it.body, v = b.getLinearVelocity(), sp = Math.hypot(v.x, v.y);
+    if (sp > 2) { const fw = it.fwd(); const cr = fw.x * v.y - fw.y * v.x; b.applyTorque(cr / sp * 1.2 - b.getAngularVelocity() * 0.05, true); }
+    exhaust(it, -0.17, 0.45, dt);
+    if (s.fuel > 0) return;
+    s.lit = false; s.done = true;
+    const p = b.getPosition();
+    defer(() => {
+      if (it.dead) return;
+      it.remove();
+      Combat.explode(p.x, p.y, { r: 1.2, power: 8, dmg: 12, shrapnel: 0 });
+      for (let i = 0; i < 70; i++) { const a = rand(0, TAU), sp2 = rand(3, 9); addP({ type: 'glow', x: p.x, y: p.y, vx: Math.cos(a) * sp2, vy: Math.sin(a) * sp2, life: rand(0.6, 1.4), size: rand(0.04, 0.08), col: s.col }); }
+      G.lights.push({ x: p.x, y: p.y, r: 9, col: s.col, a: 0.7, life: 0.5, max: 0.5 });
+      Sound.play('bang', 0.6);
+    });
+  },
+  draw(ctx, it) {
+    line(ctx, -0.58, 0, -0.14, 0, '#9a6c45', 0.014);
+    fillRR(ctx, -0.16, -0.03, 0.32, 0.06, 0.008, '#c9262f', C.rim);
+    for (const x of [-0.08, 0.02, 0.1]) line(ctx, x, -0.03, x, 0.03, 'rgba(255,255,255,0.5)', 0.008);
+    ctx.fillStyle = '#e6e3dc'; ctx.beginPath(); ctx.moveTo(0.16, 0.03); ctx.lineTo(0.24, 0); ctx.lineTo(0.16, -0.03); ctx.closePath(); ctx.fill();
+  },
+});
 
 /* ---- js/timestop.js ---- */
 /* ------------------------------------------------------------------ time stop (Y)
@@ -11612,7 +12800,7 @@ const TimeStop = {
       const pv = fleshPrevVel.get(b);
       if (!pv) continue;
       const v = b.getLinearVelocity();
-      const dv = Math.hypot(v.x - pv.x, v.y - pv.y + 9.8 * dt);
+      const dv = Math.hypot(v.x - pv.x - G.g.x * dt, v.y - pv.y - G.g.y * dt);
       Combat.onImpact(b, r.other, dv, r.J, r.contact);
     }
   },
@@ -11703,6 +12891,7 @@ const Input = {
     const j = G.world.createJoint(new PL.MouseJoint({ maxForce: m * 60 + 50, frequencyHz: 6, dampingRatio: 0.9 }, G.ground, b, v2(p.x, p.y)));
     const holdable = hit.ent.kind !== 'dummy';
     this.drag = { j, body: b, ent: hit.ent, hold: holdable, holdAngle: b.getAngle(), m, wasBullet: b.isBullet() };
+    Undo.beginMove(hit.ent);
     b.setBullet(true);
     b.setAwake(true);
     if (hit.ent.kind !== 'dummy' && hit.ent.activatable) this.lastEnt = hit.ent;
@@ -11715,6 +12904,10 @@ const Input = {
     // drop a dummy onto an empty vehicle seat and it sits down
     if (this.drag.ent.kind === 'dummy' && typeof trySeatNear === 'function' && trySeatNear(this.drag.ent)) Sound.play('click', 0.5);
     if (this.holdEnt && this.holdEnt === this.drag.ent) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
+    // thrusters and boosters let go of the cursor onto whatever they are touching
+    const de = this.drag.ent;
+    if (de.def && de.def.attach && !de.dead) Undo.wrap(() => attachTouching(de.body), 'attach');
+    Undo.endMove();
     this.drag = null;
   },
 
@@ -11727,8 +12920,8 @@ const Input = {
     const anchor = d.j.getAnchorB();
     let minY = 1e9;
     for (let fx = d.body.getFixtureList(); fx; fx = fx.getNext()) minY = Math.min(minY, fx.getAABB(0).lowerBound.y);
-    const floorY = anchor.y - minY + 0.02;
-    d.j.setTarget(v2(this.wx, Math.max(this.wy, floorY)));
+    const floorY = anchor.y - minY + 0.02 + groundY(this.wx);
+    d.j.setTarget(v2(clamp(this.wx, -BOX.w / 2 + 0.3, BOX.w / 2 - 0.3), Math.min(BOX.h - 0.3, Math.max(this.wy, floorY))));
     { const tg = d.j.getTarget(), an = d.j.getAnchorB(); d.pull = v2(tg.x - an.x, tg.y - an.y); d.strain = Math.hypot(d.pull.x, d.pull.y); }
     // re-measure what is attached (an impaled dummy adds its weight) so a held blade can be pushed through
     d.mt = (d.mt || 0) - dt;
@@ -11762,15 +12955,24 @@ const Input = {
 
   /* where a placed item goes: buildings sit on the ground, parts rest on what is below the cursor */
   placeAt(d, x, y) {
-    if (d.ground) return { x, y: 0 };
+    if (d.ground) { const bb = d.bb || [-1, 0, 1, 1]; return { x, y: groundMax(x + bb[0], x + bb[2]) }; }
     if (d.snap && typeof snapPlace === 'function') return snapPlace(d, x, y, this.placeFlip, this.placeAng);
     return { x, y };
   },
-  placeDef(d, x, y) {
+  placeDef(d, x, y) { return Undo.wrap(() => this.placeDef0(d, x, y), 'place ' + d.name.toLowerCase()); },
+  placeDef0(d, x, y) {
     const q = this.placeAt(d, x, y);
     const e = spawnItem(d.id, q.x, q.y, this.placeFlip, this.placeAng);
     if (e && e.body && d.part && typeof autoWeld === 'function') autoWeld(e.body);
     else if (e && e.body && typeof isComp === 'function' && isComp(e)) autoJoin(e);
+    else if (e && e.body && d.attach && !attachTouching(e.body)) {
+      // nothing at the cursor: set it down on whatever is below and fix it there
+      e.body.setActive(false);   // so the snap ray doesn't land on the thing itself
+      const q2 = snapPlace(d, x, y, this.placeFlip, this.placeAng);
+      e.body.setActive(true);
+      e.body.setTransform(v2(q2.x, q2.y), e.body.getAngle());
+      attachTouching(e.body);
+    }
     Sound.play('spawn', 0.5);
     return e;
   },
@@ -11790,7 +12992,8 @@ const Input = {
     });
     return out;
   },
-  deleteSelection() {
+  deleteSelection() { return Undo.wrap(() => this.deleteSelection0(), 'delete'); },
+  deleteSelection0() {
     const list = [...this.sel].filter((e) => !e.dead);
     this.sel.clear();
     if (!list.length) return false;
@@ -11804,6 +13007,10 @@ const Input = {
   },
 
   toolClick(x, y) {
+    if (['pin', 'rope', 'weld', 'delete'].includes(this.tool)) return Undo.wrap(() => this.toolClick0(x, y), this.tool);
+    return this.toolClick0(x, y);
+  },
+  toolClick0(x, y) {
     const p = v2(x, y);
     switch (this.tool) {
       case 'pin': {
@@ -11839,7 +13046,7 @@ const Input = {
         let any = false;
         for (const b of queryBodies(x, y, 0.35)) { if (b.getUserData().isGround) continue; Combat.ignite(b, 9); any = true; }
         for (let i = 0; i < 14; i++) addP({ type: 'fire', x: x + rand(-0.15, 0.15), y: y + rand(-0.1, 0.1), vx: rand(-0.6, 0.6), vy: rand(0.5, 2), life: rand(0.3, 0.7), size: rand(0.08, 0.18) });
-        if (!any && y < 0.6) Combat.addFirePool(x, 0, 0.8, 6);
+        if (!any && y < groundY(x) + 0.6) Combat.addFirePool(x, groundY(x), 0.8, 6);
         Sound.play('fire', 0.6);
         break;
       }
@@ -11946,7 +13153,7 @@ const Input = {
       const [a, b] = [...this.pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
       const k = d / (this.pinch.d || 1);
-      Cam.tz = clamp(Cam.tz * k, 12, 260);
+      Cam.tz = clamp(Cam.tz * k, camZmin(), 260);
       Cam.tx -= (cx - this.pinch.cx) / Cam.tz; Cam.ty += (cy - this.pinch.cy) / Cam.tz;
       Cam.x = Cam.tx; Cam.y = Cam.ty; Cam.z = Cam.tz;
       this.pinch = { d, cx, cy };
@@ -11959,7 +13166,7 @@ const Input = {
     }
     const pan = this.pan || this.rmb;
     if (pan) {
-      if (Math.abs(p.x - pan.x) + Math.abs(p.y - pan.y) > 4) pan.moved = true;
+      if (Math.abs(p.x - pan.x) + Math.abs(p.y - pan.y) > 4) { pan.moved = true; Follow.ent = null; }
       Cam.tx = pan.cx - (p.x - pan.x) / Cam.z;
       Cam.ty = pan.cy + (p.y - pan.y) / Cam.z;
       Cam.x = Cam.tx; Cam.y = Cam.ty;
@@ -11990,7 +13197,7 @@ const Input = {
     const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
     const p = this.localXY(e);
     const before = { x: (p.x - R.W / 2) / Cam.tz + Cam.tx, y: (R.H / 2 - p.y) / Cam.tz + Cam.ty };
-    Cam.tz = clamp(Cam.tz * Math.exp(-dy * 0.0016), 12, 260);
+    Cam.tz = clamp(Cam.tz * Math.exp(-dy * 0.0016), camZmin(), 260);
     Cam.tx = before.x - (p.x - R.W / 2) / Cam.tz;
     Cam.ty = before.y - (R.H / 2 - p.y) / Cam.tz;
   },
@@ -12006,6 +13213,7 @@ const Input = {
     if (e.repeat) return;
     Sound.init();
     if (this.placing && (c === 'KeyF')) { this.placeFlip = !this.placeFlip; return; }
+    if (c === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.shiftKey) { this.endDrag(); Undo.undo(); } return; }
     switch (c) {
       case 'Space': case 'KeyF': {
         if (G.vehicle && !G.vehicle.dead && !this.drag) { G.vehicle.fire(); break; }
@@ -12028,10 +13236,17 @@ const Input = {
       case 'KeyY': TimeStop.toggle(); break;
       case 'KeyG': {
         // spawn a dummy with its feet at the cursor (it drops if the cursor is in mid-air)
-        new Dummy(this.wx, Math.max(0, this.wy), this.placeFlip ? 1 : -1);
+        Undo.wrap(() => new Dummy(clamp(this.wx, -BOX.w / 2 + 0.5, BOX.w / 2 - 0.5), clamp(this.wy, groundY(this.wx), BOX.h - 2), this.placeFlip ? 1 : -1), 'spawn dummy');
         Sound.play('spawn', 0.5);
         break;
       }
+      case 'KeyN': {
+        const t = this.drag ? this.drag.ent : this.hoverEnt || G.selected;
+        if (t && t.kind === 'dummy') { const i = BEHAVIOURS.findIndex(([m]) => m === t.mode); t.mode = BEHAVIOURS[(i + 1) % BEHAVIOURS.length][0]; UI.toast(`${t.name}: ${BEH_NAME[t.mode].toLowerCase()}`); Sound.play('click', 0.4); }
+        break;
+      }
+      case 'KeyV': Follow.toggle(this.drag ? this.drag.ent : this.hoverEnt || G.selected); break;
+      case 'KeyM': WorldPanel.toggle(); break;
       case 'KeyL': UI.toggleLife(); break;
       case 'KeyB': UI.toggleTheme(); break;
       case 'KeyH': UI.toggleHelp(); break;
@@ -12040,7 +13255,7 @@ const Input = {
       case 'Delete': case 'Backspace': case 'KeyX': {
         if (this.sel.size) { this.deleteSelection(); e.preventDefault(); break; }
         const hit = this.pick(this.wx, this.wy);
-        if (hit) { if (hit.ent.kind === 'structure') hit.ent.deletePiece(hit.body); else hit.ent.remove(); }
+        if (hit) Undo.wrap(() => { if (hit.ent.kind === 'structure') hit.ent.deletePiece(hit.body); else hit.ent.remove(); }, 'delete');
         break;
       }
       default: {
@@ -12055,6 +13270,7 @@ const Input = {
     const sp = 600 / Cam.z * dt * 1.5;
     const veh = G.vehicle && !G.vehicle.dead ? G.vehicle : null;
     if (G.vehicle && !veh) G.vehicle = null;
+    if (Follow.ent && (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].some((k) => this.keys.has(k)) || (!veh && ['KeyA', 'KeyD', 'KeyW', 'KeyS'].some((k) => this.keys.has(k))))) Follow.ent = null;
     if ((!veh && this.keys.has('KeyA')) || this.keys.has('ArrowLeft')) Cam.tx -= sp;
     if ((!veh && this.keys.has('KeyD')) || this.keys.has('ArrowRight')) Cam.tx += sp;
     if ((!veh && this.keys.has('KeyW')) || this.keys.has('ArrowUp')) Cam.ty += sp;
@@ -12063,7 +13279,13 @@ const Input = {
       const c = veh.core.getWorldCenter();
       Cam.tx += (c.x + veh.f * 2 - Cam.tx) * Math.min(1, dt * 2.5);
     }
-    Cam.ty = clamp(Cam.ty, -4, 60);
+    Follow.frame(dt);
+    { // keep the view on the box: it can be smaller than the screen when zoomed out
+      const zm = camZmin(); if (Cam.tz < zm) Cam.tz = zm;
+      const hw = R.W / 2 / Cam.tz, hh = R.H / 2 / Cam.tz, mx = BOX.w / 2 + 4, top = BOX.h + 4;
+      Cam.tx = hw >= mx ? 0 : clamp(Cam.tx, -mx + hw, mx - hw);
+      Cam.ty = 2 * hh >= top + 4 ? (top - 4) / 2 : clamp(Cam.ty, -4 + hh, top - hh);
+    }
     this.setWorldFromScreen();
     const hit = this.over && !this.drag && !this.pan ? this.pick(this.wx, this.wy) : null;
     this.hoverEnt = this.drag ? this.drag.ent : hit ? hit.ent : null;
@@ -12178,7 +13400,7 @@ const Menu = {
       if (!b || !this.ent || this.ent.dead) { this.close(); return; }
       const it = this.items[+b.dataset.i];
       Sound.init();
-      const keep = it.fn(this.ent);
+      const keep = Undo.wrap(() => it.fn(this.ent), it.t.toLowerCase());
       if (keep && !this.ent.dead) this.render(); else this.close();
     });
   },
@@ -12191,6 +13413,11 @@ const Menu = {
       if (e.canWake) L.push({ t: 'Wake up', fn: (d) => { d.wakeUp(); Sound.play('click', 0.6); } });
       L.push({ t: 'Heal', fn: (d) => { d.heal(); Sound.play('heal', 0.5); } });
       if (e.seat) L.push({ t: 'Get out of ' + (e.vehicle && e.vehicle.short || 'vehicle'), fn: (d) => { unseatDummy(d); d.state = 'fallen'; } });
+      const bi = BEHAVIOURS.findIndex(([m]) => m === e.mode);
+      L.push({ t: 'Behaviour: ' + BEH_NAME[e.mode], k: 'N', fn: (d) => { d.mode = BEHAVIOURS[(bi + 1) % BEHAVIOURS.length][0]; Sound.play('click', 0.4); return true; } });
+      L.push({ t: 'Everyone: ' + BEH_NAME[e.mode], fn: (d) => { setAllBehaviour(d.mode); UI.toast(`All dummies: ${BEH_NAME[d.mode].toLowerCase()}`); } });
+      if (e.held) L.push({ t: 'Drop ' + e.held.it.name, fn: (d) => { d.drop(); } });
+      L.push({ t: 'Follow with camera', k: 'V', on: Follow.ent === e, fn: (d) => { Follow.toggle(d); } });
     } else if (isComp(e) && COMP[e.def.comp].building !== true) {
       const M = machineOf(e), eng = M.engines[0];
       if (eng) L.push({ t: G.vehicle && M.items.has(G.vehicle) ? 'Get out' : 'Drive', fn: () => { enterMachine(eng); } });
@@ -12200,6 +13427,7 @@ const Menu = {
     } else if (e.activatable) {
       L.push({ t: e.kind === 'turret' ? (e.active ? 'Switch off' : 'Switch on') : 'Use', k: 'F', fn: (x) => { x.activate(); x.releaseActivate(); return e.kind === 'turret'; } });
     }
+    if (e.kind !== 'dummy') L.push({ t: 'Follow with camera', k: 'V', on: Follow.ent === e, fn: (x) => { Follow.toggle(x); } });
     if (canAnchor(e)) L.push({ t: anchored ? 'Unanchor' : 'Anchor', k: 'Z', on: anchored, fn: (x) => { setAnchored(x, !isAnchored(x)); Sound.play('click', 0.6); return true; } });
     if (e.kind === 'item' && !e.def.spawn) {
       L.push({ t: 'Flip', fn: (x) => { flipItem(x); } });
@@ -12261,7 +13489,7 @@ function flipItem(e) {
 function duplicateEnt(e) {
   if (e.kind === 'dummy') {
     const c = e.parts.chest.body.getPosition();
-    new Dummy(c.x + 0.7, Math.max(0, c.y - 1.37), e.f || 1);
+    new Dummy(c.x + 0.7, Math.max(groundY(c.x + 0.7), c.y - 1.37), e.f || 1);
   } else {
     const b = e.body, p = b.getPosition();
     const bb = e.p && e.p.pts ? polyBounds(e.p.pts) : e.def.bb || fixBounds(e.def.fix);
@@ -12299,6 +13527,8 @@ const ICONS = {
   reset: '<path d="M4 4v6h6M4.5 15a8 8 0 1 0 2-8.5L4 10"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h0"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  world: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
@@ -12332,7 +13562,8 @@ const UI = {
     const simBtns = [
       ['pause', 'Pause (P)', () => this.togglePause()], ['slow', 'Slow motion (T)', () => this.toggleSlow()], ['tstop', 'Stop time (Y)', () => TimeStop.toggle()],
       ['life', 'Health overlay (L)', () => this.toggleLife()], ['theme', 'Light / dark background (B)', () => this.toggleTheme()], ['sound', 'Sound', () => this.toggleSound()],
-      ['broom', 'Clear blood & debris (C)', () => this.clearDebris()], ['reset', 'Reset scene', () => this.confirmReset()],
+      ['broom', 'Clear blood & debris (C)', () => this.clearDebris()], ['undo', 'Undo (Ctrl+Z)', () => { Input.endDrag(); Undo.undo(); }],
+      ['world', 'World: maps, gravity, wind (M)', () => WorldPanel.toggle()], ['reset', 'Reset scene', () => this.confirmReset()],
       ['help', 'Controls (H)', () => this.toggleHelp()],
     ];
     for (const [ic, title, fn] of simBtns) {
@@ -12362,6 +13593,7 @@ const UI = {
       if (a.dataset.act === 'ignite') Combat.ignite(d.parts.chest.body, 8);
     });
     Menu.init();
+    WorldPanel.init();
     this.el.toast = document.getElementById('toast');
     this.setCat('people');
     this.setTool('drag');
@@ -12423,7 +13655,7 @@ const UI = {
   },
   confirmReset() {
     const b = this.el.sim.querySelector('[data-k="reset"]');
-    if (b.classList.contains('arm')) { b.classList.remove('arm'); Game.reset(); return; }
+    if (b.classList.contains('arm')) { b.classList.remove('arm'); Undo.clear(); Follow.ent = null; Game.reset(); return; }
     b.classList.add('arm'); b.title = 'Click again to reset';
     setTimeout(() => { b.classList.remove('arm'); b.title = 'Reset scene'; }, 2200);
   },
@@ -12434,6 +13666,7 @@ const UI = {
     q('tstop').classList.toggle('on', G.timeStop);
     if (R.cv) R.cv.style.filter = G.timeStop ? 'grayscale(0.85) contrast(1.08) brightness(0.92)' : '';
     q('life').classList.toggle('on', G.lifeView);
+    if (typeof WorldPanel !== 'undefined' && WorldPanel.el) q('world').classList.toggle('on', !WorldPanel.el.hidden);
     const th = q('theme'); th.innerHTML = svg(G.theme === 'light' ? 'moon' : 'sun'); th.title = G.theme === 'light' ? 'Dark background (B)' : 'Light background (B)'; th.setAttribute('aria-label', th.title);
     const s = q('sound'); s.innerHTML = svg(Sound.enabled ? 'sound' : 'mute'); s.classList.toggle('on', !Sound.enabled);
   },
@@ -12543,6 +13776,12 @@ const UI = {
     if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
     if (d.tased > 0) conds.push(['Being tased', 'warn']);
     if (d.frozen > 0) conds.push(['Frozen solid', 'ko']); else if (d.frost > 0.2) conds.push(['Frostbitten', 'ko']);
+    if (P.some((p) => p.tq)) conds.push(['Tourniquet', 'warn']);
+    if (P.some((p) => p.splint)) conds.push(['Splinted', 'ok']);
+    if (P.some((p) => p.med && p.med.some((m) => m.t === 'band'))) conds.push(['Bandaged', 'ok']);
+    if (d.transfuse > 0) conds.push(['Transfusion', 'ok']);
+    if (d.mode !== 'idle') conds.push([BEH_NAME[d.mode], 'ok']);
+    if (d.held) conds.push(['Holding ' + d.held.it.name, 'ok']);
     if (d.armorKit) conds.push([{ light: 'Light armour', medium: 'Medium armour', heavy: 'Heavy armour' }[d.armorKit] || 'Armoured', 'ok']);
     const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
     const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;
@@ -12617,46 +13856,12 @@ function drawBodyMap(cv, d) {
    Boot, scene setup and main loop
    ============================================================ */
 const Game = {
-  /* Crossroads: a calm play area on the first screen, with the bigger toys one pan away on each side */
-  scene() {
-    // left edge: a crewed Sherman and a watchtower with a lookout under a hanging lamp
-    spawnItem('sherman', -22, 0, false);
-    const T = spawnItem('tower', -15.5, 0, false);
-    const roof = T && T.parts.filter((e) => e.def.comp === 'bslab').pop();
-    if (roof) T.hang(0.75, 7.4, roof, 0.55);
-    new Dummy(-15.9, 5.25, 1);
-    // cover and crates
-    spawnItem('crate', -11.6, 0.4); spawnItem('crate_s', -10.8, 0.25);
-    for (const [x, y] of [[-9.95, 0.12], [-9.2, 0.12], [-8.45, 0.12], [-9.6, 0.36], [-8.85, 0.36], [-9.2, 0.6]]) spawnItem('sandbag', x, y);
-    // weapon rack
-    spawnItem('platform', -5.8, 1.05);
-    spawnItem('glock', -6.9, 1.2);
-    spawnItem('ak47', -5.85, 1.22);
-    spawnItem('mossberg', -4.75, 1.22);
-    spawnItem('katana', -6.6, 0.1);
-    spawnItem('grenade', -5.2, 0.1);
-    spawnItem('bat', -4.2, 0.1);
-    // the spawn: a lit sign on two posts over three dummies in rising armour
-    for (const x of [-2.5, 2.5]) spawnPart('hx_bbeam', { len: 3.3, h: 0.16, style: 'steel', vert: true, paint: '#d8d8d4' }, x, 1.67);
-    spawnPart('hx_bsign', { w: 5.4, h: 0.75, text: ['VOIDBOX'], bg: '#1f2229', fg: '#f2c230' }, 0, 3.72);
-    for (const e of G.entities) if (e.def && (e.def.comp === 'bsign' || e.def.comp === 'bbeam') && Math.abs(e.body.getPosition().x) < 3) autoWeld(e.body, 3);
-    new Dummy(-1.3, 0, -1);
-    spawnItem('dummy_light', 0, 0, false);
-    spawnItem('dummy_heavy', 1.3, 0, false);
-    spawnItem('glass', 3.6, 0.61);
-    // the cottage, fully in frame, with someone home
-    buildHouse(8.5, 0, false);
-    new Dummy(7.4, 0.3, -1);
-    // right edge: a sedan lined up on a ramp with a barrel past it
-    spawnItem('sedan', 16.2, 0, false);
-    spawnItem('ramp', 20.6, 0);
-    spawnItem('barrel', 23.6, 0.45);
-  },
+  scene() { World.load(); },
   reset() {
     resetWorld();
     DUMMY_NO = 0;
     this.scene();
-    Cam.tx = 0.4; Cam.ty = 3.2; Cam.tz = Math.max(30, Math.min(80, R.W / 25.5));
+    World.frameCam(false);
   },
 };
 
@@ -12684,9 +13889,7 @@ function boot() {
   UI.init();
   UI.syncSim();
   Game.scene();
-  Cam.tz = Cam.z = Math.max(30, Math.min(80, R.W / 25.5));
-  Cam.tx = Cam.x = 0.4; Cam.ty = Cam.y = 3.2;
-  if (window.innerWidth < 760) { Cam.tz = Cam.z = 40; Cam.tx = Cam.x = -0.5; }
+  World.frameCam(true);
   requestAnimationFrame((t) => { lastT = t; loop(t); });
 }
 window.addEventListener('DOMContentLoaded', boot);

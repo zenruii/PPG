@@ -392,6 +392,6 @@ for (const [id, kit, name, desc] of [
   ['dummy_heavy', 'heavy', 'Heavy Armor Dummy', 'Russian-style assault kit: titanium helmet with a slotted steel face shield, a high-collared assault vest, and armour on every limb, down to armoured gloves and boots. Only heavy rifles and explosives hurt it.'],
 ]) {
   defItem({ id, name, desc, cat: 'people', bb: [-0.25, 0, 0.25, 1.85],
-    spawn: (x, y, f) => { const d = new Dummy(x, Math.max(0.0, y), f ? 1 : -1); d.setArmor(kit); return d; },
+    spawn: (x, y, f) => { const d = new Dummy(x, Math.max(groundY(x), y), f ? 1 : -1); d.setArmor(kit); return d; },
     ghost(ctx, flip) { drawArmoredIcon(ctx, flip ? 1 : -1, kit); }, icon(ctx) { drawArmoredIcon(ctx, 1, kit); } });
 }

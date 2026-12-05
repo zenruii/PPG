@@ -65,6 +65,7 @@ const Input = {
     const j = G.world.createJoint(new PL.MouseJoint({ maxForce: m * 60 + 50, frequencyHz: 6, dampingRatio: 0.9 }, G.ground, b, v2(p.x, p.y)));
     const holdable = hit.ent.kind !== 'dummy';
     this.drag = { j, body: b, ent: hit.ent, hold: holdable, holdAngle: b.getAngle(), m, wasBullet: b.isBullet() };
+    Undo.beginMove(hit.ent);
     b.setBullet(true);
     b.setAwake(true);
     if (hit.ent.kind !== 'dummy' && hit.ent.activatable) this.lastEnt = hit.ent;
@@ -77,6 +78,10 @@ const Input = {
     // drop a dummy onto an empty vehicle seat and it sits down
     if (this.drag.ent.kind === 'dummy' && typeof trySeatNear === 'function' && trySeatNear(this.drag.ent)) Sound.play('click', 0.5);
     if (this.holdEnt && this.holdEnt === this.drag.ent) { this.holdEnt.releaseActivate(); this.holdEnt = null; }
+    // thrusters and boosters let go of the cursor onto whatever they are touching
+    const de = this.drag.ent;
+    if (de.def && de.def.attach && !de.dead) Undo.wrap(() => attachTouching(de.body), 'attach');
+    Undo.endMove();
     this.drag = null;
   },
 
@@ -89,8 +94,8 @@ const Input = {
     const anchor = d.j.getAnchorB();
     let minY = 1e9;
     for (let fx = d.body.getFixtureList(); fx; fx = fx.getNext()) minY = Math.min(minY, fx.getAABB(0).lowerBound.y);
-    const floorY = anchor.y - minY + 0.02;
-    d.j.setTarget(v2(this.wx, Math.max(this.wy, floorY)));
+    const floorY = anchor.y - minY + 0.02 + groundY(this.wx);
+    d.j.setTarget(v2(clamp(this.wx, -BOX.w / 2 + 0.3, BOX.w / 2 - 0.3), Math.min(BOX.h - 0.3, Math.max(this.wy, floorY))));
     { const tg = d.j.getTarget(), an = d.j.getAnchorB(); d.pull = v2(tg.x - an.x, tg.y - an.y); d.strain = Math.hypot(d.pull.x, d.pull.y); }
     // re-measure what is attached (an impaled dummy adds its weight) so a held blade can be pushed through
     d.mt = (d.mt || 0) - dt;
@@ -124,15 +129,24 @@ const Input = {
 
   /* where a placed item goes: buildings sit on the ground, parts rest on what is below the cursor */
   placeAt(d, x, y) {
-    if (d.ground) return { x, y: 0 };
+    if (d.ground) { const bb = d.bb || [-1, 0, 1, 1]; return { x, y: groundMax(x + bb[0], x + bb[2]) }; }
     if (d.snap && typeof snapPlace === 'function') return snapPlace(d, x, y, this.placeFlip, this.placeAng);
     return { x, y };
   },
-  placeDef(d, x, y) {
+  placeDef(d, x, y) { return Undo.wrap(() => this.placeDef0(d, x, y), 'place ' + d.name.toLowerCase()); },
+  placeDef0(d, x, y) {
     const q = this.placeAt(d, x, y);
     const e = spawnItem(d.id, q.x, q.y, this.placeFlip, this.placeAng);
     if (e && e.body && d.part && typeof autoWeld === 'function') autoWeld(e.body);
     else if (e && e.body && typeof isComp === 'function' && isComp(e)) autoJoin(e);
+    else if (e && e.body && d.attach && !attachTouching(e.body)) {
+      // nothing at the cursor: set it down on whatever is below and fix it there
+      e.body.setActive(false);   // so the snap ray doesn't land on the thing itself
+      const q2 = snapPlace(d, x, y, this.placeFlip, this.placeAng);
+      e.body.setActive(true);
+      e.body.setTransform(v2(q2.x, q2.y), e.body.getAngle());
+      attachTouching(e.body);
+    }
     Sound.play('spawn', 0.5);
     return e;
   },
@@ -152,7 +166,8 @@ const Input = {
     });
     return out;
   },
-  deleteSelection() {
+  deleteSelection() { return Undo.wrap(() => this.deleteSelection0(), 'delete'); },
+  deleteSelection0() {
     const list = [...this.sel].filter((e) => !e.dead);
     this.sel.clear();
     if (!list.length) return false;
@@ -166,6 +181,10 @@ const Input = {
   },
 
   toolClick(x, y) {
+    if (['pin', 'rope', 'weld', 'delete'].includes(this.tool)) return Undo.wrap(() => this.toolClick0(x, y), this.tool);
+    return this.toolClick0(x, y);
+  },
+  toolClick0(x, y) {
     const p = v2(x, y);
     switch (this.tool) {
       case 'pin': {
@@ -201,7 +220,7 @@ const Input = {
         let any = false;
         for (const b of queryBodies(x, y, 0.35)) { if (b.getUserData().isGround) continue; Combat.ignite(b, 9); any = true; }
         for (let i = 0; i < 14; i++) addP({ type: 'fire', x: x + rand(-0.15, 0.15), y: y + rand(-0.1, 0.1), vx: rand(-0.6, 0.6), vy: rand(0.5, 2), life: rand(0.3, 0.7), size: rand(0.08, 0.18) });
-        if (!any && y < 0.6) Combat.addFirePool(x, 0, 0.8, 6);
+        if (!any && y < groundY(x) + 0.6) Combat.addFirePool(x, groundY(x), 0.8, 6);
         Sound.play('fire', 0.6);
         break;
       }
@@ -308,7 +327,7 @@ const Input = {
       const [a, b] = [...this.pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
       const k = d / (this.pinch.d || 1);
-      Cam.tz = clamp(Cam.tz * k, 12, 260);
+      Cam.tz = clamp(Cam.tz * k, camZmin(), 260);
       Cam.tx -= (cx - this.pinch.cx) / Cam.tz; Cam.ty += (cy - this.pinch.cy) / Cam.tz;
       Cam.x = Cam.tx; Cam.y = Cam.ty; Cam.z = Cam.tz;
       this.pinch = { d, cx, cy };
@@ -321,7 +340,7 @@ const Input = {
     }
     const pan = this.pan || this.rmb;
     if (pan) {
-      if (Math.abs(p.x - pan.x) + Math.abs(p.y - pan.y) > 4) pan.moved = true;
+      if (Math.abs(p.x - pan.x) + Math.abs(p.y - pan.y) > 4) { pan.moved = true; Follow.ent = null; }
       Cam.tx = pan.cx - (p.x - pan.x) / Cam.z;
       Cam.ty = pan.cy + (p.y - pan.y) / Cam.z;
       Cam.x = Cam.tx; Cam.y = Cam.ty;
@@ -352,7 +371,7 @@ const Input = {
     const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
     const p = this.localXY(e);
     const before = { x: (p.x - R.W / 2) / Cam.tz + Cam.tx, y: (R.H / 2 - p.y) / Cam.tz + Cam.ty };
-    Cam.tz = clamp(Cam.tz * Math.exp(-dy * 0.0016), 12, 260);
+    Cam.tz = clamp(Cam.tz * Math.exp(-dy * 0.0016), camZmin(), 260);
     Cam.tx = before.x - (p.x - R.W / 2) / Cam.tz;
     Cam.ty = before.y - (R.H / 2 - p.y) / Cam.tz;
   },
@@ -368,6 +387,7 @@ const Input = {
     if (e.repeat) return;
     Sound.init();
     if (this.placing && (c === 'KeyF')) { this.placeFlip = !this.placeFlip; return; }
+    if (c === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.shiftKey) { this.endDrag(); Undo.undo(); } return; }
     switch (c) {
       case 'Space': case 'KeyF': {
         if (G.vehicle && !G.vehicle.dead && !this.drag) { G.vehicle.fire(); break; }
@@ -390,10 +410,17 @@ const Input = {
       case 'KeyY': TimeStop.toggle(); break;
       case 'KeyG': {
         // spawn a dummy with its feet at the cursor (it drops if the cursor is in mid-air)
-        new Dummy(this.wx, Math.max(0, this.wy), this.placeFlip ? 1 : -1);
+        Undo.wrap(() => new Dummy(clamp(this.wx, -BOX.w / 2 + 0.5, BOX.w / 2 - 0.5), clamp(this.wy, groundY(this.wx), BOX.h - 2), this.placeFlip ? 1 : -1), 'spawn dummy');
         Sound.play('spawn', 0.5);
         break;
       }
+      case 'KeyN': {
+        const t = this.drag ? this.drag.ent : this.hoverEnt || G.selected;
+        if (t && t.kind === 'dummy') { const i = BEHAVIOURS.findIndex(([m]) => m === t.mode); t.mode = BEHAVIOURS[(i + 1) % BEHAVIOURS.length][0]; UI.toast(`${t.name}: ${BEH_NAME[t.mode].toLowerCase()}`); Sound.play('click', 0.4); }
+        break;
+      }
+      case 'KeyV': Follow.toggle(this.drag ? this.drag.ent : this.hoverEnt || G.selected); break;
+      case 'KeyM': WorldPanel.toggle(); break;
       case 'KeyL': UI.toggleLife(); break;
       case 'KeyB': UI.toggleTheme(); break;
       case 'KeyH': UI.toggleHelp(); break;
@@ -402,7 +429,7 @@ const Input = {
       case 'Delete': case 'Backspace': case 'KeyX': {
         if (this.sel.size) { this.deleteSelection(); e.preventDefault(); break; }
         const hit = this.pick(this.wx, this.wy);
-        if (hit) { if (hit.ent.kind === 'structure') hit.ent.deletePiece(hit.body); else hit.ent.remove(); }
+        if (hit) Undo.wrap(() => { if (hit.ent.kind === 'structure') hit.ent.deletePiece(hit.body); else hit.ent.remove(); }, 'delete');
         break;
       }
       default: {
@@ -417,6 +444,7 @@ const Input = {
     const sp = 600 / Cam.z * dt * 1.5;
     const veh = G.vehicle && !G.vehicle.dead ? G.vehicle : null;
     if (G.vehicle && !veh) G.vehicle = null;
+    if (Follow.ent && (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].some((k) => this.keys.has(k)) || (!veh && ['KeyA', 'KeyD', 'KeyW', 'KeyS'].some((k) => this.keys.has(k))))) Follow.ent = null;
     if ((!veh && this.keys.has('KeyA')) || this.keys.has('ArrowLeft')) Cam.tx -= sp;
     if ((!veh && this.keys.has('KeyD')) || this.keys.has('ArrowRight')) Cam.tx += sp;
     if ((!veh && this.keys.has('KeyW')) || this.keys.has('ArrowUp')) Cam.ty += sp;
@@ -425,7 +453,13 @@ const Input = {
       const c = veh.core.getWorldCenter();
       Cam.tx += (c.x + veh.f * 2 - Cam.tx) * Math.min(1, dt * 2.5);
     }
-    Cam.ty = clamp(Cam.ty, -4, 60);
+    Follow.frame(dt);
+    { // keep the view on the box: it can be smaller than the screen when zoomed out
+      const zm = camZmin(); if (Cam.tz < zm) Cam.tz = zm;
+      const hw = R.W / 2 / Cam.tz, hh = R.H / 2 / Cam.tz, mx = BOX.w / 2 + 4, top = BOX.h + 4;
+      Cam.tx = hw >= mx ? 0 : clamp(Cam.tx, -mx + hw, mx - hw);
+      Cam.ty = 2 * hh >= top + 4 ? (top - 4) / 2 : clamp(Cam.ty, -4 + hh, top - hh);
+    }
     this.setWorldFromScreen();
     const hit = this.over && !this.drag && !this.pan ? this.pick(this.wx, this.wy) : null;
     this.hoverEnt = this.drag ? this.drag.ent : hit ? hit.ent : null;
@@ -540,7 +574,7 @@ const Menu = {
       if (!b || !this.ent || this.ent.dead) { this.close(); return; }
       const it = this.items[+b.dataset.i];
       Sound.init();
-      const keep = it.fn(this.ent);
+      const keep = Undo.wrap(() => it.fn(this.ent), it.t.toLowerCase());
       if (keep && !this.ent.dead) this.render(); else this.close();
     });
   },
@@ -553,6 +587,11 @@ const Menu = {
       if (e.canWake) L.push({ t: 'Wake up', fn: (d) => { d.wakeUp(); Sound.play('click', 0.6); } });
       L.push({ t: 'Heal', fn: (d) => { d.heal(); Sound.play('heal', 0.5); } });
       if (e.seat) L.push({ t: 'Get out of ' + (e.vehicle && e.vehicle.short || 'vehicle'), fn: (d) => { unseatDummy(d); d.state = 'fallen'; } });
+      const bi = BEHAVIOURS.findIndex(([m]) => m === e.mode);
+      L.push({ t: 'Behaviour: ' + BEH_NAME[e.mode], k: 'N', fn: (d) => { d.mode = BEHAVIOURS[(bi + 1) % BEHAVIOURS.length][0]; Sound.play('click', 0.4); return true; } });
+      L.push({ t: 'Everyone: ' + BEH_NAME[e.mode], fn: (d) => { setAllBehaviour(d.mode); UI.toast(`All dummies: ${BEH_NAME[d.mode].toLowerCase()}`); } });
+      if (e.held) L.push({ t: 'Drop ' + e.held.it.name, fn: (d) => { d.drop(); } });
+      L.push({ t: 'Follow with camera', k: 'V', on: Follow.ent === e, fn: (d) => { Follow.toggle(d); } });
     } else if (isComp(e) && COMP[e.def.comp].building !== true) {
       const M = machineOf(e), eng = M.engines[0];
       if (eng) L.push({ t: G.vehicle && M.items.has(G.vehicle) ? 'Get out' : 'Drive', fn: () => { enterMachine(eng); } });
@@ -562,6 +601,7 @@ const Menu = {
     } else if (e.activatable) {
       L.push({ t: e.kind === 'turret' ? (e.active ? 'Switch off' : 'Switch on') : 'Use', k: 'F', fn: (x) => { x.activate(); x.releaseActivate(); return e.kind === 'turret'; } });
     }
+    if (e.kind !== 'dummy') L.push({ t: 'Follow with camera', k: 'V', on: Follow.ent === e, fn: (x) => { Follow.toggle(x); } });
     if (canAnchor(e)) L.push({ t: anchored ? 'Unanchor' : 'Anchor', k: 'Z', on: anchored, fn: (x) => { setAnchored(x, !isAnchored(x)); Sound.play('click', 0.6); return true; } });
     if (e.kind === 'item' && !e.def.spawn) {
       L.push({ t: 'Flip', fn: (x) => { flipItem(x); } });
@@ -623,7 +663,7 @@ function flipItem(e) {
 function duplicateEnt(e) {
   if (e.kind === 'dummy') {
     const c = e.parts.chest.body.getPosition();
-    new Dummy(c.x + 0.7, Math.max(0, c.y - 1.37), e.f || 1);
+    new Dummy(c.x + 0.7, Math.max(groundY(c.x + 0.7), c.y - 1.37), e.f || 1);
   } else {
     const b = e.body, p = b.getPosition();
     const bb = e.p && e.p.pts ? polyBounds(e.p.pts) : e.def.bb || fixBounds(e.def.fix);
@@ -661,6 +701,8 @@ const ICONS = {
   reset: '<path d="M4 4v6h6M4.5 15a8 8 0 1 0 2-8.5L4 10"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h0"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  world: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
@@ -694,7 +736,8 @@ const UI = {
     const simBtns = [
       ['pause', 'Pause (P)', () => this.togglePause()], ['slow', 'Slow motion (T)', () => this.toggleSlow()], ['tstop', 'Stop time (Y)', () => TimeStop.toggle()],
       ['life', 'Health overlay (L)', () => this.toggleLife()], ['theme', 'Light / dark background (B)', () => this.toggleTheme()], ['sound', 'Sound', () => this.toggleSound()],
-      ['broom', 'Clear blood & debris (C)', () => this.clearDebris()], ['reset', 'Reset scene', () => this.confirmReset()],
+      ['broom', 'Clear blood & debris (C)', () => this.clearDebris()], ['undo', 'Undo (Ctrl+Z)', () => { Input.endDrag(); Undo.undo(); }],
+      ['world', 'World: maps, gravity, wind (M)', () => WorldPanel.toggle()], ['reset', 'Reset scene', () => this.confirmReset()],
       ['help', 'Controls (H)', () => this.toggleHelp()],
     ];
     for (const [ic, title, fn] of simBtns) {
@@ -724,6 +767,7 @@ const UI = {
       if (a.dataset.act === 'ignite') Combat.ignite(d.parts.chest.body, 8);
     });
     Menu.init();
+    WorldPanel.init();
     this.el.toast = document.getElementById('toast');
     this.setCat('people');
     this.setTool('drag');
@@ -785,7 +829,7 @@ const UI = {
   },
   confirmReset() {
     const b = this.el.sim.querySelector('[data-k="reset"]');
-    if (b.classList.contains('arm')) { b.classList.remove('arm'); Game.reset(); return; }
+    if (b.classList.contains('arm')) { b.classList.remove('arm'); Undo.clear(); Follow.ent = null; Game.reset(); return; }
     b.classList.add('arm'); b.title = 'Click again to reset';
     setTimeout(() => { b.classList.remove('arm'); b.title = 'Reset scene'; }, 2200);
   },
@@ -796,6 +840,7 @@ const UI = {
     q('tstop').classList.toggle('on', G.timeStop);
     if (R.cv) R.cv.style.filter = G.timeStop ? 'grayscale(0.85) contrast(1.08) brightness(0.92)' : '';
     q('life').classList.toggle('on', G.lifeView);
+    if (typeof WorldPanel !== 'undefined' && WorldPanel.el) q('world').classList.toggle('on', !WorldPanel.el.hidden);
     const th = q('theme'); th.innerHTML = svg(G.theme === 'light' ? 'moon' : 'sun'); th.title = G.theme === 'light' ? 'Dark background (B)' : 'Light background (B)'; th.setAttribute('aria-label', th.title);
     const s = q('sound'); s.innerHTML = svg(Sound.enabled ? 'sound' : 'mute'); s.classList.toggle('on', !Sound.enabled);
   },
@@ -905,6 +950,12 @@ const UI = {
     if (P.some((p) => p.burning > 0)) conds.push(['On fire', 'bad']);
     if (d.tased > 0) conds.push(['Being tased', 'warn']);
     if (d.frozen > 0) conds.push(['Frozen solid', 'ko']); else if (d.frost > 0.2) conds.push(['Frostbitten', 'ko']);
+    if (P.some((p) => p.tq)) conds.push(['Tourniquet', 'warn']);
+    if (P.some((p) => p.splint)) conds.push(['Splinted', 'ok']);
+    if (P.some((p) => p.med && p.med.some((m) => m.t === 'band'))) conds.push(['Bandaged', 'ok']);
+    if (d.transfuse > 0) conds.push(['Transfusion', 'ok']);
+    if (d.mode !== 'idle') conds.push([BEH_NAME[d.mode], 'ok']);
+    if (d.held) conds.push(['Holding ' + d.held.it.name, 'ok']);
     if (d.armorKit) conds.push([{ light: 'Light armour', medium: 'Medium armour', heavy: 'Heavy armour' }[d.armorKit] || 'Armoured', 'ok']);
     const ch = conds.length ? conds.map(([t, k]) => `<span class="cond" data-k="${k}">${t}</span>`).join('') : '<span class="none">None</span>';
     const ce = el.querySelector('#i-conds'); if (ce.innerHTML !== ch) ce.innerHTML = ch;

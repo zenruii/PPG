@@ -100,7 +100,7 @@ function defVehicle(key, B) {
   const bb = blueprintBounds(B);
   defItem({
     id: key, name: B.name, desc: B.desc, cat: 'vehicles', ground: true, bb,
-    spawn: (x, y, flip) => buildVehicle(key, x, flip),
+    spawn: (x, y, flip) => buildVehicle(key, x, flip, groundMax(x - 4.5, x + 4.5) + 0.02),
     icon(ctx) { drawBlueprint(ctx, B, false); },
     ghost(ctx, flip) { drawBlueprint(ctx, B, flip); },
   });

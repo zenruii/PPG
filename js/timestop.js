@@ -58,7 +58,7 @@ const TimeStop = {
       const pv = fleshPrevVel.get(b);
       if (!pv) continue;
       const v = b.getLinearVelocity();
-      const dv = Math.hypot(v.x - pv.x, v.y - pv.y + 9.8 * dt);
+      const dv = Math.hypot(v.x - pv.x - G.g.x * dt, v.y - pv.y - G.g.y * dt);
       Combat.onImpact(b, r.other, dv, r.J, r.contact);
     }
   },

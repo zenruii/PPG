@@ -421,13 +421,13 @@ function addStain(body, wx, wy, r, color) {
     const s = st[i];
     if (s.hole) continue;
     const reach = isG ? Math.max(s.r, s.tr || 0) * 1.5 : s.r * 0.9;
-    if (Math.abs(s.x - lp.x) < reach && (isG || Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05)) {
+    if (Math.abs(s.x - lp.x) < reach && (isG ? Math.abs((s.wy || 0) - wy) < 0.35 : Math.abs(s.y - lp.y) < s.r * 0.9 + 0.05)) {
       if (isG) { s.tr = Math.min(maxR, Math.sqrt((s.tr || s.r) ** 2 + r * r * 0.9)); if (Math.abs(s.x - lp.x) > s.r * 0.5) s.x += (lp.x - s.x) * 0.08; }
       else if (s.r < maxR) s.r += r * 0.12;
       return;
     }
   }
-  st.push(isG ? { x: lp.x, y: 2, r: r * 0.35, tr: r, c: color, a: rand(0, TAU) } : { x: lp.x, y: lp.y, r, c: color, a: rand(0, TAU) });
+  st.push(isG ? { x: lp.x, y: 2, wy, r: r * 0.35, tr: r, c: color, a: rand(0, TAU) } : { x: lp.x, y: lp.y, r, c: color, a: rand(0, TAU) });
   if (st.length > (isG ? 450 : 48)) st.shift();
   G.stainBodies.add(body);
 }
@@ -518,7 +518,7 @@ function updateParticles(dt) {
     const ox = p.x, oy = p.y;
     switch (p.type) {
       case 'blood':
-        p.vy -= 9.8 * dt; p.vx *= 0.995;
+        p.vy += G.g.y * dt; p.vx += (G.g.x + (G.wind - p.vx) * 0.4) * dt; p.vx *= 0.995;
         p.x += p.vx * dt; p.y += p.vy * dt;
         {
           const h = rayFirst(v2(ox, oy), v2(p.x, p.y), (fx) => !fx.getBody().getUserData().noStain && fx.getBody() !== p.src);
@@ -535,19 +535,20 @@ function updateParticles(dt) {
         nd++;
         break;
       case 'spark':
-        p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.y < 0) { p.y = 0; p.vy *= -0.4; p.vx *= 0.6; }
+        p.vy += G.g.y * dt; p.vx += G.g.x * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        { const gy = groundY(p.x); if (p.y < gy) { p.y = gy; p.vy *= -0.4; p.vx *= 0.6; } }
         break;
       case 'debris': case 'shell':
-        p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt;
-        if (p.bloody && p.y < p.size * 0.5 && p.vy < -1) { addStain(G.ground, p.x, 0, p.size * 1.6, pick(BLOOD)); if (p.vy < -3) bloodSplash(p.x, 0.01, 0, 1, 2, p.vy * -0.25); }
-        if (p.y < p.size * 0.5) { p.y = p.size * 0.5; p.vy *= -0.35; p.vx *= 0.6; p.w *= 0.6; if (p.type === 'shell' && Math.abs(p.vy) > 0.8 && Math.random() < 0.5) Sound.play('shell', 0.15); }
+        p.vy += G.g.y * dt; p.vx += G.g.x * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt;
+        { const gy = groundY(p.x);
+        if (p.bloody && p.y < gy + p.size * 0.5 && p.vy < -1) { addStain(G.ground, p.x, gy, p.size * 1.6, pick(BLOOD)); if (p.vy < -3) bloodSplash(p.x, gy + 0.01, 0, 1, 2, p.vy * -0.25); }
+        if (p.y < gy + p.size * 0.5) { p.y = gy + p.size * 0.5; p.vy *= -0.35; p.vx *= 0.6; p.w *= 0.6; if (p.type === 'shell' && Math.abs(p.vy) > 0.8 && Math.random() < 0.5) Sound.play('shell', 0.15); } }
         break;
       case 'smoke':
-        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.15 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.size += dt * 0.25;
+        p.vx = p.vx * 0.985 + (G.wind - p.vx) * 0.6 * dt; p.vy = p.vy * 0.985 + 0.15 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.size += dt * 0.25;
         break;
       case 'fire':
-        p.vy += 2.2 * dt; p.vx *= 0.97; p.x += p.vx * dt; p.y += p.vy * dt; p.size *= (1 - dt * 1.2);
+        p.vy += 2.2 * dt; p.vx = p.vx * 0.97 + (G.wind - p.vx) * 0.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.size *= (1 - dt * 1.2);
         break;
       case 'flame':
         // flamethrower stream: collides and ignites
@@ -602,6 +603,7 @@ function simStep() {
     for (const d of now) d.fn();
   }
   Input.applyDrag(dt);
+  if (typeof World !== 'undefined') World.step(dt);
   for (const e of G.entities.slice()) if (!e.dead) e.update(dt);
   Combat.update(dt);
 
@@ -628,7 +630,7 @@ function simStep() {
     const pv = fleshPrevVel.get(b);
     if (!pv) continue;
     const v = b.getLinearVelocity();
-    const dvx = v.x - pv.x, dvy = v.y - pv.y + 9.8 * dt;
+    const dvx = v.x - pv.x - G.g.x * dt, dvy = v.y - pv.y - G.g.y * dt;
     const dv = Math.hypot(dvx, dvy);
     Combat.onImpact(b, r.other, dv, r.J, r.contact);
   }
@@ -637,12 +639,12 @@ function simStep() {
   if (G.steps % 10 === 0) {
     for (let b = G.world.getBodyList(); b; b = b.getNext()) {
       if (!b.isDynamic() || b._dead) continue;
-      const p = b.getPosition();
-      if (p.y > 3 || p.y < -3.5 || Math.abs(p.x) > 595) continue;
+      const p = b.getPosition(), gy = groundY(p.x);
+      if (p.y > gy + 3 || p.y < gy - 3.5) continue;
       let minY = 1e9, maxY = -1e9;
       for (let fx = b.getFixtureList(); fx; fx = fx.getNext()) { const ab = fx.getAABB(0); minY = Math.min(minY, ab.lowerBound.y); maxY = Math.max(maxY, ab.upperBound.y); }
-      if (minY < -0.12 && maxY < 2.5) {
-        b.setTransform(v2(p.x, p.y - minY + 0.01), b.getAngle());
+      if (minY < gy - 0.12 && maxY < gy + 2.5) {
+        b.setTransform(v2(p.x, p.y - minY + gy + 0.01), b.getAngle());
         const v = b.getLinearVelocity();
         if (v.y < 0) b.setLinearVelocity(v2(v.x, 0));
       }

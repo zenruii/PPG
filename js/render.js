@@ -7,7 +7,7 @@ const R = { cv: null, ctx: null, W: 0, H: 0, dpr: 1, frameLights: [], sprites: {
 
 /* play-area backgrounds: the black void, or a light lab grey that is easier to see on */
 const THEMES = {
-  dark: { bg: '#030405', haze: 'rgba(30,34,44,', hazeA: 0.28, ground: '#0d0e11', groundTop: '#1c1e23', groundFade: 'rgba(13,14,17,0)', line: '#3a3d45',
+  dark: { bg: '#030405', haze: 'rgba(30,34,44,', hazeA: 0.28, ground: '#16181d', groundTop: '#1c1e23', groundFade: 'rgba(22,24,29,0)', line: '#3a3d45',
     tick: 'rgba(120,126,140,0.25)', ruler: 'rgba(120,126,140,0.45)', hole: '#060607', blend: 'lighter', lights: 1, tracer: null,
     label: 'rgba(242,194,48,0.9)', frame: 'rgba(242,194,48,0.35)' },
   light: { bg: '#dde1e6', haze: 'rgba(255,255,255,', hazeA: 0.55, ground: '#8d939b', groundTop: '#a9afb7', groundFade: 'rgba(141,147,155,0)', line: '#4a5059',
@@ -219,29 +219,47 @@ function render(frameDt) {
   Input.drawScreenOverlay(ctx);
 }
 
+/* the box: solid ground below the floor and terrain, and solid wall past the sides and ceiling */
 function drawGround(ctx, v) {
-  const x0 = Math.max(v.x0, -600), x1 = Math.min(v.x1, 600);
+  const hw = BOX.w / 2, H = BOX.h, T = BOX.terrain;
+  const X0 = Math.min(v.x0, -hw) - 1, X1 = Math.max(v.x1, hw) + 1, Y0 = Math.min(v.y0, 0) - 1, Y1 = Math.max(v.y1, H) + 1;
   ctx.fillStyle = THEME.ground;
-  ctx.fillRect(x0, -30, x1 - x0, 30);
-  const g = ctx.createLinearGradient(0, 0, 0, -1.2);
-  g.addColorStop(0, THEME.groundTop); g.addColorStop(1, THEME.groundFade);
-  ctx.fillStyle = g; ctx.fillRect(x0, -1.2, x1 - x0, 1.2);
-  line(ctx, x0, 0, x1, 0, THEME.line, 2 / Cam.z);
-  // tick marks
+  ctx.fillRect(X0, Y0, X1 - X0, -Y0);                 // under the floor
+  ctx.fillRect(X0, Y0, -hw - X0, Y1 - Y0);            // left wall
+  ctx.fillRect(hw, Y0, X1 - hw, Y1 - Y0);             // right wall
+  ctx.fillRect(-hw, H, BOX.w, Y1 - H);                // ceiling
+  if (T) {
+    ctx.beginPath(); ctx.moveTo(T[0][0], -0.1);
+    for (const [x, y] of T) ctx.lineTo(x, y);
+    ctx.lineTo(T[T.length - 1][0], -0.1); ctx.closePath(); ctx.fill();
+  }
+  // the inside edge of the box
+  ctx.strokeStyle = THEME.line; ctx.lineWidth = 2 / Cam.z; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-hw, 0.0);
+  if (T) for (const [x, y] of T) ctx.lineTo(x, y); else ctx.lineTo(hw, 0);
+  ctx.lineTo(hw, 0); ctx.lineTo(hw, H); ctx.lineTo(-hw, H); ctx.lineTo(-hw, 0);
+  ctx.stroke();
+  // tick marks along the floor
+  const x0 = Math.max(v.x0, -hw), x1 = Math.min(v.x1, hw);
   ctx.strokeStyle = THEME.tick; ctx.lineWidth = 1 / Cam.z;
   ctx.beginPath();
   for (let x = Math.ceil(x0); x <= x1; x++) {
-    const h = x % 5 === 0 ? 0.16 : 0.06;
-    ctx.moveTo(x, 0); ctx.lineTo(x, -h);
+    const h = x % 5 === 0 ? 0.16 : 0.06, gy = T ? groundY(x) : 0;
+    ctx.moveTo(x, gy); ctx.lineTo(x, gy - h);
   }
   ctx.stroke();
-  // blood puddles
+  // blood and bullet holes: pools lie on the surface, splashes on walls are round
   const st = G.ground.getUserData().stains;
   for (const s of st) {
     if (s.x < x0 - 1 || s.x > x1 + 1) continue;
-    if (s.hole) { ctx.fillStyle = THEME.hole; ctx.fillRect(s.x - s.r, -s.r * 2, s.r * 2, s.r * 2); continue; }
+    const gy = T ? groundY(s.x) : 0, wy = s.wy != null ? s.wy : gy, onFloor = Math.abs(wy - gy) < 0.3;
+    if (s.hole) { ctx.fillStyle = THEME.hole; if (onFloor) ctx.fillRect(s.x - s.r, gy - s.r * 2, s.r * 2, s.r * 2); else fillCircle(ctx, s.x, wy, s.r, THEME.hole); continue; }
     ctx.fillStyle = s.c;
-    ctx.beginPath(); ctx.ellipse(s.x, 0.004, s.r * 1.7, Math.min(s.r * 0.25, 0.03), 0, 0, TAU); ctx.fill();
+    ctx.beginPath();
+    if (onFloor) ctx.ellipse(s.x, gy + 0.004, s.r * 1.7, Math.min(s.r * 0.25, 0.03), 0, 0, TAU);
+    else ctx.arc(s.x, wy, s.r * 0.8, 0, TAU);
+    ctx.fill();
   }
 }
 
@@ -251,7 +269,8 @@ function drawRuler(ctx, v) {
   ctx.font = '10px "IBM Plex Mono", ui-monospace, monospace';
   ctx.textAlign = 'center';
   for (let x = Math.ceil(v.x0 / 5) * 5; x <= v.x1; x += 5) {
-    const p = worldToScreen(x, -0.2);
+    if (Math.abs(x) > BOX.w / 2) continue;
+    const p = worldToScreen(x, groundY(x) - 0.2);
     if (p.y > R.H - 4) continue;
     ctx.fillText(x + ' m', p.x, p.y + 12);
   }

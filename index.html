@@ -96,6 +96,32 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #toast { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 6px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font: 500 12px var(--f-mono); z-index: 6; pointer-events: none; }
 #toast.show { animation: toastIn .16s ease-out; }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -4px); } }
+/* world panel */
+#world { position: absolute; top: calc(62px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: 320px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; z-index: 5; display: flex; flex-direction: column; gap: 14px; }
+#world[hidden] { display: none; }
+#world header { display: flex; justify-content: space-between; align-items: center; }
+#world header b { font: 700 16px var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; }
+#world header button { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--mute); cursor: pointer; }
+#world header svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+#world section { display: flex; flex-direction: column; gap: 8px; }
+#world h3 { margin: 0; display: flex; justify-content: space-between; gap: 8px; font: 600 11px var(--f-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); }
+#world h3 output { font: 500 11px var(--f-mono); letter-spacing: 0; text-transform: none; color: var(--fg); }
+#world .maps { display: grid; gap: 6px; }
+#world .map { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--fg); cursor: pointer; text-align: left; }
+#world .map b { font: 600 13px var(--f-display); letter-spacing: 0.04em; }
+#world .map small { font-size: 11px; color: var(--mute); }
+#world .map.on { border-color: var(--accent); }
+#world .map.arm { background: var(--accent); color: var(--accent-ink); }
+#world .map.arm small { color: var(--accent-ink); }
+#world .map.arm b::after { content: " · click again to load"; font-weight: 500; }
+#world .note { margin: 0; font-size: 11px; color: var(--mute); }
+#world input[type=range] { width: 100%; accent-color: var(--accent); }
+#world .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#world .seg:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
+#world .seg button, #world footer button { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); font-size: 12px; cursor: pointer; }
+#world .seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#world footer button { width: 100%; }
+@media (max-width: 760px) { #world { top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); right: 10px; left: 10px; width: auto; max-height: 56%; } }
 /* inspector */
 #inspector { position: absolute; top: calc(62px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: 300px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; z-index: 4; display: flex; flex-direction: column; gap: 12px; }
 #inspector header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -152,6 +178,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #help .foot small { color: var(--mute); }
 #help-close { height: 34px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-ink); font: 700 13px var(--f-display); letter-spacing: 0.06em; cursor: pointer; }
 
+@media (max-width: 1560px) { .tbtn kbd { display: none; } }
+@media (max-width: 1360px) and (min-width: 761px) { .tbtn span { display: none; } .tbtn { padding: 0 9px; } }
 @media (max-width: 760px) {
   #app { grid-template-columns: 1fr; }
   #catalog { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-102%); transition: transform .2s ease; box-shadow: 10px 0 30px rgba(0,0,0,0.5); }
@@ -161,7 +189,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   #tools { overflow-x: auto; max-width: calc(100% - 52px); scrollbar-width: none; }
   .tbtn span, .tbtn kbd { display: none; }
   .tbtn { padding: 0 8px; }
-  #sim { margin-left: 0; }
+  #sim { margin-left: 0; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  #sim .sbtn { flex: none; }
   #inspector { top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); right: 10px; left: 10px; width: auto; max-height: 46%; }
   #hint { font-size: 11px; }
 }
@@ -188,6 +217,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
     <section id="inspector" hidden aria-label="Dummy inspector"></section>
     <div id="hint" aria-live="polite"></div>
     <div id="ctx" role="menu" hidden></div>
+    <section id="world" hidden aria-label="World settings"></section>
     <div id="toast" role="status" hidden></div>
     <button id="use" type="button" hidden>Use</button>
     <div id="help" hidden>
@@ -218,6 +248,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
           <div class="row"><span>Health overlay</span><span><kbd>L</kbd></span></div>
           <div class="row"><span>Light / dark background</span><span><kbd>B</kbd></span></div>
           <div class="row"><span>Clear blood &amp; debris</span><span><kbd>C</kbd></span></div>
+          <div class="row"><span>Undo</span><span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span></div>
+          <div class="row"><span>Camera follows what's under the cursor</span><span><kbd>V</kbd></span></div>
+          <div class="row"><span>Cycle a dummy's behaviour</span><span><kbd>N</kbd></span></div>
+          <div class="row"><span>Maps, gravity, wind</span><span><kbd>M</kbd></span></div>
         </div>
         <div class="foot"><small>Automatic weapons fire while <kbd>Space</kbd> or <kbd>F</kbd> is held.</small><button id="help-close" type="button">Got it</button></div>
       </div>
@@ -247,6 +281,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 <script src="js/vparts.js"></script>
 <script src="js/vehicles.js"></script>
 <script src="js/houses.js"></script>
+<script src="js/world.js"></script>
+<script src="js/behave.js"></script>
+<script src="js/medical.js"></script>
+<script src="js/thrusters.js"></script>
 <script src="js/timestop.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

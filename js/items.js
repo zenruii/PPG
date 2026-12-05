@@ -1140,7 +1140,7 @@ defItem({ id: 'spikes', name: 'Spike Strip', desc: 'Fixed spikes. Drop dummies o
 
 /* ============================================================ PEOPLE */
 defItem({ id: 'dummy', name: 'Dummy', desc: 'A grey crash-test dummy. Feels pain, bleeds, breaks bones and tries to stand.', cat: 'people',
-  spawn: (x, y, f) => new Dummy(x, Math.max(0.0, y), f ? 1 : -1), bb: [-0.25, 0, 0.25, 1.8],
+  spawn: (x, y, f) => new Dummy(x, Math.max(groundY(x), y), f ? 1 : -1), bb: [-0.25, 0, 0.25, 1.8],
   ghost(ctx, flip) { drawDummyIcon(ctx, flip ? 1 : -1); }, icon(ctx) { drawDummyIcon(ctx, 1); } });
 function drawDummyIcon(ctx, f) {
   ctx.save(); ctx.scale(f, 1);
@@ -1259,7 +1259,7 @@ function spawnItem(id, x, y, flip = false, ang = 0) {
   if (!d.static) {
     const bb = d.bb || fixBounds(d.fix);
     const minY = d.minY != null ? d.minY : Math.max(0.05, -Math.min(bb[1], 0) + 0.02);
-    y = Math.max(y, minY);
+    y = Math.max(y, minY + groundMax(x + bb[0], x + bb[2]));
   } else if (d.minY != null && y < d.minY) y = d.minY;
   return new Item(d, x, y, flip, ang);
 }

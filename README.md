@@ -30,10 +30,26 @@ Runs entirely in the browser. No build step needed to play.
 | Drive a vehicle (any machine with an engine and someone in a seat) | Right-click any part › Drive, then `A` `D` drive, `W` `S` aim the gun, `Space` fire, `Esc` get out |
 | Put a dummy in a seat / take it out | Drop it on the seat / right-click › Get out |
 | Clear blood and debris | `C` |
+| Undo the last edit (placing, deleting, welds, ropes, pins, moving something) | `Ctrl` + `Z` |
+| Camera follows the dummy or object under the cursor (again to let go) | `V` |
+| Cycle a dummy's behaviour: idle, wander, flee, follow cursor, fight | `N` / right-click › Behaviour |
+| World panel: maps, gravity, wind | `M` / the landscape button |
 | Delete under cursor | `X` / `Del` |
 | Delete tool: drag a box to select everything inside (`Shift` adds more), then delete it all | `Enter` / `Del` (`Esc` clears) |
 
 On touch screens a round **Use** button activates the item you are holding.
+
+## The box and its maps
+
+Everything happens inside one closed box: a floor, two walls and a ceiling, all solid. Nothing can leave it and the camera stays on it. The World panel (`M`) picks the map and sets the physics:
+
+- **Crossroads:** the flat starting map (below).
+- **Hills:** rolling hills over a 160 m box, with a steep hump to jump a car off.
+- **Cliffs:** a 10 m plateau, a ledge halfway down and a long drop.
+- **Moon:** one-sixth gravity and a few craters.
+- **Empty Box:** a flat floor and nothing else.
+
+Terrain is plain shapes in one colour that follows the light or dark theme. Loading a map asks for a second click and clears the scene. Gravity runs from zero-g to 2 g and can point down, up, left or right; wind blows up to 25 m/s either way and pushes on anything with surface to catch it, and drifts smoke, flames and blood.
 
 ## Starting map
 
@@ -63,6 +79,10 @@ Soft armour and helmets stop handgun rounds, buckshot and shrapnel; rifle plates
 
 **Toughness.** Light rounds rarely knock anyone down: a single pistol or SMG hit to the legs makes them flinch and limp, and bones break mostly to heavy rifle rounds. Pain, blood loss and accumulated leg damage still bring them down.
 
+**Behaviours.** Right-click a dummy › Behaviour (or `N` over it) to switch between Idle, Wander (strolls between spots, turns at walls and drops), Flee danger (runs from explosions, gunfire, fire and armed fighters, and covers its head when cornered), Follow cursor and Fight. Fighters pick up the nearest gun or melee weapon, then go for the nearest dummy: guns are aimed and fired in bursts with a check that nothing solid is in the way, blades and clubs are swung, and the unarmed throw punches. Dummies walk with real steps and turn round by mirroring the whole body, injuries included. "Everyone" in the same menu sets it for all dummies.
+
+**Medical kit.** Press an item against a dummy, or throw it at one, to use it where it lands: Bandage (slows the bleeding on that part to a trickle), Tourniquet (stops all bleeding in that arm or leg, and hurts), Splint (a broken limb can bear weight again), Blood Bag (puts 45% blood back over five seconds), Defibrillator (restarts a dead dummy if it still has enough blood and no fatal injury, otherwise a nasty shock; recharges in 2 s) and First Aid Kit (bandages and splints everything at once, three uses). Dressings, straps and splints show on the body and in the Inspect panel.
+
 Broken legs mean no standing. Severe pain causes shock, and a damaged brain means coma. Right-click an unconscious dummy and pick Wake up to bring it round without treating its injuries. Right-click a dummy and pick Inspect to open its stats: vitals, a body map, injury counts and current conditions.
 
 **Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, thunder hammer, baseball bat, crowbar, chainsaw, chainsword, shuriken.
@@ -79,7 +99,11 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Sci-fi.** Energy sword, laser sword, twin laser staff, plasma grenade (sticky), singularity grenade (black hole), railgun, plasma rifle, plasma cutter (slices limbs), ray gun, plasma cannon (charged orb that zaps everything nearby), tesla gun (chain lightning), freeze ray (frozen dummies shatter), gravity gun.
 
-**Gadgets.** Life syringe (heals and revives; syringes inject without leaving a wound), adrenaline, sedative, hanging lamp, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
+**Medical.** The medical kit above, plus the Life syringe (heals and revives; syringes inject without leaving a wound), adrenaline and sedative.
+
+**Thrusters and rockets.** A Thruster welds onto whatever it is placed or dropped on and `F` toggles a steady push along the way it points (rotate with `Q` `E` while placing). A Rocket Booster attaches the same way and burns hard for 3.5 s. A Firework Rocket launches along its stick and bursts in coloured sparks. Strap them to crates, cars or dummies.
+
+**Gadgets.** Hanging lamp, thrusters and rockets, and two sentries: the Sentry Gun (single barrel, slow deliberate shots) and the Heavy Sentry (twin rotary guns plus a four-rocket pod). Both sweep with a red tracking laser, turn slowly and need a lock-on that builds slower against fast movers.
 
 **Universal parts.** Vehicles and buildings are not special objects. They are ordinary parts joined together, and the arrangement is what makes something a car, a tank or a house. Every part keeps working on its own and in anything you build.
 
@@ -116,11 +140,15 @@ js/components.js    universal part framework: joins, machines, driving, seats, c
 js/vparts.js        vehicle parts: panels, wheels, engines, seats, armour, cannons
 js/vehicles.js      vehicle blueprints (cars, trucks, tanks) made only from those parts
 js/houses.js        building parts and the building presets made from them
+js/world.js         the box, maps and terrain, gravity and wind, follow camera, undo
+js/behave.js        dummy behaviours: walking, turning, wander, flee, follow, fight
+js/medical.js       medical kit: bandage, tourniquet, splint, blood bag, defibrillator
+js/thrusters.js     thrusters, rocket boosters and fireworks
 js/marks.js         bruises, fractures, burns and other visible damage
 js/render.js        camera and canvas rendering
 js/ui.js            input, tools, catalog, inspector
 js/audio.js         synthesized sound effects (WebAudio, no assets)
-js/main.js          boot, starting scene and main loop
+js/main.js          boot and main loop
 js/vendor/          planck.js 1.4.3 (Box2D port, MIT)
 tools/build.mjs     bundles everything into dist/voidbox.html
 ```
