@@ -35,6 +35,10 @@ Runs entirely in the browser. No build step needed to play.
 
 On touch screens a round **Use** button activates the item you are holding.
 
+## Starting map
+
+The map opens on Crossroads. On the first screen: a weapon rack (Glock, AK-47, Mossberg, katana, grenade, bat), sandbag cover, three dummies in plain, light and heavy armour under a lit VOIDBOX sign on two posts (all breakable), a glass pane and a cottage with someone home. Pan left for a watchtower with a lookout and a crewed Sherman; pan right for a sedan with its driver, lined up on a ramp with a barrel past it.
+
 ## What's in the box
 
 **Dummies.** Thirteen-part articulated ragdolls (head, chest, abdomen, upper and lower arms, thighs, shins, feet) with joint limits and muscle motors. Conscious dummies balance and stand, get back up after being knocked down, flail when airborne, writhe in pain and reach for their worst bleeding wound with a free hand.
