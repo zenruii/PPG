@@ -57,6 +57,8 @@ function fireArm(d) {
   if (g.kick == null) g.kick = g.recoil * 0.05;
   if (g.tracer === undefined && B.E > 3000) { g.tracer = '255,236,190'; g.tw = 0.012 + 0.005 * B.caliber; }
   if (g.flash == null) g.flash = clamp(0.6 + B.E / 4000, 0.7, 2.2);
+  // the report is synthesized from the cartridge and the gun: energy, muzzle velocity, barrel length, suppressor, action
+  g.snd = Sound.prof({ E: k.E, v: B.v, len: g.muzzle[0], sup: g.sound === 'suppressed', pellets: B.n, auto: !!g.auto, manual: !g.eject || !!g.bolt || !!g.pump });
   d.ballistics = { cal: k.name, E: Math.round(k.E), dmg: Math.round(B.dmg), pen: Math.round(B.pen), pellets: B.n, rate: d.rpm ? d.rpm + ' rpm' : d.action };
   d.statLines = [k.name, `${Math.round(B.dmg)}${B.n > 1 ? '×' + B.n : ''} dmg · ${Math.round(B.pen)} pen`, d.rpm ? d.rpm + ' rpm' : d.action];
   d.stat = d.statLines.join(' · ');

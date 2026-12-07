@@ -63,6 +63,10 @@ Each body part tracks tissue damage, fractures, wounds and burns. The dummy as a
 
 - **Gunshots.** Entry and exit wounds, penetration through several bodies, chance of fractures, headshots. Chest hits can reach the heart (death in seconds) or a lung (blood loss and fading consciousness); bigger rounds hit something vital more often.
 - **Visible damage.** Bruises land where the hit did and stay purple, deepening as they age. Bad breaks show bone, bleeding wounds trickle and soak, burns blister and char, and blasts leave soot.
+- **Layered bodies.** Under the grey vinyl each dummy has a thin pale padding, red flesh with muscle fibres and real bones in the right places (humerus, radius and ulna, femur, tibia and fibula, ribs, spine, pelvis, skull). Wounds open through the layers: a small entry hole shows a ring of flesh, exit wounds are ragged craters, heavy rounds, deep cuts and close blasts tear the skin open down to the bone, and head wounds crack the skull.
+- **Dismemberment.** A limb that comes off leaves a torn end on both pieces: a ragged band of flesh and padding, flaps of skin, and the broken bone sticking out. Energy blades leave a clean, charred, glowing cut; frozen limbs snap off with a glassy break. An arm torn off the chest leaves the shoulder socket with the ball of the bone in it, and a decapitation shows the neck vertebrae.
+- **Hit sounds.** Rounds land with a wet thwack and squelch, head hits add a hollow knock and a skull crack, breaking bones crunch, limbs tear off with a rip and a splat, bodies thud when they land, punches slap, and armour answers with a ringing ping (plates) or a dull fabric thud (soft armour). Every sound is panned left or right by where it happens.
+- **Model detail.** Seams, hinge plates at the shoulders, elbows, hips and knees, screws, a chest plate, a belt with a buckle, knee pads, fingers and a thumb, and shoe soles with laces.
 - **Blades.** Lacerations, stab wounds, impalement and dismemberment. A swing that lands edge-first bites in and the blade sticks in the wound; pull it back out, or shove it further to cut through a limb. Stabs need less force than before. Swung blades slide off instead of wedging between the head and the body. A running chainsaw or chainsword grinds into flesh and saws through limbs.
 - **Blunt trauma.** Concussions and knockouts, skull fractures, broken necks, fractured limbs and ribs.
 - **Falls and slams.** Deceleration trauma, internal bleeding and leg fractures from hard landings.
@@ -87,7 +91,7 @@ Broken legs mean no standing. Severe pain causes shock, and a damaged brain mean
 
 **Melee.** Combat knife, longsword, katana, machete, fire axe, spear, pitchfork, jousting lance, sledgehammer, flanged mace, thunder hammer, baseball bat, crowbar, chainsaw, chainsword, shuriken.
 
-**Firearms.** Real guns, each firing its actual cartridge: bullet speed, energy, penetration and wound size come from a ballistics table, so a 9 mm and a .50 BMG behave very differently.
+**Firearms.** Real guns, each firing its actual cartridge: bullet speed, energy, penetration and wound size come from a ballistics table, so a 9 mm and a .50 BMG behave very differently. Each one also sounds like its cartridge: the report is synthesized from the round's energy and speed, the barrel length, the action and any suppressor (supersonic crack, muzzle blast, low thump, the bolt cycling and the hall answering), panned to where the gun is on screen.
 - Pistols and SMGs: Glock 17, .44 Magnum, Desert Eagle, Uzi, MP9, Kriss Vector, P90.
 - Rifles: AK-47, M4A1-S (suppressed), AUG, AWP, Mosin-Nagant, M40, Barrett M82.
 - Shotguns: SPAS-12, Mossberg 590, AA-12, Saiga-12 loaded with Dragon's Breath (sets targets alight).
@@ -145,9 +149,10 @@ js/behave.js        dummy behaviours: walking, turning, wander, flee, follow, fi
 js/medical.js       medical kit: bandage, tourniquet, splint, blood bag, defibrillator
 js/thrusters.js     thrusters, rocket boosters and fireworks
 js/marks.js         bruises, fractures, burns and other visible damage
+js/anatomy.js       layered wounds, bones, torn stumps and model detail on dummies
 js/render.js        camera and canvas rendering
 js/ui.js            input, tools, catalog, inspector
-js/audio.js         synthesized sound effects (WebAudio, no assets)
+js/audio.js         synthesized sound: per-cartridge gunshots, hits, stereo panning and a reverb hall
 js/main.js          boot and main loop
 js/vendor/          planck.js 1.4.3 (Box2D port, MIT)
 tools/build.mjs     bundles everything into dist/voidbox.html

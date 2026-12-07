@@ -43,7 +43,7 @@ function burnCracks(ctx, bn, col) {
    and reuse it until the burns change or the zoom moves a lot */
 function drawCachedLayer(ctx, p, dm) {
   const d = p.d, hw = (d.hw || d.r) + 0.01, hh = (d.hh || d.r) + 0.02;
-  const S = Math.min(480, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
+  const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
   let sig = S + '|';
   for (const bn of p.burns || []) sig += Math.round(bn.deg * 12) + ',';
   sig += '|' + (p.soot ? p.soot.length : 0) + '|' + (p.burns && p.burns.length ? p.burns[0].seed : 0);
@@ -266,8 +266,8 @@ Object.assign(Dummy.prototype, {
     const has = p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
       (p.burns && p.burns.length) || (p.soot && p.soot.length) || (p.n === 'head' && p.broken);
     if (has) {
-      const S = Math.min(480, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
-      let h = S;
+      const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
+      let h = S * this.f;
       const mix = (v) => { h = (Math.imul(h, 31) + Math.round(v)) | 0; };
       if (p.bruises) for (const q of p.bruises) { const age = G.time - q.t; mix(age > 400 ? 9999 : Math.floor(age / 2)); mix(q.sev * 60); mix(q.r * 2000); mix(q.lx * 2000); }
       if (p.fracture) mix(77 + p.fracture.ly * 2000);
@@ -275,7 +275,7 @@ Object.assign(Dummy.prototype, {
       if (p.soot) for (const q of p.soot) mix(q.seed * 10);
       if (p.n === 'head' && p.broken) mix(5);
       for (const w of p.wounds) {
-        mix(w.lx * 3000); mix(w.ly * 3000); mix((w.soak || 0) * 300); mix(w.r * 3000); mix(w.burnt ? 3 : 1);
+        mix(w.lx * 3000); mix(w.ly * 3000); mix((w.soak || 0) * 300); mix(w.r * 3000); mix(w.burnt ? 3 : 1); mix((w.seed || 0) * 1000);
         if (w.trails) for (const tr of w.trails) { mix(tr.len * 160); mix(G.time - tr.t > 20 ? 2 : 1); }
       }
       if (st) for (const q of st) mix(q.r * 300);
@@ -292,7 +292,7 @@ Object.assign(Dummy.prototype, {
         g.setTransform(S, 0, 0, S, hw * S, hh * S);
         this.drawMarks(g, p);
         drawStains(g, b);
-        for (const wd of p.wounds) if (!wd.internal) drawWound(g, wd);
+        for (const wd of p.wounds) if (!wd.internal) drawWound(g, wd, p, this.f);
         c = p.dmgCache = { cv, h, n, S, t: G.time };
         G.dmgRedraws = (G.dmgRedraws || 0) + 1;
       }

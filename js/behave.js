@@ -332,7 +332,7 @@ Object.assign(Dummy.prototype, {
                 T.impact(q, rand(6.5, 10.5) * clamp(k, 0.4, 1.2), 6, 0, this.parts.larmF.body, fist);
                 q.body.applyLinearImpulse(v2(this.f * 12, 3), c2, true);
                 if (T.state === 'stand') T.stagger = Math.max(T.stagger || 0, 0.3);
-                Sound.play('punt', 0.5);
+                Sound.play('punch', 0.8, 0.03, fist.x);
                 break;
               }
             }

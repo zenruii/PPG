@@ -97,8 +97,8 @@ Dummy.prototype.armorStop = function (p, pt, n, dmg, K, threat = 0) {
   if (dmg > 14) this.addBruise(p, pt, clamp(dmg / 90, 0.1, 0.6));
   // only a full-power rifle round ringing the helmet stuns; handgun-class rounds just sting
   if (p.n === 'head' && threat > 3000) { this.koTimer = Math.max(this.koTimer, Math.min(2.5, threat / 2500)); this.log('Concussion'); }
-  if (K.hard) { sparks(pt.x, pt.y, n.x, n.y, 7); Sound.play('metal', 0.5, 0.05); }
-  else { smoke(pt.x, pt.y, 2, 0.03, 'rgba(120,108,84,', 0.4, n.x * 0.3, n.y * 0.3); Sound.play('flesh', 0.35); }
+  if (K.hard) { sparks(pt.x, pt.y, n.x, n.y, 7); Sound.play('hit_plate', 0.7, 0.04, pt.x); }
+  else { smoke(pt.x, pt.y, 2, 0.03, 'rgba(120,108,84,', 0.4, n.x * 0.3, n.y * 0.3); Sound.play('hit_soft', 0.7, 0.03, pt.x); }
   this.log('Round stopped by ' + K.label + ' · ' + p.label);
 };
 

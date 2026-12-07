@@ -802,9 +802,9 @@ class Dummy extends Entity {
     if (p.d.r) { const l = Math.hypot(lx, ly) || 1; if (l > p.d.r) { lx *= p.d.r / l; ly *= p.d.r / l; } }
     else { lx = clamp(lx, -p.d.hw, p.d.hw); ly = clamp(ly, -p.d.hh, p.d.hh); }
     for (const w of p.wounds) {
-      if (Math.hypot(w.lx - lx, w.ly - ly) < r * 0.6 && w.type === type) { w.bleed += bleed; w.r = Math.min(w.r * 1.15, 0.06); return w; }
+      if (Math.hypot(w.lx - lx, w.ly - ly) < r * 0.6 && w.type === type && type !== 'stump') { w.bleed += bleed; w.r = Math.min(w.r * 1.15, 0.06); w._pts = null; return w; }
     }
-    const w = { lx, ly, nx: ln.x / ll, ny: ln.y / ll, r, bleed, type, ang: ang - b.getAngle(), clot: bleed > 2 ? 70 : bleed > 0.8 ? 40 : 22, acc: 0, t: G.time };
+    const w = { lx, ly, nx: ln.x / ll, ny: ln.y / ll, r, bleed, type, ang: ang - b.getAngle(), clot: bleed > 2 ? 70 : bleed > 0.8 ? 40 : 22, acc: 0, t: G.time, seed: Math.random() };
     p.wounds.push(w);
     if (p.wounds.length > 16) p.wounds.shift();
     return w;
@@ -820,8 +820,8 @@ class Dummy extends Entity {
         this.hurt(p, d, 'blunt');
         if (eff > 8.5) { this.koTimer = Math.max(this.koTimer, Math.min(25, (eff - 7.5) * 2.2)); this.log('Concussion'); }
         if (eff > 13 && !p.broken && Math.random() < 0.5) this.breakBone(p);
-        if (eff > 15 && !this.neckBroken && Math.random() < 0.35) { this.neckBroken = true; this.log('Broken neck'); Sound.play('bone', 0.8); this.die('Broken neck'); }
-        Sound.play('flesh', clamp(eff / 14, 0.1, 1));
+        if (eff > 15 && !this.neckBroken && Math.random() < 0.35) { this.neckBroken = true; this.log('Broken neck'); Sound.play('crunch', 0.9, 0.025, p.body.getPosition().x); this.die('Broken neck'); }
+        Sound.play('knock', clamp(eff / 14, 0.1, 1), 0.03, p.body.getPosition().x);
       }
     } else {
       const thr = p.kind === 'torso' ? 8.5 : 7.5;
@@ -829,8 +829,10 @@ class Dummy extends Entity {
         const d = (eff - thr) * 5;
         this.hurt(p, d, 'blunt');
         if (d > 6) { this.log('Blunt trauma · ' + p.label); this.counts.blunt++; }
-        Sound.play('flesh', clamp(eff / 16, 0.1, 1));
+        Sound.play('thud', clamp(eff / 16, 0.1, 1), 0.03, p.body.getPosition().x);
         if (eff > 12) bloodSpray(p.body.getPosition().x, p.body.getPosition().y, 0, 1, 3, 1.5, 1.2);
+        // a crushing blow splits the skin over it
+        if (eff > 17 && pt && Math.random() < 0.5) { const c = p.body.getPosition(); this.addWound(p, pt, v2(pt.x - c.x, pt.y - c.y), clamp(0.012 + (eff - 17) * 0.003, 0.015, 0.045), 0.3, 'tear'); }
       }
       const bt = p.kind === 'leg' ? 11 : p.kind === 'arm' ? 10 : 13.5;
       if (eff > bt && !p.broken && Math.random() < (eff - bt) / 5) this.breakBone(p, clamp((eff - bt) / 6, 0.2, 1));
@@ -857,7 +859,7 @@ class Dummy extends Entity {
     }
     if (this.alive) this.pain += 30;
     this.stun = Math.max(this.stun, 0.8);
-    Sound.play('bone', 0.9);
+    Sound.play('crunch', 0.9, 0.025, p.body.getPosition().x);
   }
 
   sever(p, o = {}) {
@@ -878,8 +880,10 @@ class Dummy extends Entity {
     const r = Math.min(p.d.hw || p.d.r * 0.6, 0.07);
     const w1 = this.addWound(par, a, nPar, r, bleed, 'stump');
     const w2 = this.addWound(p, a, nCh, r, bleed * 0.5, 'stump');
-    if (w1) { w1.cut = !!o.cauterize; w1.ice = !!o.ice; w1.clot = 120; }
-    if (w2) { w2.cut = !!o.cauterize; w2.ice = !!o.ice; w2.clot = 30; }
+    // the torn end is as wide as the piece that came off (a foot leaves an ankle, not a whole foot)
+    const sw = p.n.startsWith('foot') ? 0.06 : p.d.hw;
+    if (w1) { w1.cut = !!o.cauterize; w1.ice = !!o.ice; w1.clot = 120; w1.sw = sw; w1.other = p.n; w1.parentSide = true; }
+    if (w2) { w2.cut = !!o.cauterize; w2.ice = !!o.ice; w2.clot = 30; w2.sw = sw; w2.other = par.n; }
     if (!o.ice && !o.cauterize) {
       if (w1) w1.gush = w1.gushMax = p.n === 'head' ? 5 : p.kind === 'leg' || p.n === 'abdomen' ? 4.5 : 3.5;
       if (w2) w2.gush = w2.gushMax = 1.4;
@@ -899,8 +903,8 @@ class Dummy extends Entity {
     this.stun = Math.max(this.stun, 1.5);
     const nice = o.ice ? 'Shattered · ' + p.label : p.n === 'head' ? 'Decapitated' : p.n === 'abdomen' ? 'Severed at the waist' : 'Lost ' + p.label;
     this.log(nice);
-    if (!o.ice) Sound.play(o.cauterize ? 'energy_hit' : 'slice', 1);
-    Sound.play('bone', 0.6);
+    if (!o.ice) Sound.play(o.cauterize ? 'energy_hit' : 'gore', 1, 0.025, a.x);
+    if (!o.cauterize) Sound.play('crunch', 0.7, 0.025, a.x);
     if (p.n === 'head') this.die('Decapitated');
     if (p.n === 'abdomen') this.die('Cut in half');
     return true;
@@ -946,7 +950,7 @@ class Dummy extends Entity {
     const may = dm > 0 && p.d.sever && (dm >= 1 || p.n !== 'head');
     if (may && p.n !== 'abdomen' && dmg > p.d.sever * 0.9 && Math.random() < 0.65 * dm) this.sever(p);
     else if (may && dmg > p.d.sever * 1.6 && Math.random() < 0.5 * dm) this.sever(p);
-    Sound.play('bullethit', 0.7);
+    Sound.play(p.n === 'head' ? 'hit_head' : 'hit_flesh', clamp(0.55 + cal * 0.2, 0.5, 1.2), 0.02, pt.x);
   }
 
   cutHit(p, pt, dir, dmg, o = {}) {
@@ -984,7 +988,7 @@ class Dummy extends Entity {
     if (!severed) {
       if (dmg > 22 && (p.kind === 'arm' || p.kind === 'leg') && Math.random() < 0.35) this.breakBone(p, 0.8);
       this.log((o.energy ? 'Plasma burn · ' : 'Laceration · ') + p.label);
-      Sound.play(o.energy ? 'energy_hit' : 'slice', clamp(dmg / 25, 0.3, 1));
+      Sound.play(o.energy ? 'energy_hit' : 'slice', clamp(dmg / 25, 0.3, 1), 0.025, pt.x);
     }
     return severed;
   }
@@ -1014,7 +1018,7 @@ class Dummy extends Entity {
     bloodSpray(pt.x, pt.y, n.x, n.y, Math.round(clamp(dmg / 3, 3, 12)), 2.2, 0.7);
     if (p.n === 'head' && dmg > 18) this.brain -= dmg * 2;
     this.log('Stab wound · ' + p.label);
-    Sound.play('stab', 0.8);
+    Sound.play('stab', 0.8, 0.025, pt.x);
     return w;
   }
 
@@ -1029,6 +1033,11 @@ class Dummy extends Entity {
       const c = p.body.getPosition();
       const a = rand(0, TAU);
       this.addWound(p, v2(c.x + Math.cos(a) * 0.2, c.y + Math.sin(a) * 0.2), v2(Math.cos(a), Math.sin(a)), rand(0.012, 0.022), rand(0.05, 0.35), 'pepper');
+    }
+    // a close blast rips the skin open
+    if (k > 0.4 && Math.random() < k) {
+      const c = p.body.getPosition(), a = rand(0, TAU), rr = Math.min(p.d.hw, p.d.hh) * 0.6;
+      this.addWound(p, v2(c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr), v2(Math.cos(a), Math.sin(a)), clamp(0.02 + k * 0.03, 0.02, 0.055), 0.4 + k, 'tear');
     }
     if (o.fire && k > 0.3) this.addBurn(p, null, Math.min(3, k * 2.4));
     if (p.n === 'head') { this.koTimer = Math.max(this.koTimer, k * 12); }
@@ -1144,6 +1153,7 @@ class Dummy extends Entity {
     // hands & shoes
     if (p.n.startsWith('larm')) { ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-d.hw, -d.hh, d.hw * 2, 0.075); }
     if (p.n.startsWith('foot')) { ctx.fillStyle = 'rgba(20,22,26,0.55)'; ctx.fillRect(-d.hw, -d.hh, d.hw * 2, d.hh * 2 + 0.02); }
+    drawPartDetail(ctx, p, f);
     // crash-test marker on head & hips
     if (p.n === 'head') drawMarker(ctx, -f * 0.015, 0.005, 0.034);
     if (p.n === 'abdomen') drawMarker(ctx, 0, -0.04, 0.03);
@@ -1155,6 +1165,7 @@ class Dummy extends Entity {
     if (G.selected === this && !G.lifeView) { oc = '#f2c230'; lw = 0.018; }
     ctx.strokeStyle = oc; ctx.lineWidth = lw; ctx.stroke(path);
     this.drawBone(ctx, p);
+    for (const w of p.wounds) if (w.type === 'stump') drawStumpOverlay(ctx, p, w, f, col);
     if (p.n === 'head') this.drawFace(ctx, p);
     if (p.n === 'head' && p.broken) {
       ctx.strokeStyle = 'rgba(30,15,40,0.8)'; ctx.lineWidth = 0.008;
@@ -1196,66 +1207,6 @@ function drawMarker(ctx, x, y, r) {
   ctx.fillStyle = 'rgba(232,234,236,0.55)';
   ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.9, 0, Math.PI / 2); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.9, Math.PI, Math.PI * 1.5); ctx.closePath(); ctx.fill();
-}
-
-function drawWound(ctx, w) {
-  ctx.save();
-  ctx.translate(w.lx, w.ly);
-  switch (w.type) {
-    case 'entry':
-      ctx.fillStyle = 'rgba(150,30,30,0.55)';
-      ctx.beginPath(); ctx.arc(0, 0, w.r * 1.6, 0, TAU); ctx.fill();
-      ctx.fillStyle = BLOOD_DARK;
-      ctx.beginPath(); ctx.arc(0, 0, w.r, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#1f0405';
-      ctx.beginPath(); ctx.arc(0, 0, w.r * 0.5, 0, TAU); ctx.fill();
-      break;
-    case 'exit':
-      ctx.fillStyle = 'rgba(160,28,30,0.6)';
-      ctx.beginPath(); ctx.arc(0, 0, w.r * 1.5, 0, TAU); ctx.fill();
-      ctx.fillStyle = BLOOD_DARK;
-      for (let i = 0; i < 5; i++) { const a = i * 1.3 + w.r * 100; ctx.beginPath(); ctx.arc(Math.cos(a) * w.r * 0.5, Math.sin(a) * w.r * 0.5, w.r * 0.6, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = '#e8d8e8';
-      ctx.beginPath(); ctx.arc(w.r * 0.2, -w.r * 0.1, w.r * 0.18, 0, TAU); ctx.fill();
-      break;
-    case 'cut': case 'stab': {
-      ctx.rotate(w.ang);
-      const L = w.type === 'stab' ? w.r * 1.2 : w.r * 2.6;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = w.burnt ? 'rgba(255,140,60,0.5)' : 'rgba(160,28,30,0.6)';
-      ctx.lineWidth = w.r * 0.9;
-      ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L, 0); ctx.stroke();
-      ctx.strokeStyle = w.burnt ? '#1c1410' : BLOOD_DARK;
-      ctx.lineWidth = w.r * 0.45;
-      ctx.beginPath(); ctx.moveTo(-L * 0.9, 0); ctx.lineTo(L * 0.9, 0); ctx.stroke();
-      ctx.lineCap = 'butt';
-      break;
-    }
-    case 'pepper':
-      ctx.fillStyle = 'rgba(40,36,38,0.5)';
-      ctx.beginPath(); ctx.arc(0, 0, w.r * 1.3, 0, TAU); ctx.fill();
-      ctx.fillStyle = BLOOD_DARK;
-      for (let i = 0; i < 5; i++) { const a = w.lx * 900 + i * 1.9; ctx.beginPath(); ctx.arc(Math.cos(a) * w.r * 0.8, Math.sin(a) * w.r * 0.8, w.r * 0.22, 0, TAU); ctx.fill(); }
-      break;
-    case 'compound':
-      ctx.fillStyle = 'rgba(160,28,30,0.6)';
-      ctx.beginPath(); ctx.ellipse(0, 0, w.r * 1.2, w.r * 1.6, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = BLOOD_DARK;
-      ctx.beginPath(); ctx.ellipse(0, 0, w.r * 0.6, w.r, 0, 0, TAU); ctx.fill();
-      break;
-    case 'stump': {
-      const a = Math.atan2(w.ny, w.nx);
-      ctx.rotate(a);
-      ctx.fillStyle = w.ice ? '#7fb8dc' : w.cut ? '#2a1a14' : BLOOD_DARK;
-      ctx.beginPath(); ctx.ellipse(0, 0, w.r * 0.5, w.r * 1.15, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = w.ice ? '#e4f5ff' : w.cut ? '#ff8a3a' : '#a3262a';
-      ctx.beginPath(); ctx.ellipse(0.004, 0, w.r * 0.28, w.r * 0.95, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ece4dc';
-      ctx.beginPath(); ctx.arc(0.006, 0, w.r * 0.32, 0, TAU); ctx.fill();
-      break;
-    }
-  }
-  ctx.restore();
 }
 
 function healthColor(p, d) {

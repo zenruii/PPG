@@ -133,6 +133,7 @@ function ejectShell(it, g) {
   const v = it.body.getLinearVelocity();
   addP({ type: 'shell', x: e.x, y: e.y, vx: v.x + up.x * rand(1.5, 2.6), vy: v.y + up.y * rand(1.5, 2.6), life: 6, size: g.shellSize || 0.016, rot: rand(0, TAU), w: rand(-25, 25), color: g.shellCol || C.brass });
 }
+let GUN_SID = 0;
 function fireGun(it) {
   const g = it.def.gun, b = it.body;
   const m = it.wp(g.muzzle[0], g.muzzle[1]);
@@ -149,7 +150,8 @@ function fireGun(it) {
   if (g.flash !== 0) muzzleFx(it, m, fwd, g.flash || 1);
   else smoke(m.x + fwd.x * 0.04, m.y + fwd.y * 0.04, 1, 0.04, 'rgba(150,150,155,', 0.5, fwd.x * 0.5, fwd.y * 0.5);
   ejectShell(it, g);
-  Sound.play(g.sound, g.vol || 1, 0.02);
+  if (g.snd) Sound.gun(g.snd, g.vol || 1, m.x, 'gun' + (it._sid || (it._sid = ++GUN_SID)));
+  else Sound.play(g.sound, g.vol || 1, 0.02, m.x);
   it.cool = g.rate;
   it.st.shot = G.time;
 }

@@ -47,7 +47,7 @@ const Combat = (() => {
         const close = Math.abs(rv.x * n.x + rv.y * n.y);
         const mw = b.getMass(), ml = ob.getMass();
         const eff = close * Math.sqrt(mw / (mw + ml)) * ud.blunt * 0.75;
-        if (eff > 3) { oud.ent.impact(oud.part, eff, close, 0, b, ev.p); if (eff > 6) Sound.play('flesh', clamp(eff / 12, 0.2, 1)); }
+        if (eff > 3) { oud.ent.impact(oud.part, eff, close, 0, b, ev.p); if (eff > 6) Sound.play('punch', clamp(eff / 12, 0.2, 1), 0.03, ev.p.x); }
       }
     }
   }
@@ -258,7 +258,7 @@ const Combat = (() => {
       } else {
         impactFx(fmat, h.p.x, h.p.y, h.n.x, h.n.y, clamp(o.caliber || 1, 0.6, 2));
         if (fmat === 'metal' && Math.random() < 0.3) Sound.play('metal', 0.35, 0.05);
-        else Sound.play(m.sound === 'glass' ? 'glass' : 'bullethit', 0.35, 0.04);
+        else Sound.play(m.sound === 'glass' ? 'glass' : 'bullethit', 0.35, 0.04, h.p.x);
         if (ud.onShot) ud.onShot(b, h.p, dmg, o);
         if (o.burn && Math.random() < o.burn) ignite(b, 6);
         if (!ud.noStain && fmat !== 'glass') addHole(b, h.p, o.caliber || 1);
@@ -362,7 +362,7 @@ const Combat = (() => {
   function explode(x, y, o = {}) {
     const R = o.r || 4, power = o.power || 80, dmg = o.dmg || 80;
     G.shake = Math.max(G.shake, Math.min(1.4, R * 0.2));
-    Sound.play(R > 3.2 ? 'explosion' : 'small_explosion', Math.min(1.4, R / 4), 0.01);
+    Sound.play(R > 3.2 ? 'explosion' : 'small_explosion', Math.min(1.4, R / 4), 0.01, x);
     addP({ type: 'flash', x, y, life: 0.14, size: R * 1.1 });
     addP({ type: 'ring', x, y, life: 0.35, size: R * 1.25 });
     G.lights.push({ x, y, r: R * 3, col: '255,180,90', a: 1, life: 0.35, max: 0.35 });

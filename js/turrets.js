@@ -163,7 +163,7 @@ class Sentry extends Entity {
     G.lights.push({ x: m.x, y: m.y, r: 1.5, col: '255,200,120', a: 0.5, life: 0.05, max: 0.05 });
     const e = this.hp(-0.05, 0.08);
     addP({ type: 'shell', x: e.x, y: e.y, vx: rand(-1, 1) - f.x, vy: rand(1.5, 2.5), life: 4, size: 0.014, rot: 0, w: 25, color: C.brass });
-    Sound.play(K.sound, K.vol, 0.02);
+    Sound.gun(K.snd || (K.snd = Sound.prof(K.spin ? { E: 1700, v: 900, len: 0.64, auto: true } : { E: 900, v: 420, len: 0.37 })), K.vol, m.x, 'sentry' + (this._sid || (this._sid = Math.random())));
     this.cool = K.rate;
     this.flashT = G.time;
   }
