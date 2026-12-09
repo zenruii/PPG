@@ -7,7 +7,7 @@
 const PART_DEFS = [
   { n: 'chest',   hw: 0.17,  hh: 0.17,  cx: 0, cy: 1.37,  layer: 2, hp: 100, label: 'chest', density: 115 },
   { n: 'abdomen', hw: 0.15,  hh: 0.135, cx: 0, cy: 1.07,  parent: 'chest', jy: 1.205, lim: [-0.3, 0.7], tq: 550, layer: 2, hp: 100, sever: 75, label: 'abdomen' },
-  { n: 'head',    hw: 0.1,   hh: 0.12,  cx: 0, cy: 1.665, parent: 'chest', jy: 1.545, lim: [-0.7, 0.5], tq: 90, layer: 1.5, hp: 70, sever: 30, label: 'head', density: 105 },
+  { n: 'head',    hw: 0.1,   hh: 0.12,  cx: 0, cy: 1.665, parent: 'chest', jy: 1.545, lim: [-0.7, 0.5], tq: 90, layer: 3, hp: 70, sever: 30, label: 'head', density: 105 },
   { n: 'uarmB',   hw: 0.055, hh: 0.165, cx: 0, cy: 1.335, parent: 'chest', jy: 1.49, lim: [-1.3, 3.0], tq: 80, layer: 0, hp: 55, sever: 26, label: 'left upper arm' },
   { n: 'larmB',   hw: 0.05,  hh: 0.175, cx: 0, cy: 1.0,   parent: 'uarmB', jy: 1.175, lim: [0, 2.6], tq: 50, layer: 0, hp: 45, sever: 20, label: 'left forearm' },
   { n: 'thighB',  hw: 0.075, hh: 0.235, cx: 0, cy: 0.70,  parent: 'abdomen', jy: 0.935, lim: [-0.5, 2.1], tq: 700, layer: 1, hp: 80, sever: 38, label: 'left thigh' },
@@ -1131,10 +1131,49 @@ class Dummy extends Entity {
     let oc = SKIN.outline, lw = 0.014;
     if (G.lifeView) { oc = healthColor(p, this); lw = 0.022; }
     if (G.selected === this && !G.lifeView) { oc = '#f2c230'; lw = 0.018; }
-    // a torn-off limb ends where it tore
-    const torn = clipTornEnds(ctx, p);
-    // the outline is stroked first and the body filled over it, so overlapping shapes (hand and thumb,
-    // shin and kneecap) read as one outline
+    const G2 = holedGrid(p, f);
+    if (G2) {
+      // Destroyed cells are cut out of everything drawn for the part, outline and face included.
+      // The part is painted into its own image and the holes erased there: clipping the live
+      // canvas to hundreds of cell rects every frame is far slower.
+      const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
+      const dc = this.damageImage(p), key = S + '|' + f + '|' + col + '|' + oc + '|' + lw + '|' + G2.ver;
+      let cp = p.holedImg;
+      if (!cp || cp.key !== key || cp.dc !== dc) {
+        const [W, H] = partExt(d), w = Math.ceil(W * 2 * S), h = Math.ceil(H * 2 * S);
+        const cv = (cp && cp.cv) || document.createElement('canvas');
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        const g = cv.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+        g.setTransform(S, 0, 0, S, W * S, H * S);
+        this.paintPart(g, p, path, col, oc, lw, f, dc);
+        g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(G2.goneP); g.globalCompositeOperation = 'source-over';
+        cp = p.holedImg = { cv, key, dc, W, H };
+      }
+      ctx.drawImage(cp.cv, -cp.W, -cp.H, cp.W * 2, cp.H * 2);
+      const live = this.hasLive(p);
+      if (live || p.n === 'head') {
+        ctx.save(); ctx.clip(G2.hole, 'evenodd');
+        if (live) { ctx.save(); ctx.clip(path); this.drawLive(ctx, p); ctx.restore(); }
+        if (p.n === 'head') this.drawFace(ctx, p);
+        ctx.restore();
+      }
+    } else {
+      this.paintPart(ctx, p, path, col, oc, lw, f, null, true);
+      if (p.n === 'head') this.drawFace(ctx, p);
+    }
+    this.drawBone(ctx, p);
+    if (p.n === 'head' && p.broken) {
+      ctx.strokeStyle = 'rgba(30,15,40,0.8)'; ctx.lineWidth = 0.008;
+      ctx.beginPath(); ctx.moveTo(-f * 0.02, 0.11); ctx.lineTo(-f * 0.04, 0.06); ctx.lineTo(-f * 0.01, 0.03); ctx.lineTo(-f * 0.05, -0.01); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* the part itself: outline, vinyl, detail, markers and damage */
+  paintPart(ctx, p, path, col, oc, lw, f, dc, live) {
+    // the outline is stroked first and the body filled over it, so the mitten and its arm, or a
+    // ball joint over its neighbour, read as one smooth outline
     ctx.lineJoin = 'round';
     ctx.strokeStyle = oc; ctx.lineWidth = lw * 2; ctx.stroke(path);
     ctx.lineJoin = 'miter';
@@ -1144,18 +1183,10 @@ class Dummy extends Entity {
     ctx.clip(path);
     drawPartDetail(ctx, p, f);
     // crash-test marker on head & hips
-    if (p.n === 'head') drawMarker(ctx, -f * 0.015, 0.005, 0.034);
-    if (p.n === 'abdomen') drawMarker(ctx, -f * 0.07, -0.088, 0.026);
-    this.drawDamage(ctx, p);
-    ctx.restore();
-    if (torn) ctx.restore();
-    this.drawBone(ctx, p);
-    for (const w of p.wounds) if (w.type === 'stump') drawStumpOverlay(ctx, p, w, f, col);
-    if (p.n === 'head') this.drawFace(ctx, p);
-    if (p.n === 'head' && p.broken) {
-      ctx.strokeStyle = 'rgba(30,15,40,0.8)'; ctx.lineWidth = 0.008;
-      ctx.beginPath(); ctx.moveTo(-f * 0.02, 0.11); ctx.lineTo(-f * 0.04, 0.06); ctx.lineTo(-f * 0.01, 0.03); ctx.lineTo(-f * 0.05, -0.01); ctx.stroke();
-    }
+    if (p.n === 'head') drawMarker(ctx, -f * 0.03, 0.0, 0.036);
+    if (p.n === 'abdomen') drawMarker(ctx, -f * 0.065, 0.02, 0.028);
+    if (dc) ctx.drawImage(dc.cv, -dc.hw, -dc.hh, dc.hw * 2, dc.hh * 2);
+    else if (live) this.drawDamage(ctx, p);
     ctx.restore();
   }
 

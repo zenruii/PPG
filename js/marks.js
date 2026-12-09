@@ -261,9 +261,15 @@ Object.assign(Dummy.prototype, {
   /* Everything painted on a part's skin (bruises, burns, blood, stains, wounds) is rendered into one
      small offscreen image per part and reused until it changes. A crowd of wounded dummies then costs
      one drawImage per part instead of hundreds of clipped fills per frame. */
-  drawDamage(ctx, p) {
+  drawDamage(ctx, p, live = true) {
+    const c = this.damageImage(p);
+    if (c) ctx.drawImage(c.cv, -c.hw, -c.hh, c.hw * 2, c.hh * 2);
+    if (live) this.drawLive(ctx, p);
+  },
+  /* the part's cached damage image, redrawn when it changes (or null when there is nothing on it) */
+  damageImage(p) {
     const b = p.body, st = b.getUserData().stains, d = p.d;
-    const has = p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
+    const has = p.grid || p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
       (p.burns && p.burns.length) || (p.soot && p.soot.length) || (p.n === 'head' && p.broken);
     if (has) {
       const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
@@ -279,9 +285,10 @@ Object.assign(Dummy.prototype, {
         if (w.trails) for (const tr of w.trails) { mix(tr.len * 160); mix(G.time - tr.t > 20 ? 2 : 1); }
       }
       if (st) for (const q of st) mix(q.r * 300);
-      const hw = (d.hw || d.r) + 0.05, hh = (d.hh || d.r) + 0.05;
+      if (p.grid) mix(p.grid.ver * 13);
+      const [hw, hh] = d.r ? [d.r + 0.012, d.r + 0.022] : partExt(d);   // covers the shape past the box
       // new marks redraw at once; marks that only grow (soaking, running trails) at most 5 times a second
-      const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0);
+      const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0) + (p.grid ? p.grid.ver * 100000 : 0);
       let c = p.dmgCache;
       if (!c || (c.h !== h && (c.n !== n || c.S !== S || G.time - c.t > 0.2))) {
         const w = Math.ceil(hw * 2 * S), hgt = Math.ceil(hh * 2 * S);
@@ -290,18 +297,23 @@ Object.assign(Dummy.prototype, {
         const g = cv.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hgt);
         g.setTransform(S, 0, 0, S, hw * S, hh * S);
+        drawFleshGrid(g, p, this.f);   // the exposed flesh and bone, under the blood
         this.drawMarks(g, p);
         drawStains(g, b);
-        for (const wd of p.wounds) if (!wd.internal) drawWound(g, wd, p, this.f);
-        c = p.dmgCache = { cv, h, n, S, t: G.time };
+        c = p.dmgCache = { cv, h, n, S, t: G.time, hw, hh };
         G.dmgRedraws = (G.dmgRedraws || 0) + 1;
       }
-      ctx.drawImage(c.cv, -hw, -hh, hw * 2, hh * 2);
+      return c;
     }
-    // live layers: glowing cracks while alight, frost
+    return null;
+  },
+  /* live layers, changing every frame: glowing cracks while alight, frost */
+  hasLive(p) { return (p.burning > 0 && p.burns && p.burns.length) || this.frozen > 0 || this.frost > 0.05; },
+  drawLive(ctx, p) {
+    const d = p.d;
     if (p.burning > 0 && p.burns && p.burns.length) this.drawBurnGlow(ctx, p);
     if (this.frozen > 0 || this.frost > 0.05) {
-      const k = this.frozen > 0 ? 1 : this.frost, hw = d.hw || d.r, hh = d.hh || d.r;
+      const k = this.frozen > 0 ? 1 : this.frost, [hw, hh] = d.r ? [d.r, d.r] : partExt(d);
       ctx.fillStyle = `rgba(225,242,255,${0.25 * k})`; ctx.fillRect(-hw - 0.01, -hh - 0.01, hw * 2 + 0.02, hh * 2 + 0.02);
       ctx.fillStyle = `rgba(255,255,255,${0.8 * k})`;
       for (let i = 0; i < 6; i++) ctx.fillRect((hash(p.n.length, i) - 0.5) * hw * 1.8, (hash(p.n.length, i + 6) - 0.5) * hh * 1.8, 0.012, 0.012);
