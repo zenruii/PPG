@@ -555,10 +555,10 @@ traced({
 /* ============================================================ SHOTGUNS */
 traced({
   id: 'spas', name: 'SPAS-12', cat: 'shotguns', cal: '12ap', cycle: 0.28, action: 'semi-auto', mass: 4.4,
-  blurb: 'Dual-mode combat shotgun, run semi-auto here and loaded with armour-piercing slugs: one hardened-steel penetrator instead of a spread of pellets, punching through soft armour, helmets and level III plates.',
+  blurb: 'Dual-mode combat shotgun, run semi-auto here and loaded with armour-piercing buckshot: a spread of dense tungsten-alloy pellets that punch through soft armour and helmets.',
   T: [0.09, 0.13],
   fix: [bx(0.09, 0.13, 0.42, 0.215), bx(0.41, 0.115, 0.97, 0.21), { poly: [[0.03, 0.2], [0.1, 0.14], [0.075, 0.0], [0.0, 0.0]], mat: 'plastic' }, { poly: [[-0.31, 0.03], [0.05, 0.17], [0.05, 0.21], [-0.31, 0.17]] }],
-  gun: { muzzle: [0.97, 0.194], eject: [0.26, 0.19], sound: 'shotgun', shellCol: '#2c3a30', shellSize: 0.022, label: 'AP slug wound' },
+  gun: { muzzle: [0.97, 0.194], eject: [0.26, 0.19], sound: 'shotgun', shellCol: '#2c3a30', shellSize: 0.022, label: 'AP buckshot wound' },
   draw(ctx, it) {
     const k = slideKick(it, 0.025);
     const P = '#2e3135', Bk = '#1c1d20';
