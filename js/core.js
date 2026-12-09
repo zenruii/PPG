@@ -416,7 +416,7 @@ function addStain(body, wx, wy, r, color) {
   const lp = body.getLocalPoint(v2(wx, wy));
   const st = ud.stains;
   const isG = !!ud.isGround;
-  const maxR = isG ? 0.7 : 0.1;
+  const maxR = isG ? 0.7 : 0.065;
   for (let i = st.length - 1; i >= Math.max(0, st.length - 40); i--) {
     const s = st[i];
     if (s.hole) continue;

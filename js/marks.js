@@ -279,7 +279,7 @@ Object.assign(Dummy.prototype, {
         if (w.trails) for (const tr of w.trails) { mix(tr.len * 160); mix(G.time - tr.t > 20 ? 2 : 1); }
       }
       if (st) for (const q of st) mix(q.r * 300);
-      const hw = (d.hw || d.r) + 0.012, hh = (d.hh || d.r) + 0.022;
+      const hw = (d.hw || d.r) + 0.05, hh = (d.hh || d.r) + 0.05;
       // new marks redraw at once; marks that only grow (soaking, running trails) at most 5 times a second
       const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0);
       let c = p.dmgCache;

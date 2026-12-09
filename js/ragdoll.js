@@ -7,7 +7,7 @@
 const PART_DEFS = [
   { n: 'chest',   hw: 0.17,  hh: 0.17,  cx: 0, cy: 1.37,  layer: 2, hp: 100, label: 'chest', density: 115 },
   { n: 'abdomen', hw: 0.15,  hh: 0.135, cx: 0, cy: 1.07,  parent: 'chest', jy: 1.205, lim: [-0.3, 0.7], tq: 550, layer: 2, hp: 100, sever: 75, label: 'abdomen' },
-  { n: 'head',    hw: 0.1,   hh: 0.12,  cx: 0, cy: 1.665, parent: 'chest', jy: 1.545, lim: [-0.7, 0.5], tq: 90, layer: 3, hp: 70, sever: 30, label: 'head', density: 105 },
+  { n: 'head',    hw: 0.1,   hh: 0.12,  cx: 0, cy: 1.665, parent: 'chest', jy: 1.545, lim: [-0.7, 0.5], tq: 90, layer: 1.5, hp: 70, sever: 30, label: 'head', density: 105 },
   { n: 'uarmB',   hw: 0.055, hh: 0.165, cx: 0, cy: 1.335, parent: 'chest', jy: 1.49, lim: [-1.3, 3.0], tq: 80, layer: 0, hp: 55, sever: 26, label: 'left upper arm' },
   { n: 'larmB',   hw: 0.05,  hh: 0.175, cx: 0, cy: 1.0,   parent: 'uarmB', jy: 1.175, lim: [0, 2.6], tq: 50, layer: 0, hp: 45, sever: 20, label: 'left forearm' },
   { n: 'thighB',  hw: 0.075, hh: 0.235, cx: 0, cy: 0.70,  parent: 'abdomen', jy: 0.935, lim: [-0.5, 2.1], tq: 700, layer: 1, hp: 80, sever: 38, label: 'left thigh' },
@@ -1126,44 +1126,29 @@ class Dummy extends Entity {
     ctx.save();
     ctx.translate(pos.x, pos.y);
     ctx.rotate(a);
-    if (!p.path) {
-      p.path = new Path2D();
-      if (d.r) p.path.arc(0, 0, d.r, 0, TAU);
-      else if (p.n.startsWith('foot')) roundRectPath(p.path, -d.hw, -d.hh, d.hw * 2, d.hh * 2 + 0.01, f > 0 ? [0.008, 0.02, 0.006, 0.006] : [0.02, 0.008, 0.006, 0.006]);
-      else roundRectPath(p.path, -d.hw, -d.hh, d.hw * 2, d.hh * 2, 0.012);
-    }
-    const path = p.path;
+    const path = p.path = partPath(p, f);
     const col = this.partColor(p);
+    let oc = SKIN.outline, lw = 0.014;
+    if (G.lifeView) { oc = healthColor(p, this); lw = 0.022; }
+    if (G.selected === this && !G.lifeView) { oc = '#f2c230'; lw = 0.018; }
+    // a torn-off limb ends where it tore
+    const torn = clipTornEnds(ctx, p);
+    // the outline is stroked first and the body filled over it, so overlapping shapes (hand and thumb,
+    // shin and kneecap) read as one outline
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = oc; ctx.lineWidth = lw * 2; ctx.stroke(path);
+    ctx.lineJoin = 'miter';
     ctx.fillStyle = col;
     ctx.fill(path);
     ctx.save();
     ctx.clip(path);
-    // soft side shading gives some volume
-    if (!d.r) {
-      ctx.fillStyle = 'rgba(0,0,0,0.13)';
-      ctx.fillRect(-f * d.hw, -d.hh, f * d.hw * 0.55, d.hh * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillRect(f * d.hw * 0.25, -d.hh, f * d.hw * 0.45, d.hh * 2);
-    } else {
-      ctx.fillStyle = 'rgba(0,0,0,0.12)';
-      ctx.beginPath(); ctx.arc(-f * d.r * 0.35, -d.r * 0.2, d.r, 0, TAU); ctx.fill();
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(f * d.r * 0.12, d.r * 0.1, d.r * 0.85, 0, TAU); ctx.fill();
-    }
-    // hands & shoes
-    if (p.n.startsWith('larm')) { ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-d.hw, -d.hh, d.hw * 2, 0.075); }
-    if (p.n.startsWith('foot')) { ctx.fillStyle = 'rgba(20,22,26,0.55)'; ctx.fillRect(-d.hw, -d.hh, d.hw * 2, d.hh * 2 + 0.02); }
     drawPartDetail(ctx, p, f);
     // crash-test marker on head & hips
     if (p.n === 'head') drawMarker(ctx, -f * 0.015, 0.005, 0.034);
-    if (p.n === 'abdomen') drawMarker(ctx, 0, -0.04, 0.03);
+    if (p.n === 'abdomen') drawMarker(ctx, -f * 0.07, -0.088, 0.026);
     this.drawDamage(ctx, p);
     ctx.restore();
-    // outline
-    let oc = SKIN.outline, lw = 0.014;
-    if (G.lifeView) { oc = healthColor(p, this); lw = 0.022; }
-    if (G.selected === this && !G.lifeView) { oc = '#f2c230'; lw = 0.018; }
-    ctx.strokeStyle = oc; ctx.lineWidth = lw; ctx.stroke(path);
+    if (torn) ctx.restore();
     this.drawBone(ctx, p);
     for (const w of p.wounds) if (w.type === 'stump') drawStumpOverlay(ctx, p, w, f, col);
     if (p.n === 'head') this.drawFace(ctx, p);

@@ -73,7 +73,7 @@ Object.assign(Dummy.prototype, {
       b.setTransform(v2(2 * cx - q.x, q.y), -b.getAngle());
       b.setLinearVelocity(v2(-v.x, v.y)); b.setAngularVelocity(-b.getAngularVelocity());
       // everything painted on the part flips with it
-      for (const w of p.wounds) { w.lx = -w.lx; w.nx = -w.nx; w.ang = -w.ang; if (w.trails) for (const t of w.trails) t.ang = Math.PI - t.ang; }
+      for (const w of p.wounds) { w.lx = -w.lx; w.nx = -w.nx; w.ang = -w.ang; w._pts = null; w._rim = null; if (w.trails) for (const t of w.trails) t.ang = Math.PI - t.ang; }
       for (const k of ['bruises', 'burns', 'soot']) if (p[k]) for (const m of p[k]) { m.lx = -m.lx; if (m.ang != null) m.ang = -m.ang; }
       if (p.fracture) p.fracture.side = -p.fracture.side;
       if (p.armor && p.armor.marks) for (const m of p.armor.marks) m.x = -m.x;

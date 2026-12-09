@@ -101,9 +101,28 @@ function drawStains(ctx, b) {
   if (!st || !st.length) return;
   for (const s of st) {
     if (s.hole) { ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill(); continue; }
-    ctx.fillStyle = s.c;
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r, s.r * 0.8, s.a, 0, TAU); ctx.fill();
+    if (s.tr != null) {
+      ctx.fillStyle = s.c; ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r, s.r * 0.8, s.a, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    // a splatter: an uneven blot, a darker wet middle and a few flung droplets
+    const r = s.r, sd = s.a * 1000;
+    const h = (i) => { const v = Math.sin(sd + i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    ctx.fillStyle = s.c; ctx.globalAlpha = 0.8;
+    const q = [];
+    for (let i = 0; i < 11; i++) { const a = s.a + (i / 11) * TAU, k = r * (0.62 + h(i) * 0.45); q.push(s.x + Math.cos(a) * k, s.y + Math.sin(a) * k * 0.85); }
+    ctx.beginPath();
+    ctx.moveTo((q[20] + q[0]) / 2, (q[21] + q[1]) / 2);
+    for (let i = 0; i < 22; i += 2) { const j = (i + 2) % 22; ctx.quadraticCurveTo(q[i], q[i + 1], (q[i] + q[j]) / 2, (q[i + 1] + q[j + 1]) / 2); }
+    ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      const a = s.a + h(i + 20) * TAU, d = r * (1.05 + h(i + 30) * 0.6), dr = r * (0.08 + h(i + 40) * 0.14);
+      ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, dr, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 0.35; ctx.fillStyle = '#3a0408';
+    ctx.beginPath(); ctx.ellipse(s.x, s.y, r * 0.45, r * 0.38, s.a, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
   }
 }

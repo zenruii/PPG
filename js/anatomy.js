@@ -59,7 +59,7 @@ function drawBones(g, p, f) {
     g.beginPath(); roundRectPath(g, -hw + 0.012, -hh + 0.004, hw * 2 - 0.03, 0.058, 0.02); g.fill(); g.stroke();  // pelvis
     g.fillStyle = 'rgba(90,40,40,0.5)'; g.beginPath(); g.ellipse(f * 0.04, -hh + 0.033, 0.022, 0.012, 0, 0, TAU); g.fill();
   } else if (n === 'head') {
-    g.beginPath(); roundRectPath(g, -hw + 0.006, -hh + 0.006, hw * 2 - 0.012, hh * 2 - 0.012, 0.02); g.fill(); g.stroke();
+    g.save(); g.scale(0.93, 0.93); g.fill(partPath(p, f)); g.restore();
   }
 }
 /* where the main bone runs, for the bone sticking out of a torn end (part x) */
@@ -130,6 +130,18 @@ function openWound(g, p, w, f, o = {}) {
   const burnt = w.burnt;
   // bruising and wet blood around it
   if (!o.noHalo) blob(g, x, y, R * 1.25, R * 1.25, burnt ? '40,24,18' : '112,14,22', 0.4);
+  // the vinyl splits a little way out from a blown-open or ripped wound
+  if (!head && !burnt && (w.type === 'exit' || w.type === 'tear') && w.r > 0.014) {
+    const rnd = srng(wSeed(w) + 0.33);
+    g.strokeStyle = 'rgba(40,10,14,0.55)'; g.lineWidth = 0.0022; g.lineCap = 'round'; g.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = rnd() * TAU, l = w.r * rand2(rnd, 1.45, 2.1), bend = (rnd() - 0.5) * 0.5;
+      g.moveTo(x + Math.cos(a) * w.r, y + Math.sin(a) * w.r);
+      g.lineTo(x + Math.cos(a + bend) * (w.r + l) * 0.6, y + Math.sin(a + bend) * (w.r + l) * 0.6);
+      g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    }
+    g.stroke();
+  }
   // torn vinyl edge, a dark lip, then the padding
   g.fillStyle = burnt ? 'rgba(40,28,22,0.9)' : ANAT.edge; shapePath(g, pts, x, y, 1.15); g.fill();
   g.fillStyle = burnt ? ANAT.char : ANAT.lip; shapePath(g, pts, x, y, 1.07); g.fill();
@@ -272,16 +284,17 @@ function drawStumpOverlay(ctx, p, w, f, skin) {
     poly(pts, ANAT.ice, 'rgba(255,255,255,0.8)', 0.003);
     return;
   }
-  // a ragged rim over the straight outline
-  const rim = [P(-sw - 0.004, -0.007)];
-  for (let a = -sw - 0.004; a <= sw + 0.004; a += 0.008) rim.push(P(a, w.cut ? 0.001 : rnd() * 0.009 - 0.001));
-  rim.push(P(sw + 0.004, -0.007));
+  // a ragged rim across the end, as wide as the limb is there
+  const { lo, hi } = rimExtent(p, w, F, f);
+  const rim = [P(lo - 0.004, -0.008)];
+  for (let a = lo - 0.004; a <= hi + 0.004; a += 0.008) rim.push(P(a, w.cut ? 0.001 : rnd() * 0.009 - 0.001));
+  rim.push(P(hi + 0.004, -0.008));
   poly(rim, w.cut ? ANAT.char : ANAT.flesh, w.cut ? ANAT.ember : ANAT.fleshD, 0.0025);
   if (!w.cut) {
     // flaps: a couple of skin, a few of flesh
     const nf = 3 + Math.floor(rnd() * 3);
     for (let i = 0; i < nf; i++) {
-      const a = (rnd() * 2 - 1) * sw * 0.9, wd = rand2(rnd, 0.006, 0.013), l = rand2(rnd, 0.01, 0.028), lean = (rnd() - 0.5) * 0.014;
+      const a = lo + (hi - lo) * (0.08 + rnd() * 0.84), wd = rand2(rnd, 0.006, 0.013), l = rand2(rnd, 0.01, 0.028), lean = (rnd() - 0.5) * 0.014;
       const isSkin = i < 2 && rnd() < 0.7;
       poly([P(a - wd, -0.004), P(a + lean - wd * 0.2, l), P(a + lean + wd * 0.3, l * 0.85), P(a + wd, -0.004)], isSkin ? skin : (i % 2 ? ANAT.fleshL : ANAT.flesh), isSkin ? 'rgba(20,20,24,0.8)' : ANAT.fleshD, 0.0022);
     }
@@ -322,70 +335,224 @@ function drawWound(g, w, p, f) {
   }
 }
 
+/* ---------------------------------------------------------- the body's shape */
+/* Each part is drawn as a shaped silhouette rather than its physics box: rounded joint
+   caps centred on the hinges so limbs bend smoothly, muscles that swell and taper, a
+   proper head with a face, neck and jaw, a chest and pelvis in profile, hands with a
+   thumb and curled fingers, and shoes. Shapes are written facing +x and mirrored by f,
+   then cached per part and side. */
+const PartPaths = {};
+function shapeKit(P, f) {
+  const X = (x) => x * f;
+  const k = {
+    m: (x, y) => P.moveTo(X(x), y),
+    l: (x, y) => P.lineTo(X(x), y),
+    q: (cx, cy, x, y) => P.quadraticCurveTo(X(cx), cy, X(x), y),
+    c: (c1x, c1y, c2x, c2y, x, y) => P.bezierCurveTo(X(c1x), c1y, X(c2x), c2y, X(x), y),
+    arc: (cx, cy, r, a0, a1, ccw) => f > 0 ? P.arc(cx, cy, r, a0, a1, ccw) : P.arc(-cx, cy, r, Math.PI - a0, Math.PI - a1, !ccw),
+    z: () => P.closePath(),
+    circle: (x, y, r) => { P.moveTo(X(x) + r, y); P.arc(X(x), y, r, 0, TAU, f < 0); P.closePath(); },   // same winding as the rest, so it joins rather than cuts a hole
+    // a limb: a rounded cap at each hinge, sides bulging front (bf) and back (bb) at height by along the limb
+    limb: (x0, y0, r0, x1, y1, r1, bf = 0, bb = 0, by = 0.5) => {
+      const yc = y0 + (y1 - y0) * by;
+      k.m(x0 + r0, y0); k.arc(x0, y0, r0, 0, Math.PI, false);
+      k.q(Math.min(x0 - r0, x1 - r1) - bb * 2, yc, x1 - r1, y1);
+      k.arc(x1, y1, r1, Math.PI, TAU, false);
+      k.q(Math.max(x0 + r0, x1 + r1) + bf * 2, yc, x0 + r0, y0);
+      k.z();
+    },
+  };
+  return k;
+}
+function buildPartPath(n, d, f) {
+  const P = new Path2D(), k = shapeKit(P, f);
+  if (n === 'head') {
+    k.m(-0.042, -0.162);                                   // back of the neck
+    k.q(-0.046, -0.11, -0.058, -0.088);
+    k.c(-0.1, -0.06, -0.106, 0.02, -0.096, 0.06);            // back of the skull
+    k.c(-0.08, 0.118, -0.02, 0.124, 0.03, 0.118);            // crown
+    k.c(0.07, 0.112, 0.092, 0.09, 0.094, 0.052);             // forehead
+    k.q(0.099, 0.042, 0.092, 0.032);                         // brow
+    k.q(0.088, 0.016, 0.094, 0.006);                         // eye socket
+    k.q(0.114, -0.016, 0.1, -0.024);                         // nose
+    k.q(0.093, -0.028, 0.094, -0.036);
+    k.q(0.099, -0.05, 0.093, -0.06);                         // lips
+    k.q(0.089, -0.066, 0.094, -0.074);
+    k.c(0.1, -0.096, 0.092, -0.108, 0.07, -0.11);            // chin
+    k.q(0.04, -0.112, 0.032, -0.118);                        // under the jaw
+    k.q(0.03, -0.14, 0.036, -0.162);                         // throat
+    k.z();
+  } else if (n === 'chest') {
+    k.m(-0.15, -0.172);
+    k.c(-0.168, -0.08, -0.176, 0.0, -0.168, 0.06);           // back, over the shoulder blade
+    k.c(-0.162, 0.13, -0.13, 0.16, -0.07, 0.176);            // up to the trapezius
+    k.q(-0.02, 0.186, 0.03, 0.178);                          // base of the neck
+    k.c(0.08, 0.17, 0.11, 0.15, 0.135, 0.12);                // collarbone
+    k.c(0.172, 0.08, 0.178, 0.02, 0.164, -0.03);             // chest
+    k.q(0.152, -0.07, 0.136, -0.09);                         // under the chest
+    k.q(0.128, -0.13, 0.134, -0.172);                        // ribs to the waist
+    k.z();
+  } else if (n === 'abdomen') {
+    k.m(-0.148, 0.14);
+    k.q(-0.128, 0.07, -0.13, 0.02);                          // the small of the back
+    k.c(-0.134, -0.03, -0.17, -0.06, -0.158, -0.11);         // seat
+    k.q(-0.146, -0.142, -0.1, -0.142);
+    k.l(0.07, -0.142);                                        // crotch
+    k.c(0.12, -0.14, 0.142, -0.1, 0.146, -0.06);             // hip
+    k.c(0.154, 0.0, 0.146, 0.08, 0.134, 0.14);               // belly
+    k.z();
+  } else if (n.startsWith('uarm')) {
+    k.limb(0, 0.145, 0.06, 0, -0.162, 0.041, 0.012, 0.01, 0.3);
+  } else if (n.startsWith('larm')) {
+    k.limb(0, 0.172, 0.045, 0, -0.084, 0.029, 0.004, 0.016, 0.28);
+    // hand: palm, fingers curled toward the front, thumb
+    k.m(-0.03, -0.08);
+    k.q(-0.04, -0.12, -0.036, -0.152);
+    k.c(-0.034, -0.18, -0.004, -0.188, 0.022, -0.18);
+    k.q(0.042, -0.172, 0.04, -0.152);
+    k.q(0.034, -0.142, 0.026, -0.146);
+    k.q(0.036, -0.11, 0.028, -0.08);
+    k.z();
+    k.limb(0.022, -0.096, 0.014, 0.046, -0.132, 0.01, 0.002, 0.002);
+  } else if (n.startsWith('thigh')) {
+    k.limb(0, 0.19, 0.078, 0, -0.206, 0.053, 0.024, 0.012, 0.35);
+  } else if (n.startsWith('shin')) {
+    k.limb(0, 0.198, 0.056, 0.004, -0.198, 0.031, 0.004, 0.03, 0.26);
+    k.circle(0.038, 0.19, 0.027);                            // kneecap
+  } else if (n.startsWith('foot')) {
+    k.m(-0.115, -0.042);
+    k.l(0.1, -0.042);
+    k.q(0.136, -0.042, 0.134, -0.014);                       // toe
+    k.q(0.13, 0.012, 0.096, 0.014);
+    k.q(0.04, 0.018, 0.004, 0.034);                          // instep
+    k.q(-0.012, 0.05, -0.022, 0.066);
+    k.l(-0.094, 0.066);                                       // collar
+    k.c(-0.11, 0.05, -0.134, 0.02, -0.132, -0.01);           // heel
+    k.q(-0.132, -0.042, -0.115, -0.042);
+    k.z();
+  } else {
+    roundRectPath(P, -d.hw, -d.hh, d.hw * 2, d.hh * 2, 0.012);
+  }
+  return P;
+}
+function partPath(p, f) {
+  const key = p.n + '|' + f;
+  return PartPaths[key] || (PartPaths[key] = buildPartPath(p.n, p.d, f));
+}
+/* the outline's extent along a torn end, so the rim and flaps fit the limb there */
+const HitCtx = (() => { try { return document.createElement('canvas').getContext('2d'); } catch (e) { return null; } })();
+function rimExtent(p, w, F, f) {
+  if (w._rim && w._rim.f === f) return w._rim;
+  const path = partPath(p, f), { E, o, u, sw } = F;
+  const inside = (a) => HitCtx ? HitCtx.isPointInPath(path, E[0] + u[0] * a - o[0] * 0.008, E[1] + u[1] * a - o[1] * 0.008) : Math.abs(a) < sw;
+  let lo = 0, hi = 0;
+  while (lo > -sw && inside(lo - 0.004)) lo -= 0.004;
+  while (hi < sw && inside(hi + 0.004)) hi += 0.004;
+  if (hi - lo < 0.02) { lo = -sw; hi = sw; }
+  return (w._rim = { f, lo, hi });
+}
+
 /* ---------------------------------------------------------- model detail */
 const DetailSprites = {};
-function seam(g, x0, y0, x1, y1) {
-  g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 0.0035; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,0.09)'; g.lineWidth = 0.0025; g.beginPath(); g.moveTo(x0, y0 - 0.003); g.lineTo(x1, y1 - 0.003); g.stroke();
+function seamPath(g, pts, dark = 0.24) {
+  const run = () => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 4) { if (pts.length - i >= 4) g.quadraticCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]); else g.lineTo(pts[i], pts[i + 1]); } };
+  g.lineCap = 'round';
+  g.strokeStyle = `rgba(0,0,0,${dark})`; g.lineWidth = 0.0034; run(); g.stroke();
+  g.save(); g.translate(0, -0.0028);
+  g.strokeStyle = 'rgba(255,255,255,0.1)'; g.lineWidth = 0.0022; run(); g.stroke();
+  g.restore();
 }
-function screw(g, x, y, r) {
+function dScrew(g, x, y, r) {
   g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
   g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.arc(x, y, r * 0.62, 0, TAU); g.fill();
   g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = r * 0.3; g.beginPath(); g.moveTo(x - r * 0.45, y + r * 0.2); g.lineTo(x + r * 0.45, y - r * 0.2); g.stroke();
 }
 function hinge(g, x, y, r) {
-  g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-  g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.003; g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,0.13)'; g.lineWidth = 0.0025; g.beginPath(); g.arc(x, y, r * 0.78, 2.2, 3.9); g.stroke();
-  screw(g, x, y, r * 0.38);
+  const gr = g.createRadialGradient(x - r * 0.3, y + r * 0.3, 0, x, y, r);
+  gr.addColorStop(0, 'rgba(255,255,255,0.14)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.06)'); gr.addColorStop(1, 'rgba(0,0,0,0.2)');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,0.32)'; g.lineWidth = 0.003; g.stroke();
+  dScrew(g, x, y, r * 0.36);
 }
-function drawDetail(g, n, d, f) {
-  const hw = d.hw, hh = d.hh;
-  if (n === 'chest') {
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(-hw, hh - 0.024, hw * 2, 0.024);         // collar
-    seam(g, -hw, hh - 0.024, hw, hh - 0.024);
-    g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 0.0035;                               // chest plate
-    g.beginPath(); roundRectPath(g, f > 0 ? -0.01 : -0.15, -0.1, 0.16, 0.17, 0.02); g.stroke();
-    for (const [x, y] of [[0.005, -0.085], [0.135, -0.085], [0.005, 0.055], [0.135, 0.055]]) screw(g, f * x, y, 0.008);
-    seam(g, -hw, -0.125, hw, -0.125);
-    seam(g, -f * (hw - 0.03), -hh + 0.01, -f * (hw - 0.03), hh - 0.03);                    // back seam
+/* soft volume: light from the upper front, the back and underside in shade */
+function bodyShade(g, n, d, f, B) {
+  const W = B[0], H = B[1];
+  if (n === 'chest' || n === 'abdomen' || n === 'head') {
+    const gr = g.createRadialGradient(f * 0.05, n === 'head' ? 0.05 : 0.07, 0.01, f * 0.02, 0, n === 'head' ? 0.16 : 0.24);
+    gr.addColorStop(0, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.02)'); gr.addColorStop(0.8, 'rgba(0,0,0,0.1)'); gr.addColorStop(1, 'rgba(0,0,0,0.26)');
+    g.fillStyle = gr; g.fillRect(-W, -H, W * 2, H * 2);
+  } else {
+    const gr = g.createLinearGradient(-f * W, 0, f * W, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0.3)'); gr.addColorStop(0.3, 'rgba(0,0,0,0.08)'); gr.addColorStop(0.52, 'rgba(255,255,255,0.03)');
+    gr.addColorStop(0.68, 'rgba(255,255,255,0.15)'); gr.addColorStop(0.85, 'rgba(255,255,255,0.03)'); gr.addColorStop(1, 'rgba(0,0,0,0.14)');
+    g.fillStyle = gr; g.fillRect(-W, -H, W * 2, H * 2);
+  }
+  // the bottom of every part sits a little in shadow
+  const gv = g.createLinearGradient(0, -H, 0, H * 0.2);
+  gv.addColorStop(0, 'rgba(0,0,0,0.16)'); gv.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gv; g.fillRect(-W, -H, W * 2, H * 2);
+}
+function drawDetail(g, n, d, f, B) {
+  const X = (x) => x * f, S = (pts) => pts.map((v, i) => i % 2 ? v : v * f);
+  bodyShade(g, n, d, f, B);
+  if (n === 'head') {
+    seamPath(g, S([-0.048, -0.128, 0.0, -0.132, 0.038, -0.128]));                         // neck ring
+    seamPath(g, S([-0.044, -0.146, 0.0, -0.15, 0.036, -0.146]), 0.16);
+    seamPath(g, S([-0.012, -0.03, 0.0, -0.09, 0.05, -0.104]));                             // jaw
+    seamPath(g, S([-0.096, 0.05, -0.02, 0.1, 0.07, 0.096]));                               // skull cap
+    g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.ellipse(X(0.088), 0.06, 0.008, 0.02, X(-0.3), 0, TAU); g.fill();   // forehead shine
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.beginPath(); g.ellipse(X(0.072), 0.02, 0.018, 0.022, 0, 0, TAU); g.fill();             // eye socket
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.ellipse(X(0.1), -0.014, 0.005, 0.008, 0, 0, TAU); g.fill();       // nose shine
+    g.fillStyle = 'rgba(0,0,0,0.1)'; g.beginPath(); g.ellipse(X(0.05), -0.06, 0.02, 0.012, 0, 0, TAU); g.fill();               // cheek
+    dScrew(g, X(-0.06), 0.085, 0.007);
+  } else if (n === 'chest') {
+    seamPath(g, S([0.03, 0.176, 0.0, 0.14, -0.07, 0.15]));                                 // collar
+    g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 0.0034; g.beginPath(); roundRectPath(g, f > 0 ? 0.0 : -0.128, -0.06, 0.128, 0.15, 0.024); g.stroke();
+    for (const [x, y] of [[0.016, -0.045], [0.112, -0.045], [0.016, 0.074], [0.112, 0.074]]) dScrew(g, X(x), y, 0.007);
+    for (const y of [-0.098, -0.128, -0.156]) seamPath(g, S([0.02, y + 0.006, 0.08, y - 0.01, 0.134, y + 0.004]), 0.16);    // rib plates
+    seamPath(g, S([-0.12, -0.16, -0.146, 0.0, -0.11, 0.15]));                               // shoulder blade
+    seamPath(g, S([-0.1, -0.17, -0.1, -0.12, -0.08, -0.06]), 0.14);
   } else if (n === 'abdomen') {
-    seam(g, -hw, hh - 0.014, hw, hh - 0.014);
-    g.fillStyle = 'rgba(0,0,0,0.17)'; g.fillRect(-hw, -hh, hw * 2, 0.036);                  // belt
-    g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(f * 0.075 - 0.018, -hh + 0.006, 0.036, 0.024);
-    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.003; g.strokeRect(f * 0.075 - 0.018, -hh + 0.006, 0.036, 0.024);
-    seam(g, f * 0.04, -hh + 0.05, f * 0.04, hh - 0.04);
-  } else if (n === 'head') {
-    seam(g, -hw, -hh + 0.016, hw, -hh + 0.016);                                             // neck ring
-    seam(g, f * 0.012, -0.072, f * (hw - 0.002), -0.072);                                  // jaw
-    seam(g, -hw, 0.088, hw, 0.088);                                                         // cap
-    g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(f > 0 ? 0.03 : -0.1, 0.055, 0.07, 0.014);   // brow
-    screw(g, -f * 0.015, 0.088, 0.007);
+    for (let i = 0; i < 4; i++) seamPath(g, S([-0.14, 0.11 - i * 0.022, 0.0, 0.104 - i * 0.022, 0.14, 0.11 - i * 0.022]), 0.18);   // rubber lumbar bellows
+    g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(-B[0], -0.06, B[0] * 2, 0.034);           // pelvis band
+    seamPath(g, S([-0.16, -0.026, 0.0, -0.03, 0.16, -0.026]), 0.2);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(X(0.1) - 0.016, -0.056, 0.032, 0.026);
+    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.003; g.strokeRect(X(0.1) - 0.016, -0.056, 0.032, 0.026);
+    seamPath(g, S([0.03, -0.142, 0.07, -0.1, 0.13, -0.08]), 0.18);                         // groin
+    seamPath(g, S([-0.07, -0.142, -0.12, -0.11, -0.15, -0.07]), 0.16);                     // seat
   } else if (n.startsWith('uarm')) {
-    seam(g, -hw, hh - 0.05, hw, hh - 0.05);
-    hinge(g, 0, hh - 0.034, hw * 0.55);
+    hinge(g, 0, 0.145, 0.032);
+    seamPath(g, S([-0.05, 0.1, 0.0, 0.07, 0.056, 0.1]), 0.18);                             // deltoid
+    seamPath(g, S([-0.044, -0.11, 0.0, -0.116, 0.046, -0.11]), 0.18);
   } else if (n.startsWith('larm')) {
-    hinge(g, 0, hh - 0.03, hw * 0.55);
-    seam(g, -hw, -hh + 0.075, hw, -hh + 0.075);                                             // wrist
-    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 0.003; g.beginPath();
-    for (const x of [-0.35, 0, 0.35]) { g.moveTo(x * hw, -hh); g.lineTo(x * hw, -hh + 0.045); }
+    hinge(g, 0, 0.172, 0.026);
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(-B[0], -B[1], B[0] * 2, B[1] - 0.084);     // glove
+    seamPath(g, S([-0.03, -0.084, 0.0, -0.09, 0.03, -0.084]));                              // wrist
+    seamPath(g, S([-0.036, -0.142, 0.0, -0.148, 0.03, -0.142]), 0.2);                       // knuckles
+    g.strokeStyle = 'rgba(0,0,0,0.26)'; g.lineWidth = 0.0026; g.lineCap = 'round'; g.beginPath();
+    for (const x of [-0.022, -0.008, 0.006, 0.02]) { g.moveTo(X(x), -0.15); g.quadraticCurveTo(X(x + 0.004), -0.172, X(x + 0.012), -0.178); }
     g.stroke();
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.beginPath(); g.ellipse(f * hw * 0.62, -hh + 0.05, hw * 0.3, 0.022, 0, 0, TAU); g.fill();   // thumb
+    seamPath(g, S([0.024, -0.1, 0.04, -0.12, 0.044, -0.13]), 0.2);                          // thumb crease
   } else if (n.startsWith('thigh')) {
-    hinge(g, 0, hh - 0.04, hw * 0.48);
-    seam(g, -hw, -hh + 0.05, hw, -hh + 0.05);
+    hinge(g, 0, 0.19, 0.036);
+    seamPath(g, S([0.06, 0.12, 0.09, -0.02, 0.05, -0.15]), 0.14);                           // quad
+    seamPath(g, S([-0.054, -0.17, 0.0, -0.178, 0.054, -0.17]), 0.18);
   } else if (n.startsWith('shin')) {
-    hinge(g, 0, hh - 0.032, hw * 0.5);
-    g.fillStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); roundRectPath(g, f > 0 ? hw * 0.1 : -hw, hh - 0.1, hw * 0.9, 0.09, 0.015); g.fill();   // knee pad
-    g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 0.003; g.stroke();
-    seam(g, f * hw * 0.45, -hh + 0.04, f * hw * 0.45, hh - 0.11);
-    seam(g, -hw, -hh + 0.032, hw, -hh + 0.032);
+    hinge(g, 0, 0.198, 0.027);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.arc(X(0.042), 0.196, 0.016, 0, TAU); g.fill();               // kneecap shine
+    seamPath(g, S([0.036, 0.14, 0.04, -0.02, 0.03, -0.15]), 0.16);                          // shin
+    seamPath(g, S([-0.04, 0.12, -0.075, 0.03, -0.03, -0.12]), 0.12);                        // calf
+    seamPath(g, S([-0.031, -0.172, 0.0, -0.178, 0.033, -0.172]), 0.18);
   } else if (n.startsWith('foot')) {
-    g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(-hw, -hh, hw * 2, 0.014);           // sole
-    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.003; g.beginPath();
-    for (const x of [0.0, 0.025, 0.05]) { g.moveTo(f * x, hh - 0.004); g.lineTo(f * (x + 0.012), hh - 0.016); }
+    g.fillStyle = 'rgba(20,22,26,0.6)'; g.fillRect(-B[0], -B[1], B[0] * 2, B[1] * 2);        // shoe
+    g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(-B[0], -0.044, B[0] * 2, 0.014);      // sole
+    g.fillStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.ellipse(X(0.1), 0.0, 0.03, 0.012, 0, 0, TAU); g.fill();   // toe shine
+    seamPath(g, S([0.07, -0.03, 0.064, 0.0, 0.086, 0.015]), 0.4);                           // toe cap
+    seamPath(g, S([-0.096, -0.03, -0.1, 0.02, -0.086, 0.064]), 0.4);                        // heel counter
+    g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 0.003; g.lineCap = 'round'; g.beginPath();
+    for (const x of [-0.008, 0.016, 0.04]) { g.moveTo(X(x - 0.01), 0.038 - x * 0.35); g.lineTo(X(x + 0.012), 0.024 - x * 0.35); }
     g.stroke();
-    seam(g, f * (hw - 0.05), -hh + 0.014, f * (hw - 0.05), hh);                             // toe cap
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X(-0.058) - 0.034, 0.058, 0.068, 0.008);  // collar
   }
 }
 /* one sprite per part shape, side and zoom, shared by every dummy */
@@ -393,15 +560,30 @@ function drawPartDetail(ctx, p, f) {
   const d = p.d;
   const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
   const key = p.n + '|' + f + '|' + S;
-  const hw = d.hw + 0.01, hh = d.hh + 0.01;
+  const hw = d.hw + 0.06, hh = d.hh + 0.06;
   let cv = DetailSprites[key];
   if (!cv) {
     cv = document.createElement('canvas');
     cv.width = Math.ceil(hw * 2 * S); cv.height = Math.ceil(hh * 2 * S);
     const g = cv.getContext('2d');
     g.setTransform(S, 0, 0, S, hw * S, hh * S);
-    drawDetail(g, p.n, d, f);
+    g.clip(partPath(p, f));
+    drawDetail(g, p.n, d, f, [hw, hh]);
     DetailSprites[key] = cv;
   }
   ctx.drawImage(cv, -hw, -hh, hw * 2, hh * 2);
+}
+/* clip away what is beyond a torn end, so a severed limb ends where it tore */
+function clipTornEnds(ctx, p) {
+  let any = false;
+  for (const w of p.wounds) {
+    if (w.type !== 'stump') continue;
+    const F = stumpFrame(p, w);
+    if (!F) continue;
+    if (!any) { ctx.save(); any = true; }
+    const { E, o, u } = F, P = (a, b) => [E[0] + u[0] * a + o[0] * b, E[1] + u[1] * a + o[1] * b];
+    const q = [P(-2, 0.001), P(2, 0.001), P(2, -2), P(-2, -2)];
+    ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.clip();
+  }
+  return any;
 }
