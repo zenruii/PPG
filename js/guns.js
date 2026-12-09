@@ -26,6 +26,7 @@ const CAL = {
   '338lm':  { name: '.338 Lapua Magnum', E: 6600, m: 16.2, d: 8.6 },
   '50bmg':  { name: '.50 BMG', E: 15000, m: 42, d: 12.95 },
   '12buck': { name: '12 ga 00 buckshot', E: 3700, m: 3.5, d: 8.4, pellets: 9 },
+  '12ap':   { name: '12 ga AP slug', E: 3200, m: 25, d: 12.0, ap: 1.25 },   // hardened-steel penetrator in a plastic sabot
   '12db':   { name: '12 ga Dragon\'s Breath', E: 1500, m: 1.6, d: 6.0, pellets: 7, burn: 0.55 },
 };
 function ballistics(key) {

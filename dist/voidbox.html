@@ -6437,6 +6437,7 @@ const CAL = {
   '338lm':  { name: '.338 Lapua Magnum', E: 6600, m: 16.2, d: 8.6 },
   '50bmg':  { name: '.50 BMG', E: 15000, m: 42, d: 12.95 },
   '12buck': { name: '12 ga 00 buckshot', E: 3700, m: 3.5, d: 8.4, pellets: 9 },
+  '12ap':   { name: '12 ga AP slug', E: 3200, m: 25, d: 12.0, ap: 1.25 },   // hardened-steel penetrator in a plastic sabot
   '12db':   { name: '12 ga Dragon\'s Breath', E: 1500, m: 1.6, d: 6.0, pellets: 7, burn: 0.55 },
 };
 function ballistics(key) {
@@ -7177,11 +7178,11 @@ traced({
 
 /* ============================================================ SHOTGUNS */
 traced({
-  id: 'spas', name: 'SPAS-12', cat: 'shotguns', cal: '12buck', cycle: 0.28, action: 'semi-auto', mass: 4.4,
-  blurb: 'Dual-mode combat shotgun, run semi-auto here. Folding stock out, butt hook down.',
+  id: 'spas', name: 'SPAS-12', cat: 'shotguns', cal: '12ap', cycle: 0.28, action: 'semi-auto', mass: 4.4,
+  blurb: 'Dual-mode combat shotgun, run semi-auto here and loaded with armour-piercing slugs: one hardened-steel penetrator instead of a spread of pellets, punching through soft armour, helmets and level III plates.',
   T: [0.09, 0.13],
   fix: [bx(0.09, 0.13, 0.42, 0.215), bx(0.41, 0.115, 0.97, 0.21), { poly: [[0.03, 0.2], [0.1, 0.14], [0.075, 0.0], [0.0, 0.0]], mat: 'plastic' }, { poly: [[-0.31, 0.03], [0.05, 0.17], [0.05, 0.21], [-0.31, 0.17]] }],
-  gun: { muzzle: [0.97, 0.194], eject: [0.26, 0.19], sound: 'shotgun', shellCol: '#b0302a', shellSize: 0.022 },
+  gun: { muzzle: [0.97, 0.194], eject: [0.26, 0.19], sound: 'shotgun', shellCol: '#2c3a30', shellSize: 0.022, label: 'AP slug wound' },
   draw(ctx, it) {
     const k = slideKick(it, 0.025);
     const P = '#2e3135', Bk = '#1c1d20';
