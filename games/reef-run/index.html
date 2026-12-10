@@ -223,7 +223,7 @@ function buildCache(){
 // ---------- game setup ----------
 function resetDots(){dots=MAP.map(r=>[...r].map(ch=>ch==='.'?1:ch==='o'?2:0));dots[16][10]=0;dotsLeft=dots.flat().filter(Boolean).length;eaten=0}
 function resetActors(){
- hero={x:10,y:16,dir:{x:-1,y:0},face:{x:-1,y:0},dead:0};want=null;
+ hero={x:10,y:16,dir:{x:-1,y:0},face:{x:-1,y:0},dead:0,isHero:true};want=null;
  J=JDEF.map((d,i)=>({i,...d,x:i===0?10:[0,10,8,12][i],y:i===0?7:9.5,dir:{x:-1,y:0},st:i===0?'out':'pen',fr:false}));
  frT=0;modeI=0;modeT=0;lifeT=0;fruit=null;freezeT=0;
 }
@@ -233,14 +233,28 @@ function newGame(){
 function startWave(){cfg=WAVES[wave-1];resetDots();resetActors();state='ready';readyT=wave===1?2.6:2.2;ov.hidden=true;hud()}
 
 // ---------- movement ----------
+const EPS=1e-4,nearInt=v=>Math.abs(v-Math.round(v))<EPS;
+const atCentre=e=>nearInt(e.x)&&nearInt(e.y);
+const blocked=e=>(e.dir.x||e.dir.y)&&!open(e.x+e.dir.x,e.y+e.dir.y);
+// Moves e up to dist tiles along the grid. Directions are only ever decided on a tile centre,
+// and nothing leaves a centre towards a wall, whatever reversed or turned it beforehand.
 function step(e,dist,choose){
- let guard=0;
- while(dist>1e-6&&guard++<8){
-  if(!e.dir.x&&!e.dir.y){choose(e);if(!e.dir.x&&!e.dir.y)return;}
+ for(let guard=0;guard<16;guard++){
+  if(atCentre(e)){
+   e.x=mod(Math.round(e.x),W);e.y=Math.round(e.y);
+   if(e.isHero||!e.decided||(!e.dir.x&&!e.dir.y)){choose(e);e.decided=true}
+   if(blocked(e)){choose(e);if(blocked(e))e.dir={x:0,y:0}}
+   if((!e.dir.x&&!e.dir.y)||dist<=0)return;
+   const ax=e.dir.x?'x':'y',d=e.dir.x||e.dir.y;
+   e.decided=false;
+   if(dist<1-EPS){e[ax]+=d*dist;return}
+   e[ax]+=d;dist-=1;continue;
+  }
+  if(!e.dir.x&&!e.dir.y)return;
   const ax=e.dir.x?'x':'y',d=e.dir.x||e.dir.y,c=e[ax];
-  const next=d>0?Math.floor(c+1e-6)+1:Math.ceil(c-1e-6)-1,to=Math.abs(next-c);
-  if(dist<to){e[ax]+=d*dist;return}
-  e[ax]=next;dist-=to;e.x=mod(e.x,W);choose(e);
+  const next=d>0?Math.ceil(c):Math.floor(c),to=Math.abs(next-c);
+  if(dist<to-EPS){e[ax]+=d*dist;return}
+  e[ax]=next;dist=Math.max(0,dist-to);e.decided=false;
  }
 }
 function heroChoose(h){
@@ -312,7 +326,7 @@ function update(dt){
 }
 function moveJelly(j,dt){
  if(j.st==='pen'){j.y=9.5+Math.sin(T*5+j.i*2)*.3;if(lifeT>=cfg.rel[j.i])j.st='leaving';return}
- if(j.st==='leaving'){const s=BASE*.5*dt;if(Math.abs(j.x-10)>.01)j.x+=Math.max(-s,Math.min(s,10-j.x));else{j.x=10;j.y-=s;if(j.y<=7){j.y=7;j.st='out';j.dir=Math.random()<.5?DIRS.left:DIRS.right}}return}
+ if(j.st==='leaving'){const s=BASE*.5*dt;if(Math.abs(j.x-10)>.01)j.x+=Math.max(-s,Math.min(s,10-j.x));else{j.x=10;j.y-=s;if(j.y<=7){j.y=7;j.st='out';j.decided=false;j.dir=Math.random()<.5?DIRS.left:DIRS.right}}return}
  if(j.st==='entering'){j.y+=BASE*1.2*dt;if(j.y>=9.5){j.y=9.5;j.st='leaving';j.fr=false}return}
  let sp=j.st==='eaten'?2.2:j.fr?cfg.fright:cfg.jelly;
  if(j.st==='out'&&!j.fr){
@@ -462,7 +476,9 @@ $('clr').onclick=()=>{const b=$('clr');if(Date.now()-clrArm<3000){scores=[];save
 
 // ---------- input ----------
 function setWant(n){const d=DIRS[n];if(!d)return;want=d;
- if(hero&&(state==='play'||state==='ready')&&d.x===-hero.dir.x&&d.y===-hero.dir.y&&(d.x||d.y)){hero.dir=d;hero.face=d}}
+ // turning round between two centres is always safe (the fish heads back to the centre it just left);
+ // on a centre, step() decides with a wall check instead
+ if(hero&&(state==='play'||state==='ready')&&(d.x||d.y)&&d.x===-hero.dir.x&&d.y===-hero.dir.y&&!atCentre(hero)){hero.dir=d;hero.face=d}}
 const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT')return;
