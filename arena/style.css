@@ -1,0 +1,63 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d17; color: #f1f1f1; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+.hidden { display: none !important; }
+
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 6, 14, 0.45); backdrop-filter: blur(2px); }
+.card { width: min(440px, 100%); max-height: 100%; overflow: auto; background: rgba(14, 16, 30, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 24px 24px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.card.small { width: min(320px, 100%); display: flex; flex-direction: column; gap: 10px; }
+
+h1 { margin: 0; font-size: 44px; font-weight: 900; letter-spacing: 2px; line-height: 1; }
+h1 span { color: #ffd60a; }
+h2 { margin: 0 0 6px; font-size: 22px; }
+.tag { margin: 8px 0 18px; color: #b8bcd0; font-size: 14px; }
+
+.field { display: block; font-size: 13px; color: #b8bcd0; margin-bottom: 12px; }
+.field input, .field select { display: block; width: 100%; margin-top: 6px; }
+.field.inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.field.inline select { width: 90px; margin: 0; }
+#colors { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; padding: 0; cursor: pointer; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6) inset; }
+
+input, select { font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.15); background: #0b0d17; color: #fff; outline: none; }
+input:focus, select:focus { border-color: #ffd60a; }
+#code { text-transform: uppercase; letter-spacing: 4px; font-weight: 800; text-align: center; width: 120px; }
+
+button { font: inherit; font-weight: 700; font-size: 15px; padding: 11px 16px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.15); background: #23263d; color: #fff; cursor: pointer; transition: transform .05s, background .15s; }
+button:hover:not(:disabled) { background: #2f3354; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: #ffd60a; color: #111; border-color: transparent; }
+button.primary:hover:not(:disabled) { background: #ffe14d; }
+button.ghost { background: transparent; }
+
+.actions { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.join { display: flex; gap: 10px; }
+.join button { flex: 1; }
+.msg { min-height: 1.2em; color: #ffb4a2; font-size: 14px; margin: 12px 0 0; }
+.hint { color: #8d92ab; font-size: 13px; margin: 8px 0 0; }
+
+.controls { margin-top: 14px; font-size: 13px; color: #b8bcd0; }
+.controls summary { cursor: pointer; font-weight: 700; color: #fff; }
+.controls table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.controls td { padding: 4px 0; vertical-align: top; }
+.controls td:last-child { text-align: right; }
+kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 5px; background: #23263d; border: 1px solid rgba(255, 255, 255, 0.15); font: 600 12px system-ui, sans-serif; text-align: center; color: #fff; }
+
+#roomBox { text-align: center; margin-bottom: 16px; }
+.roomlabel { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: #8d92ab; }
+.roomcode { font-size: 56px; font-weight: 900; letter-spacing: 10px; color: #ffd60a; margin: 4px 0 10px; }
+.plhead { display: flex; justify-content: space-between; font-size: 13px; color: #8d92ab; margin-bottom: 6px; }
+#plist { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#plist li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.pname { font-weight: 700; }
+.tags { margin-left: auto; font-size: 12px; color: #8d92ab; }
+#hostOpts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+#btnLeave { width: 100%; margin-top: 4px; }
+
+#ingame { position: fixed; top: 10px; right: 10px; }
+#btnMenu { padding: 6px 10px; font-size: 16px; background: rgba(0, 0, 0, 0.35); opacity: 0.6; }
+#btnMenu:hover { opacity: 1; }
+body.playing #ingame { top: auto; bottom: 10px; }

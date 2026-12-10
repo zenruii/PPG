@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stickscrap Arena</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="menu" class="screen">
+  <div class="card">
+    <h1>STICK<span>SCRAP</span></h1>
+    <p class="tag">Weapons fall from the sky. Last stick standing takes the round.</p>
+
+    <label class="field">Your name <input id="name" maxlength="14" placeholder="Stick" autocomplete="off"></label>
+    <div class="field">Colour <div id="colors"></div></div>
+
+    <div class="actions">
+      <button id="btnHost" class="primary">Host an online game</button>
+      <div class="join">
+        <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false">
+        <button id="btnJoin">Join</button>
+      </div>
+    </div>
+    <p id="menuMsg" class="msg"></p>
+
+    <details class="controls">
+      <summary>Controls</summary>
+      <table>
+        <tr><td>Move</td><td><kbd>A</kbd> <kbd>D</kbd></td></tr>
+        <tr><td>Jump / wall-jump</td><td><kbd>W</kbd> or <kbd>Space</kbd></td></tr>
+        <tr><td>Drop through platforms</td><td><kbd>S</kbd></td></tr>
+        <tr><td>Aim</td><td>Mouse</td></tr>
+        <tr><td>Shoot / punch / swing</td><td>Left click (or <kbd>F</kbd>)</td></tr>
+        <tr><td>Throw weapon</td><td>Right click or <kbd>Q</kbd> (an empty gun throws itself)</td></tr>
+        <tr><td>Swap with weapon on floor</td><td><kbd>E</kbd></td></tr>
+        <tr><td>Menu / mute</td><td><kbd>Esc</kbd> / <kbd>M</kbd></td></tr>
+      </table>
+      <p>Falling off the arena kills you. Walking over a weapon with empty hands picks it up.</p>
+    </details>
+  </div>
+</div>
+
+<div id="lobby" class="screen hidden">
+  <div class="card">
+    <div id="roomBox">
+      <div class="roomlabel">Room code</div>
+      <div id="roomCode" class="roomcode">----</div>
+      <button id="btnCopy">Copy invite link</button>
+      <p class="hint">Friends open the link (or type the code) to join. Up to 8 players.</p>
+    </div>
+    <div class="plhead"><span>Players</span><span id="pcount"></span></div>
+    <ul id="plist"></ul>
+    <div id="hostOpts">
+      <label class="field inline">Rounds
+        <select id="rounds">
+          <option value="3">3</option><option value="5">5</option><option value="7" selected>7</option>
+          <option value="10">10</option><option value="15">15</option>
+        </select>
+      </label>
+      <button id="btnStart" class="primary">Start match</button>
+    </div>
+    <p id="waitMsg" class="msg hidden"></p>
+    <button id="btnLeave" class="ghost">Leave</button>
+  </div>
+</div>
+
+<div id="ingame" class="hidden"><button id="btnMenu" title="Menu (Esc)">☰</button></div>
+
+<div id="pause" class="screen hidden">
+  <div class="card small">
+    <h2>Paused menu</h2>
+    <p class="hint">The game keeps running for everyone else.</p>
+    <button id="btnResume" class="primary">Resume</button>
+    <button id="btnMute">Sound: on</button>
+    <button id="btnQuit" class="ghost">Leave game</button>
+  </div>
+</div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/match.js"></script>
+<script src="js/net.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
