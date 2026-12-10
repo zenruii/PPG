@@ -43,8 +43,27 @@ There is no game server. The host's browser runs the game and the other players 
 
 Limits worth knowing:
 
-- Some strict networks (school, office, some mobile carriers) block direct peer-to-peer connections. If someone can't join, try a different network. Fixing that for good would need a TURN relay server.
+- Some networks (school, office, some mobile carriers) block direct connections between players. The joiner then sees *"this network blocks direct connections"*. Set up a relay server (below) to fix this.
 - The host's internet connection matters most, since everyone connects to them.
+
+### Relay server (needed for school and work networks)
+
+When a direct connection is blocked, the game can route traffic through a TURN relay instead. Both players connect out to the relay on port 443, the same port as normal websites, which those networks allow. Players who can connect directly still do; only blocked players use the relay.
+
+Setup with a free [Metered](https://www.metered.ca/stun-turn) account:
+
+1. Sign up, then create a TURN app. Its address looks like `yourname.metered.live`.
+2. Find the app's **API key** in the Metered dashboard.
+3. Edit `arena/config.js` (you can do it in GitHub's web editor) and fill in:
+   ```js
+   meteredApp: 'yourname',        // the part before .metered.live
+   meteredApiKey: 'your-api-key',
+   ```
+4. Commit. GitHub Pages redeploys in a minute or two.
+
+In the lobby, a joining player sees *"connected directly"* or *"connected via relay"*, so you can tell which route was used. A relayed player uses roughly 100 to 150 MB per hour of play, so keep an eye on your plan's monthly allowance.
+
+Any other TURN provider works too: put its servers in the `iceServers` list in `config.js`.
 
 ### Optional: your own signalling server
 
@@ -74,7 +93,8 @@ To try it locally, serve the folder over HTTP (for example `python3 -m http.serv
 | `js/data.js` | Arenas and weapon stats |
 | `js/sim.js` | Physics, weapons, damage (runs on the host; movement also runs on clients for prediction) |
 | `js/match.js` | Rounds, scoring, tiebreakers and player input queues |
-| `js/net.js` | PeerJS host and client connections |
+| `config.js` | Relay (TURN) server settings |
+| `js/net.js` | PeerJS host and client connections, relay setup |
 | `js/render.js` | Stick figures, ragdolls, particles and HUD |
 | `js/audio.js` | Synthesised sound effects |
 | `js/main.js` | Input, game loops, snapshots, prediction and interpolation |

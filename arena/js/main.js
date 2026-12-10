@@ -278,7 +278,8 @@ function renderLobby(st) {
   $('pcount').textContent = `${st.roster.length} / ${MAX_PLAYERS} players`;
   $('hostOpts').classList.toggle('hidden', !isHost);
   $('waitMsg').classList.toggle('hidden', isHost);
-  $('waitMsg').textContent = `Waiting for the host to start… (${st.total} rounds)`;
+  const route = G.clientNet && G.clientNet.route ? ` · connected ${G.clientNet.route === 'relay' ? 'via relay' : 'directly'}` : '';
+  $('waitMsg').textContent = `Waiting for the host to start… (${st.total} rounds)${route}`;
   if (isHost) {
     $('btnStart').disabled = st.roster.length < 2;
     $('btnStart').textContent = st.roster.length < 2 ? 'Waiting for a 2nd player…' : 'Start match';
