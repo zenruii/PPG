@@ -80,7 +80,7 @@ Object.assign(Dummy.prototype, {
       for (const s of b.getUserData().stains) s.x = -s.x;
       if (p.med) for (const m of p.med) if (m.x != null) m.x = -m.x;
       p.path = null;
-      mirrorGrid(p);
+      mirrorCuts(p);
     }
     for (const p of P) {
       const j = p.joint;

@@ -1131,13 +1131,13 @@ class Dummy extends Entity {
     let oc = SKIN.outline, lw = 0.014;
     if (G.lifeView) { oc = healthColor(p, this); lw = 0.022; }
     if (G.selected === this && !G.lifeView) { oc = '#f2c230'; lw = 0.018; }
-    const G2 = holedGrid(p, f);
-    if (G2) {
-      // Destroyed cells are cut out of everything drawn for the part, outline and face included.
-      // The part is painted into its own image and the holes erased there: clipping the live
-      // canvas to hundreds of cell rects every frame is far slower.
+    if (p.cuts && p.cuts.length) {
+      // Wounds change the part's shape: it is painted into its own image with the cuts applied
+      // (torn flesh, bone and brain showing, what is blown away erased, outline and face included)
+      // and that image is reused until something about it changes.
       const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
-      const dc = this.damageImage(p), key = S + '|' + f + '|' + col + '|' + oc + '|' + lw + '|' + G2.ver;
+      const live = this.hasLive(p), dc = this.damageImage(p);
+      const key = S + '|' + f + '|' + col + '|' + oc + '|' + lw + '|' + p.cutVer + (p.n === 'head' ? '|' + this.faceKey() : '') + (live ? '|' + Math.floor(G.time * 12) : '');
       let cp = p.holedImg;
       if (!cp || cp.key !== key || cp.dc !== dc) {
         const [W, H] = partExt(d), w = Math.ceil(W * 2 * S), h = Math.ceil(H * 2 * S);
@@ -1147,17 +1147,12 @@ class Dummy extends Entity {
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
         g.setTransform(S, 0, 0, S, W * S, H * S);
         this.paintPart(g, p, path, col, oc, lw, f, dc);
-        g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(G2.goneP); g.globalCompositeOperation = 'source-over';
+        if (live) { g.save(); g.clip(path); this.drawLive(g, p); g.restore(); }
+        if (p.n === 'head') this.drawFace(g, p);
+        paintCuts(g, p, f, path);
         cp = p.holedImg = { cv, key, dc, W, H };
       }
       ctx.drawImage(cp.cv, -cp.W, -cp.H, cp.W * 2, cp.H * 2);
-      const live = this.hasLive(p);
-      if (live || p.n === 'head') {
-        ctx.save(); ctx.clip(G2.hole, 'evenodd');
-        if (live) { ctx.save(); ctx.clip(path); this.drawLive(ctx, p); ctx.restore(); }
-        if (p.n === 'head') this.drawFace(ctx, p);
-        ctx.restore();
-      }
     } else {
       this.paintPart(ctx, p, path, col, oc, lw, f, null, true);
       if (p.n === 'head') this.drawFace(ctx, p);
@@ -1188,6 +1183,15 @@ class Dummy extends Entity {
     if (dc) ctx.drawImage(dc.cv, -dc.hw, -dc.hh, dc.hw * 2, dc.hh * 2);
     else if (live) this.drawDamage(ctx, p);
     ctx.restore();
+  }
+
+  /* which face is showing, so a cached head image knows when to redraw */
+  faceKey() {
+    if (!this.alive) return 'x';
+    if (this.cons < 0.35) return 'u';
+    if (this.pain > 35 || this.flinch > 0) return 'p' + Math.round(clamp(this.pain / 60, 0.5, 1.2) * 20);
+    if (this.airT > 0.2) return 'a';
+    return 'n';
   }
 
   drawFace(ctx, p) {

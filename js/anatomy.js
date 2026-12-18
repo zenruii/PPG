@@ -2,8 +2,8 @@
 /* ============================================================
    Dummy anatomy: what is under the vinyl, and the model's detail
    - every part has its own bones in the right place (humerus, radius and ulna,
-     femur, tibia and fibula, ribs and spine, pelvis, skull); flesh.js uses them
-     to decide which destroyed cells show bone
+     femur, tibia and fibula, ribs and spine, pelvis, skull); cuts.js draws them
+     inside wounds and torn ends
    - the body's shape: a goofy, toy-like dummy (bean head, barrel chest, sausage
      limbs, mitten hands, clown boots), not a person
    - the static detail (seams, ball joints, screws, bellows, knee pads, boots) is

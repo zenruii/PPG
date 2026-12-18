@@ -2844,13 +2844,13 @@ class Dummy extends Entity {
     let oc = SKIN.outline, lw = 0.014;
     if (G.lifeView) { oc = healthColor(p, this); lw = 0.022; }
     if (G.selected === this && !G.lifeView) { oc = '#f2c230'; lw = 0.018; }
-    const G2 = holedGrid(p, f);
-    if (G2) {
-      // Destroyed cells are cut out of everything drawn for the part, outline and face included.
-      // The part is painted into its own image and the holes erased there: clipping the live
-      // canvas to hundreds of cell rects every frame is far slower.
+    if (p.cuts && p.cuts.length) {
+      // Wounds change the part's shape: it is painted into its own image with the cuts applied
+      // (torn flesh, bone and brain showing, what is blown away erased, outline and face included)
+      // and that image is reused until something about it changes.
       const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
-      const dc = this.damageImage(p), key = S + '|' + f + '|' + col + '|' + oc + '|' + lw + '|' + G2.ver;
+      const live = this.hasLive(p), dc = this.damageImage(p);
+      const key = S + '|' + f + '|' + col + '|' + oc + '|' + lw + '|' + p.cutVer + (p.n === 'head' ? '|' + this.faceKey() : '') + (live ? '|' + Math.floor(G.time * 12) : '');
       let cp = p.holedImg;
       if (!cp || cp.key !== key || cp.dc !== dc) {
         const [W, H] = partExt(d), w = Math.ceil(W * 2 * S), h = Math.ceil(H * 2 * S);
@@ -2860,17 +2860,12 @@ class Dummy extends Entity {
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
         g.setTransform(S, 0, 0, S, W * S, H * S);
         this.paintPart(g, p, path, col, oc, lw, f, dc);
-        g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(G2.goneP); g.globalCompositeOperation = 'source-over';
+        if (live) { g.save(); g.clip(path); this.drawLive(g, p); g.restore(); }
+        if (p.n === 'head') this.drawFace(g, p);
+        paintCuts(g, p, f, path);
         cp = p.holedImg = { cv, key, dc, W, H };
       }
       ctx.drawImage(cp.cv, -cp.W, -cp.H, cp.W * 2, cp.H * 2);
-      const live = this.hasLive(p);
-      if (live || p.n === 'head') {
-        ctx.save(); ctx.clip(G2.hole, 'evenodd');
-        if (live) { ctx.save(); ctx.clip(path); this.drawLive(ctx, p); ctx.restore(); }
-        if (p.n === 'head') this.drawFace(ctx, p);
-        ctx.restore();
-      }
     } else {
       this.paintPart(ctx, p, path, col, oc, lw, f, null, true);
       if (p.n === 'head') this.drawFace(ctx, p);
@@ -2901,6 +2896,15 @@ class Dummy extends Entity {
     if (dc) ctx.drawImage(dc.cv, -dc.hw, -dc.hh, dc.hw * 2, dc.hh * 2);
     else if (live) this.drawDamage(ctx, p);
     ctx.restore();
+  }
+
+  /* which face is showing, so a cached head image knows when to redraw */
+  faceKey() {
+    if (!this.alive) return 'x';
+    if (this.cons < 0.35) return 'u';
+    if (this.pain > 35 || this.flinch > 0) return 'p' + Math.round(clamp(this.pain / 60, 0.5, 1.2) * 20);
+    if (this.airT > 0.2) return 'a';
+    return 'n';
   }
 
   drawFace(ctx, p) {
@@ -3226,7 +3230,7 @@ Object.assign(Dummy.prototype, {
   /* the part's cached damage image, redrawn when it changes (or null when there is nothing on it) */
   damageImage(p) {
     const b = p.body, st = b.getUserData().stains, d = p.d;
-    const has = p.grid || p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
+    const has = p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
       (p.burns && p.burns.length) || (p.soot && p.soot.length) || (p.n === 'head' && p.broken);
     if (has) {
       const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
@@ -3242,10 +3246,9 @@ Object.assign(Dummy.prototype, {
         if (w.trails) for (const tr of w.trails) { mix(tr.len * 160); mix(G.time - tr.t > 20 ? 2 : 1); }
       }
       if (st) for (const q of st) mix(q.r * 300);
-      if (p.grid) mix(p.grid.ver * 13);
       const [hw, hh] = d.r ? [d.r + 0.012, d.r + 0.022] : partExt(d);   // covers the shape past the box
       // new marks redraw at once; marks that only grow (soaking, running trails) at most 5 times a second
-      const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0) + (p.grid ? p.grid.ver * 100000 : 0);
+      const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0);
       let c = p.dmgCache;
       if (!c || (c.h !== h && (c.n !== n || c.S !== S || G.time - c.t > 0.2))) {
         const w = Math.ceil(hw * 2 * S), hgt = Math.ceil(hh * 2 * S);
@@ -3254,7 +3257,6 @@ Object.assign(Dummy.prototype, {
         const g = cv.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hgt);
         g.setTransform(S, 0, 0, S, hw * S, hh * S);
-        drawFleshGrid(g, p, this.f);   // the exposed flesh and bone, under the blood
         this.drawMarks(g, p);
         drawStains(g, b);
         c = p.dmgCache = { cv, h, n, S, t: G.time, hw, hh };
@@ -3293,8 +3295,8 @@ Object.assign(Dummy.prototype, {
 /* ============================================================
    Dummy anatomy: what is under the vinyl, and the model's detail
    - every part has its own bones in the right place (humerus, radius and ulna,
-     femur, tibia and fibula, ribs and spine, pelvis, skull); flesh.js uses them
-     to decide which destroyed cells show bone
+     femur, tibia and fibula, ribs and spine, pelvis, skull); cuts.js draws them
+     inside wounds and torn ends
    - the body's shape: a goofy, toy-like dummy (bean head, barrel chest, sausage
      limbs, mitten hands, clown boots), not a person
    - the static detail (seams, ball joints, screws, bellows, knee pads, boots) is
@@ -3575,201 +3577,259 @@ function drawPartDetail(ctx, p, f) {
   ctx.drawImage(cv, -W, -H, W * 2, H * 2);
 }
 
-/* ---- js/flesh.js ---- */
+/* ---- js/cuts.js ---- */
 'use strict';
 /* ============================================================
-   Destructible dummies
-   Every body part carries a grid of 1 cm cells. Each cell is one of:
-     0 skin (the grey vinyl, drawn as before)
-     1 flesh (skin torn away)
-     2 bone  (flesh torn away where the part's bones run)
-     3 gone  (nothing left: the part has a hole or a bite out of it)
-   Damage takes cells away where it lands instead of stamping a picture on
-   an unchanging part:
-   - a bullet bites a notch out of the edge it enters and a bigger one where
-     it leaves; heavy rounds blow a channel right through
-   - blades cut a gash in from the edge, stabs a narrow slot
-   - blasts tear chunks out of the side facing them; crushing blows split the skin
-   - a limb that comes off ends in a ragged edge of flesh with bone sticking out
-   - a part with most of it destroyed can no longer hold on and falls off
-   Gone cells are cut out of the part when it is drawn, so you see through
-   the hole to whatever is behind it. Exposed cells are drawn as crisp pixels.
+   Wounds built into the body
+   A wound is not a picture stamped on an unchanging part: it changes the part's shape.
+   Each cut is a pair of ragged outlines in part space:
+     gone   what is blown or torn away; it is erased from the part, outline included,
+            so you see through it to whatever is behind
+     flesh  the band around it where the vinyl is torn off and the inside shows:
+            red flesh, the part's bones where they run, and in the head the skull and brain
+   - a bullet punches a small hole where it enters and tears a bigger, ragged one where it
+     leaves; rounds too light to break the bone leave it bridging the hole; heavy rounds blow
+     a channel right through
+   - a powerful round through the head blows the brain out: a crater through the skull, the
+     brain showing in it and bits of brain and skull thrown out
+   - blades cut a wedge in from the edge, stabs a narrow slot, blasts bite chunks out of the
+     side facing them, hard knocks split the vinyl
+   - a limb that comes off ends in a ragged edge with the bone sticking out past the flesh;
+     energy blades and frozen breaks leave a clean, flat end
+   - a part with more than half of it gone can no longer hold on and falls off
+   The part is painted into its own image with the cuts applied, and redrawn only when it
+   changes, so a crowd of shot-up dummies stays cheap to draw.
    ============================================================ */
-const CELL = 100;                      // cells per metre
-const FL_BURNT = 1, FL_ICE = 2;
-const BoneMasks = {}, ShapeMasks = {};
-const gridSize = (d) => { const [W, H] = partExt(d); return [W, H, Math.ceil(W * 2 * CELL), Math.ceil(H * 2 * CELL)]; };
-/* rasterise something drawn in part space onto the part's grid, one byte per cell */
-function rasterMask(p, draw, fallback) {
-  const [W, H, cols, rows] = gridSize(p.d), m = new Uint8Array(cols * rows);
-  try {
-    const cv = document.createElement('canvas'); cv.width = cols; cv.height = rows;
-    const g = cv.getContext('2d');
-    g.setTransform(CELL, 0, 0, CELL, W * CELL, H * CELL);
-    draw(g);
-    const px = g.getImageData(0, 0, cols, rows).data;
-    for (let i = 0; i < cols * rows; i++) m[i] = px[i * 4 + 3] > 110 ? 1 : 0;
-  } catch (e) { m.fill(fallback); }
-  return m;
-}
-/* the cells inside the part's outline */
-function shapeMask(p, f) {
-  const key = p.n + '|' + f;
-  return ShapeMasks[key] || (ShapeMasks[key] = rasterMask(p, (g) => { g.fillStyle = '#fff'; g.fill(partPath(p, f)); }, 1));
-}
-/* the cells where bone runs */
-function boneMask(p, f) {
-  const key = p.n + '|' + f;
-  return BoneMasks[key] || (BoneMasks[key] = rasterMask(p, (g) => {
-    if (p.n === 'head') {   // the skull is a shell following the head; inside it is the brain
-      g.fillStyle = '#fff'; g.fill(partPath(p, f));
-      g.globalCompositeOperation = 'destination-out';
-      g.translate(0, 0.02); g.scale(0.8, 0.74); g.fill(partPath(p, f));
-    } else drawBones(g, p, f);
-  }, 0));
-}
-const cellNoise = (c, r, s) => { const v = Math.sin(c * 12.9898 + r * 78.233 + s * 37.719) * 43758.5453; return v - Math.floor(v); };
+const CUTC = {
+  flesh: '#a3283a', fleshD: '#6a1221', raw: '#33040a', lip: '#dcc4ba', bone: '#ece3d2', boneS: '#a3957f',
+  brain: '#d98d9c', brainD: '#a24f63', char: '#2b1a14', ember: '#ff8a3a', ice: '#a9d6f0', iceL: '#e6f6ff',
+};
+const MAX_CUTS = 48;
 
-function fleshGrid(p) {
-  if (p.grid) return p.grid;
-  const [W, H, cols, rows] = gridSize(p.d);
-  return (p.grid = { W, H, cols, rows, s: new Uint8Array(cols * rows), fl: new Uint8Array(cols * rows), dirty: true, ver: 1, cv: null, hole: null, gone: 0 });
-}
-/* visit every cell near a point; fn(localX, localY, noise) returns the level to raise it to */
-function carve(ent, p, x0, y0, x1, y1, fn, o = {}) {
-  if (!p || p.body._dead) return;
-  const G2 = fleshGrid(p), W = G2.W, H = G2.H, bone = boneMask(p, ent.f), ins = shapeMask(p, ent.f), seed = o.seed != null ? o.seed : Math.random() * 100;
-  const c0 = Math.max(0, Math.floor((x0 + W) * CELL)), c1 = Math.min(G2.cols - 1, Math.ceil((x1 + W) * CELL));
-  const r0 = Math.max(0, Math.floor((y0 + H) * CELL)), r1 = Math.min(G2.rows - 1, Math.ceil((y1 + H) * CELL));
-  let changed = false;
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    let lvl = fn(-W + (c + 0.5) / CELL, -H + (r + 0.5) / CELL, cellNoise(c, r, seed));
-    if (!lvl) continue;
-    const i = r * G2.cols + c, isBone = bone[i];
-    // just outside the outline: only a real bite breaks the outline there
-    if (!ins[i]) { if (lvl >= 2 && G2.s[i] !== 3) { G2.s[i] = 3; changed = true; } continue; }
-    if (lvl === 3 && isBone && !o.bone) lvl = 2;        // bone takes more to destroy: it stays, bared
-    if (lvl === 2 && !isBone && !o.force) lvl = 1;
-    if (o.flag) G2.fl[i] |= o.flag;
-    if (lvl > G2.s[i]) { G2.s[i] = lvl; changed = true; }
+/* ---------------------------------------------------------- shapes (arrays of [x, y]) */
+function cutBlob(cx, cy, r, jag, seed, n = 14, sx = 1, sy = 1, rot = 0) {
+  const rnd = srng(seed), pts = [], c = Math.cos(rot), s = Math.sin(rot);
+  for (let i = 0; i < n; i++) {
+    const a = (i + (rnd() - 0.5) * 0.5) / n * TAU, rr = r * (1 - jag + rnd() * jag * 2);
+    const x = Math.cos(a) * rr * sx, y = Math.sin(a) * rr * sy;
+    pts.push([cx + x * c - y * s, cy + x * s + y * c]);
   }
-  if (!changed) return;
-  G2.dirty = true; G2.ver++;
-  let gone = 0, all = 0; for (let i = 0; i < G2.s.length; i++) if (ins[i]) { all++; if (G2.s[i] === 3) gone++; }
-  G2.gone = gone / (all || 1);
-  // too little left to hold together: it comes away
-  if (G2.gone > 0.5 && p.joint && !p.joint._dead && p.d.sever && !o.noSever) defer(() => { if (!p.body._dead && !p.detached) ent.sever(p); });
+  return pts;
 }
-function carveCircle(ent, p, lx, ly, rHole, rFlesh, o = {}) {
-  const R = Math.max(rHole, rFlesh) * 1.25, mid = (rHole + rFlesh) / 2;
-  carve(ent, p, lx - R, ly - R, lx + R, ly + R, (x, y, nz) => {
-    const dd = Math.hypot(x - lx, y - ly) * (0.78 + nz * 0.44);
-    return dd < rHole ? 3 : dd < mid ? 2 : dd < rFlesh ? 1 : 0;
-  }, o);
+/* a ragged channel from a to b, w wide either side */
+function cutCapsule(ax, ay, bx, by, w, jag, seed) {
+  const rnd = srng(seed), dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1e-6;
+  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, m = Math.max(2, Math.ceil(L / 0.012)), pts = [];
+  const J = () => w * (1 - jag + rnd() * jag * 2);
+  const P = (x, y, dx2, dy2, k) => pts.push([x + dx2 * k, y + dy2 * k]);
+  for (let i = 0; i <= m; i++) { const t = i / m * L; P(ax + ux * t, ay + uy * t, nx, ny, J()); }
+  for (const th of [0.25, 0.5, 0.75]) { const a = th * Math.PI; P(bx, by, nx * Math.cos(a) + ux * Math.sin(a), ny * Math.cos(a) + uy * Math.sin(a), J()); }
+  for (let i = m; i >= 0; i--) { const t = i / m * L; P(ax + ux * t, ay + uy * t, -nx, -ny, J()); }
+  for (const th of [0.25, 0.5, 0.75]) { const a = th * Math.PI; P(ax, ay, -nx * Math.cos(a) - ux * Math.sin(a), -ny * Math.cos(a) - uy * Math.sin(a), J()); }
+  return pts;
 }
-function carveLine(ent, p, ax, ay, bx, by, wHole, wFlesh, o = {}) {
-  const R = Math.max(wHole, wFlesh) * 1.3, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, mid = (wHole + wFlesh) / 2;
-  carve(ent, p, Math.min(ax, bx) - R, Math.min(ay, by) - R, Math.max(ax, bx) + R, Math.max(ay, by) + R, (x, y, nz) => {
-    const t = clamp(((x - ax) * dx + (y - ay) * dy) / L2, 0, 1);
-    const dd = Math.hypot(x - ax - dx * t, y - ay - dy * t) * (0.75 + nz * 0.5);
-    return dd < wHole ? 3 : dd < mid ? 2 : dd < wFlesh ? 1 : 0;
-  }, o);
+/* a wedge cut in from the surface point a along v (unit, inward), W wide at the surface, D deep */
+function cutWedge(ax, ay, vx, vy, W, D, jag, seed) {
+  const rnd = srng(seed), tx = -vy, ty = vx, pts = [], J = (k) => k * (1 - jag + rnd() * jag * 2);
+  const out = 0.03;
+  pts.push([ax - vx * out + tx * W / 2, ay - vy * out + ty * W / 2]);
+  for (let i = 0; i <= 4; i++) { const k = i / 4, d = D * k, w = W / 2 * (1 - k * 0.9); pts.push([ax + vx * d + tx * J(w), ay + vy * d + ty * J(w)]); }
+  for (let i = 4; i >= 0; i--) { const k = i / 4, d = D * k, w = W / 2 * (1 - k * 0.9); pts.push([ax + vx * d - tx * J(w), ay + vy * d - ty * J(w)]); }
+  pts.push([ax - vx * out - tx * W / 2, ay - vy * out - ty * W / 2]);
+  return pts;
 }
-/* a torn end: everything past a ragged line goes, a band of flesh behind it, the bone left sticking out */
-function carveEnd(ent, p, w) {
+/* a torn end: the tear line wanders across the part, everything past it is gone */
+function cutTear(F, A, depth, jagAmp, seed, beyond = 0.4) {
+  const { E, o, u } = F, rnd = srng(seed), pts = [], m = Math.max(6, Math.ceil(A * 2 / 0.008));
+  for (let i = 0; i <= m; i++) {
+    const a = -A + i / m * A * 2, t = -depth - (0.5 + 0.5 * Math.sin(a * 60 + seed * 9)) * jagAmp * 0.6 - rnd() * rnd() * jagAmp * 1.4;
+    pts.push([E[0] + u[0] * a + o[0] * t, E[1] + u[1] * a + o[1] * t]);
+  }
+  pts.push([E[0] + u[0] * A + o[0] * beyond, E[1] + u[1] * A + o[1] * beyond]);
+  pts.push([E[0] - u[0] * A + o[0] * beyond, E[1] - u[1] * A + o[1] * beyond]);
+  return pts;
+}
+function cutPath(pts) {
+  const P = new Path2D();
+  P.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) P.lineTo(pts[i][0], pts[i][1]);
+  P.closePath();
+  return P;
+}
+function inPoly(pts, x, y) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+
+/* ---------------------------------------------------------- adding cuts */
+const CutHit = (() => { try { return document.createElement('canvas').getContext('2d'); } catch (e) { return null; } })();
+/* c: { gone, flesh, keepBone, brain, flag: 'burnt'|'ice', stub: { x, y, ox, oy, w } } */
+function addCut(ent, p, c, o = {}) {
+  if (!p || p.body._dead) return;
+  if (!p.cuts) p.cuts = [];
+  if (p.cuts.length >= MAX_CUTS && !o.force) return;
+  c.gonePath = c.gone ? cutPath(c.gone) : null;
+  c.fleshPath = c.flesh ? cutPath(c.flesh) : null;
+  p.cuts.push(c);
+  p.cutVer = (p.cutVer || 0) + 1;
+  if (c.gone && !o.noSever) checkFallOff(ent, p);
+}
+/* too little left to hold together: it comes away */
+function checkFallOff(ent, p) {
+  if (!p.joint || p.joint._dead || !p.d.sever || !CutHit) return;
+  const [W, H] = partExt(p.d), path = partPath(p, ent.f);
+  let all = 0, gone = 0;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 16; j++) {
+    const x = -W + (i + 0.5) / 12 * W * 2, y = -H + (j + 0.5) / 16 * H * 2;
+    if (!CutHit.isPointInPath(path, x, y)) continue;
+    all++;
+    if (p.cuts.some((c) => c.gone && inPoly(c.gone, x, y))) gone++;
+  }
+  p.goneFrac = gone / (all || 1);
+  if (p.goneFrac > 0.5) defer(() => { if (!p.body._dead && !p.detached) ent.sever(p); });
+}
+function mirrorCuts(p) {
+  if (!p.cuts) return;
+  const M = (pts) => pts && pts.forEach((q) => { q[0] = -q[0]; });
+  for (const c of p.cuts) {
+    M(c.gone); M(c.flesh);
+    if (c.stub) { c.stub.x = -c.stub.x; c.stub.ox = -c.stub.ox; }
+    c.gonePath = c.gone ? cutPath(c.gone) : null;
+    c.fleshPath = c.flesh ? cutPath(c.flesh) : null;
+  }
+  p.cutVer = (p.cutVer || 0) + 1;
+}
+
+/* a torn end on a part */
+function stumpCut(ent, p, w) {
   const F = stumpFrame(p, w), seed = (w.seed || 0.5) * 100;
-  const flag = w.ice ? FL_ICE : w.cut ? FL_BURNT : 0, clean = w.ice || w.cut;
+  const flag = w.ice ? 'ice' : w.cut ? 'burnt' : null, clean = !!(w.ice || w.cut);
   if (!F) {   // a joint torn out of the middle of a part: an open socket with the ball of the bone in it
     const sw = w.sw || w.r * 1.15;
-    carveCircle(ent, p, w.lx, w.ly, 0, sw * 1.25, { flag, seed, noSever: true });
-    carve(ent, p, w.lx - sw, w.ly - sw, w.lx + sw, w.ly + sw, (x, y) => Math.hypot(x - w.lx, y - w.ly) < sw * 0.42 ? 2 : 0, { force: true, seed, noSever: true });
+    addCut(ent, p, { flesh: cutBlob(w.lx, w.ly, sw * 1.2, 0.25, seed, 16), socket: [w.lx, w.ly, sw * 0.42], flag }, { force: true, noSever: true });
     return;
   }
-  const { E, o, u } = F, [W, H] = partExt(p.d);
-  const across = w.parentSide ? (w.sw || 0.05) * 1.15 : 9;
-  carve(ent, p, -W, -H, W, H, (x, y, nz) => {
-    const rx = x - E[0], ry = y - E[1], t = rx * o[0] + ry * o[1], a = rx * u[0] + ry * u[1];
-    if (Math.abs(a) > across + nz * 0.01) return 0;
-    // the tear line wanders: deeper bites in places, shallow in others
-    const jag = clean ? 0.004 + nz * 0.004 : 0.006 + (0.5 + 0.5 * Math.sin(a * 140 + seed)) * 0.016 + nz * 0.012;
-    if (t > -jag) return nz > 0.3 || clean ? 3 : 2;   // bone survives the tear and sticks out; a few tatters of flesh hang on
-    if (t > -jag - (clean ? 0.012 : 0.022 + nz * 0.01)) return 2;
-    return 0;
-  }, { flag, seed, noSever: true, bone: clean });
+  const A = w.parentSide ? (w.sw || 0.05) * 1.15 : 0.4;
+  const jag = clean ? 0.004 : 0.022, depth = clean ? 0.004 : 0.008;
+  const gone = cutTear(F, A, depth, jag, seed);
+  const flesh = cutTear(F, A + 0.004, depth + (clean ? 0.012 : 0.022), jag * 1.2, seed + 3);
+  // the main bone, sticking out past the torn flesh (a clean cut leaves it flush)
+  let stub = null;
+  const [bx, bw] = p.n === 'chest' && F.o[1] > 0 ? [0, 0.035] : boneAt(p, ent.f);
+  if (F.o[0] === 0 && (p.kind === 'arm' || p.kind === 'leg' || p.n === 'head' || p.n === 'chest' || p.n === 'abdomen')) {
+    stub = { x: bx, y: F.E[1] - F.o[1] * 0.03, ox: 0, oy: F.o[1], w: Math.max(0.014, bw * 0.75), len: clean ? 0.03 : 0.03 + 0.012 + (w.seed || 0.5) * 0.018, clean };
+  }
+  addCut(ent, p, { gone, flesh, flag, stub }, { force: true, noSever: true });
 }
 
 /* ---------------------------------------------------------- drawing */
-function rebuildGrid(p, f) {
-  const G2 = p.grid, { cols, rows, s, fl } = G2, ins = shapeMask(p, f);
-  if (!G2.cv) { G2.cv = document.createElement('canvas'); G2.cv.width = cols; G2.cv.height = rows; }
-  const g = G2.cv.getContext('2d'), img = g.createImageData(cols, rows), px = img.data;
-  // outside the outline only a bite counts (it has broken the outline there)
-  const at = (c, r) => { if (c < 0 || r < 0 || c >= cols || r >= rows) return -1; const i = r * cols + c; return ins[i] || s[i] === 3 ? s[i] : -1; };
+function fleshFill(g, c, head) {
+  if (c.flag === 'ice') return CUTC.ice;
+  if (c.flag === 'burnt') return CUTC.char;
+  return head ? '#b85566' : CUTC.flesh;
+}
+function brainFolds(g, s) {
+  g.strokeStyle = CUTC.brainD; g.lineWidth = 0.0035; g.lineCap = 'round';
+  const rnd = srng(s);
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const x = -0.08 + rnd() * 0.16, y = -0.06 + rnd() * 0.16, r = 0.01 + rnd() * 0.012;
+    g.moveTo(x - r, y); g.quadraticCurveTo(x - r * 0.3, y + r * 1.4, x, y); g.quadraticCurveTo(x + r * 0.4, y - r * 1.3, x + r, y);
+  }
+  g.stroke();
+}
+/* the inside of the part, as seen through the cuts */
+function drawInside(g, p, f, c) {
   const head = p.n === 'head';
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const i = r * cols + c, v = s[i];
-    if (v === 3 || !ins[i]) continue;
-    let nearGone = false, nearSkin = false;
-    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = at(c + dc, r + dr); if (q === 3) nearGone = true; else if (q === 0) nearSkin = true; }
-    const nz = cellNoise(c, r, 3.1), k = 0.88 + nz * 0.24;
-    let R = 0, Gc = 0, B = 0, A = 255;
-    if (v === 0) { if (!nearGone) continue; R = 29; Gc = 31; B = 35; }                       // the outline follows the bite
-    else if (fl[i] & FL_ICE) { R = 170; Gc = 214; B = 238; if (v === 2) { R = 232; Gc = 246; B = 255; } }
-    else if (fl[i] & FL_BURNT) { R = 46 * k; Gc = 28 * k; B = 22 * k; if (nearGone || nearSkin) { R = 230; Gc = 120; B = 50; } }
-    else if (v === 1) {
-      if (head) { R = 150 * k; Gc = 70 * k; B = 84 * k; } else { R = 168 * k; Gc = 42 * k; B = 52 * k; }
-      if (nearSkin) { R = 214; Gc = 186; B = 176; }                                          // torn vinyl lip
-      else if (nearGone) { R = 86; Gc = 10; B = 18; }                                         // the raw edge
-      else if (nz > 0.93) { R = 205; Gc = 92; B = 100; }                                      // a wet glint
-    } else { R = 236 * k; Gc = 228 * k; B = 212 * k; if (nearGone) { R = 176; Gc = 164; B = 142; } }
-    // canvas rows run top-down; the grid's row 0 is the bottom of the part
-    const o = ((rows - 1 - r) * cols + c) * 4;
-    px[o] = R; px[o + 1] = Gc; px[o + 2] = B; px[o + 3] = A;
+  if (head) {
+    // scalp, then the skull shell, then the brain
+    g.fillStyle = CUTC.bone; g.fill(partPath(p, f));
+    g.save(); g.translate(0, 0.02); g.scale(0.78, 0.71);
+    g.fillStyle = c.flag === 'burnt' ? CUTC.char : c.flag === 'ice' ? CUTC.iceL : CUTC.brain; g.fill(partPath(p, f));
+    g.restore();
+    if (!c.flag) brainFolds(g, 7);
+  } else {
+    g.fillStyle = c.flag === 'ice' ? CUTC.iceL : CUTC.bone; g.strokeStyle = CUTC.boneS; g.lineWidth = 0.003;
+    drawBonesPlain(g, p, f);
   }
-  g.putImageData(img, 0, 0);
-  // the cut-out: everything except the gone cells, as row runs
-  const P = new Path2D(), Q = new Path2D(), W = G2.W, H = G2.H;
-  P.rect(-5, -5, 10, 10);
-  let any = false;
-  for (let r = 0; r < rows; r++) {
-    let c = 0;
-    while (c < cols) {
-      if (s[r * cols + c] !== 3) { c++; continue; }
-      const c0 = c; while (c < cols && s[r * cols + c] === 3) c++;
-      P.rect(-W + c0 / CELL, -H + r / CELL, (c - c0) / CELL, 1 / CELL);
-      Q.rect(-W + c0 / CELL, -H + r / CELL, (c - c0) / CELL, 1 / CELL);
-      any = true;
+}
+/* drawBones with the cut colours */
+function drawBonesPlain(g, p, f) {
+  const fs = g.fillStyle, ss = g.strokeStyle;
+  drawBones(g, p, f);
+  g.fillStyle = fs; g.strokeStyle = ss;
+}
+/* paint the cuts into the part's own image (g is in part space, the part already painted) */
+function paintCuts(g, p, f, path) {
+  const cuts = p.cuts, head = p.n === 'head';
+  g.save(); g.clip(path);
+  // 1. the torn band: flesh, the bone or skull and brain under it, and the lip of torn vinyl
+  for (const c of cuts) {
+    if (!c.fleshPath) continue;
+    g.fillStyle = fleshFill(g, c, head); g.fill(c.fleshPath);
+    g.save(); g.clip(c.fleshPath);
+    drawInside(g, p, f, c);
+    // the band nearest the skin stays flesh over the bone (in the head: scalp over the skull)
+    g.lineWidth = head ? 0.014 : 0.012; g.strokeStyle = fleshFill(g, c, head); g.stroke(c.fleshPath);
+    // and the flesh darkens toward the deepest part of the wound
+    if (c.gonePath && !c.flag) { g.lineWidth = 0.016; g.strokeStyle = 'rgba(70,6,18,0.4)'; g.stroke(c.gonePath); }
+    g.restore();
+    if (c.socket) {
+      const [x, y, r] = c.socket;
+      g.fillStyle = CUTC.fleshD; g.beginPath(); g.arc(x, y, r * 1.5, 0, TAU); g.fill();
+      g.fillStyle = CUTC.bone; g.strokeStyle = CUTC.boneS; g.lineWidth = 0.003; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke();
     }
+    g.lineWidth = 0.005; g.lineJoin = 'round';
+    g.strokeStyle = c.flag === 'burnt' ? CUTC.ember : c.flag === 'ice' ? '#e8f6ff' : CUTC.lip; g.stroke(c.fleshPath);
+    g.lineJoin = 'miter';
   }
-  G2.hole = any ? P : null;      // everything but the gone cells, to clip to (evenodd)
-  G2.goneP = any ? Q : null;     // just the gone cells, to erase
-  G2.dirty = false;
+  // 2. the raw edge around what is gone
+  for (const c of cuts) {
+    if (!c.gonePath) continue;
+    g.lineWidth = 0.009; g.lineJoin = 'round';
+    g.strokeStyle = c.flag === 'burnt' ? CUTC.ember : c.flag === 'ice' ? CUTC.ice : CUTC.raw; g.stroke(c.gonePath);
+  }
+  g.lineJoin = 'miter';
+  g.restore();
+  // 3. erase what is gone, outline and all
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = '#000';
+  for (const c of cuts) if (c.gonePath) g.fill(c.gonePath);
+  g.globalCompositeOperation = 'source-over';
+  // 4. bone the round went past bridges the hole; torn ends have their bone sticking out
+  for (const c of cuts) {
+    if (c.keepBone && c.gonePath && !head) {
+      g.save(); g.clip(path); g.clip(c.gonePath);
+      g.fillStyle = CUTC.bone; g.strokeStyle = CUTC.boneS; g.lineWidth = 0.003; drawBonesPlain(g, p, f);
+      g.restore();
+    }
+    if (c.stub) drawStub(g, c.stub, c.flag);
+  }
 }
-/* the part's grid, brought up to date; null when nothing has been taken out of it */
-function holedGrid(p, f) {
-  const G2 = p.grid;
-  if (!G2) return null;
-  if (G2.dirty) rebuildGrid(p, f);
-  return G2.goneP ? G2 : null;
-}
-/* the exposed flesh and bone, as crisp pixels over the skin (drawn into the part's damage image) */
-function drawFleshGrid(ctx, p, f) {
-  const G2 = p.grid;
-  if (!G2) return;
-  if (G2.dirty) rebuildGrid(p, f);
-  const sm = ctx.imageSmoothingEnabled;
-  ctx.imageSmoothingEnabled = false;
-  ctx.save(); ctx.scale(1, -1);
-  ctx.drawImage(G2.cv, -G2.W, -G2.H, G2.cols / CELL, G2.rows / CELL);
-  ctx.restore();
-  ctx.imageSmoothingEnabled = sm;
-}
-function mirrorGrid(p) {
-  const G2 = p.grid;
-  if (!G2) return;
-  const { cols, rows } = G2;
-  for (const A of [G2.s, G2.fl]) for (let r = 0; r < rows; r++) A.subarray(r * cols, r * cols + cols).reverse();
-  G2.dirty = true; G2.ver++;
+/* the broken end of a bone poking out of a torn end */
+function drawStub(g, s, flag) {
+  const { x, y, oy, w, len, clean } = s, rnd = srng(x * 99 + len * 777);
+  const top = y + oy * len;
+  g.fillStyle = flag === 'burnt' ? '#5a4a3c' : flag === 'ice' ? CUTC.iceL : CUTC.bone; g.strokeStyle = CUTC.boneS; g.lineWidth = 0.003;
+  g.beginPath();
+  g.moveTo(x - w / 2, y);
+  if (clean) { g.lineTo(x - w / 2, top); g.lineTo(x + w / 2, top); }
+  else {   // splintered tip
+    g.lineTo(x - w / 2, top - oy * 0.012);
+    g.lineTo(x - w * 0.2, top + oy * (0.004 + rnd() * 0.01));
+    g.lineTo(x, top - oy * 0.006);
+    g.lineTo(x + w * 0.25, top + oy * rnd() * 0.012);
+    g.lineTo(x + w / 2, top - oy * 0.014);
+  }
+  g.lineTo(x + w / 2, y);
+  g.closePath(); g.fill(); g.stroke();
+  // marrow
+  g.fillStyle = flag === 'burnt' ? '#2a1a14' : '#7a2129';
+  g.beginPath(); g.ellipse(x, top - oy * 0.008, w * 0.18, 0.004, 0, 0, TAU); g.fill();
 }
 
 /* ---------------------------------------------------------- where damage lands */
@@ -3777,6 +3837,7 @@ function mirrorGrid(p) {
   const P = Dummy.prototype;
   const loc = (p, wp) => { const q = p.body.getLocalPoint(wp); return [q.x, q.y]; };
   const locV = (p, wv) => { const q = p.body.getLocalVector(wv); const l = Math.hypot(q.x, q.y) || 1; return [q.x / l, q.y / l]; };
+  const S = () => Math.random() * 1000;
 
   const bulletHit = P.bulletHit;
   P.bulletHit = function (p, pt, n, dir, dmg, o = {}) {
@@ -3785,31 +3846,74 @@ function mirrorGrid(p) {
     const r = bulletHit.call(this, p, pt, n, dir, dmg, o);
     if (!a || p.body._dead) return r;
     const heavy = cal >= 2.3, head = p.n === 'head';
-    // the entry: a small bite out of the edge
-    carveCircle(this, p, a[0], a[1], 0.007 * sc, 0.017 * sc, { bone: heavy });
+    const breaks = heavy || cal >= 1.8 || p.broken;
+    // the entry: a small round hole
+    const re = 0.0075 * sc;
+    addCut(this, p, { gone: cutBlob(a[0], a[1], re, 0.2, S(), 10), flesh: cutBlob(a[0], a[1], re * 2.1, 0.25, S(), 12), keepBone: !breaks });
     if (b) {
-      // the exit: bigger and torn outward; a head blows open
-      const k = head && cal >= 1.4 ? 1.7 : 1;
-      carveCircle(this, p, b[0], b[1], 0.012 * sc * k, 0.026 * sc * k, { bone: cal >= 1.8 });
+      if (head && (cal >= 1.3 || dmg >= 26)) blowBrain(this, p, a, b, cal, o);
+      else {
+        // the exit: bigger and torn outward
+        const rx = 0.012 * sc * (heavy ? 1.5 : 1);
+        const [ux, uy] = locV(p, dir);
+        addCut(this, p, { gone: cutBlob(b[0] - ux * rx * 0.3, b[1] - uy * rx * 0.3, rx, 0.45, S(), 13, 1.15, 0.9, Math.atan2(uy, ux)),
+          flesh: cutBlob(b[0] - ux * rx * 0.5, b[1] - uy * rx * 0.5, rx * 2, 0.35, S(), 15), keepBone: !breaks });
+      }
       // heavy rounds blow a channel right through
-      if (heavy) carveLine(this, p, a[0], a[1], b[0], b[1], 0.0042 * cal, 0.009 * cal, { bone: true });
-      else if (cal >= 1.4) carveLine(this, p, a[0], a[1], b[0], b[1], 0, 0.006 * cal);
+      if (heavy) addCut(this, p, { gone: cutCapsule(a[0], a[1], b[0], b[1], 0.0045 * cal, 0.35, S()), flesh: cutCapsule(a[0], a[1], b[0], b[1], 0.01 * cal, 0.3, S()) });
+      else if (cal >= 1.4) addCut(this, p, { flesh: cutCapsule(a[0], a[1], b[0], b[1], 0.0055 * cal, 0.35, S()) });
     }
     return r;
   };
 
+  /* a round through the head that blows the brain out of the far side */
+  function blowBrain(ent, p, a, b, cal, o) {
+    const [ux, uy] = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(ux, uy) || 1, dx = ux / L, dy = uy / L;
+    // anti-materiel rounds take the whole head apart
+    if (cal >= 2.7 && p.joint && !p.joint._dead) { explodeHead(ent, p, b, [dx, dy], cal, o); return; }
+    const R = clamp(0.026 + 0.014 * cal, 0.035, 0.068);
+    const cx = b[0] - dx * R * 0.35, cy = b[1] - dy * R * 0.35;
+    addCut(ent, p, { gone: cutBlob(cx, cy, R, 0.32, S(), 16, 1.1, 0.95, Math.atan2(dy, dx)), flesh: cutBlob(cx - dx * R * 0.4, cy - dy * R * 0.4, R * 1.75, 0.3, S(), 18) });
+    if (cal >= 2.3) addCut(ent, p, { gone: cutCapsule(a[0], a[1], b[0], b[1], 0.012 * cal, 0.35, S()), flesh: cutCapsule(a[0], a[1], b[0], b[1], 0.024 * cal, 0.3, S()) }, { noSever: true });
+    brainBits(ent, p, b, [dx, dy], cal, o, Math.round(6 + cal * 4));
+    if (!ent.brainOut) { ent.brainOut = true; ent.log('Brain blown out'); }
+    ent.brain = Math.min(ent.brain, -60);
+    if (ent.alive) ent.die('Brain blown out');
+  }
+  /* the head comes apart: what is left of the neck stays on the shoulders */
+  function explodeHead(ent, p, b, d, cal, o) {
+    brainBits(ent, p, b, d, cal, o, 26);
+    const c = p.body.getPosition();
+    gore(c.x, c.y, d[0], d[1] + 0.3, 10, 4);
+    debrisBurst(c.x, c.y, d[0], d[1], 10, '#ece3d2', 4.5, 0.03);
+    bloodMist(c.x, c.y, d[0], d[1], 14, 3, 2);
+    ent.brainOut = true; ent.log('Head blown apart');
+    ent.brain = Math.min(ent.brain, -100);
+    if (ent.alive) ent.die('Head blown apart');
+    defer(() => { if (p.body._dead) return; ent.sever(p); killBody(p.body); });
+  }
+  function brainBits(ent, p, b, d, cal, o, n) {
+    const [dx, dy] = d;
+    const w = o.exitP || p.body.getWorldPoint(v2(b[0], b[1])), wd = p.body.getWorldVector(v2(dx, dy));
+    for (let i = 0; i < n; i++) {
+      const an = Math.atan2(wd.y, wd.x) + rand(-0.5, 0.5), s = rand(2, 6) * Math.min(2, cal);
+      addP({ type: 'debris', x: w.x, y: w.y, vx: Math.cos(an) * s, vy: Math.sin(an) * s + 0.8, life: rand(2.5, 5), size: rand(0.014, 0.034),
+        color: i % 3 === 2 ? pick(['#ece3d2', '#d8cdb8']) : pick(['#d98d9c', '#c97585', '#e2a2ae', '#b5606f']), rot: rand(0, TAU), w: rand(-14, 14), bloody: true });
+    }
+    bloodSpray(w.x, w.y, wd.x, wd.y, Math.round(10 * cal), 4.5, 0.4, 1.3);
+  }
+
   const cutHit = P.cutHit;
   P.cutHit = function (p, pt, dir, dmg, o = {}) {
     if (dmg <= 0 || p.body._dead) return cutHit.call(this, p, pt, dir, dmg, o);
-    const a = loc(p, pt), c = [0, 0];
+    const a = loc(p, pt);
     const r = cutHit.call(this, p, pt, dir, dmg, o);
     if (p.body._dead) return r;
-    // a gash in from the edge toward the middle, spreading a little along the swing
-    const nx = c[0] - a[0], ny = c[1] - a[1], nl = Math.hypot(nx, ny) || 1;
-    const depth = clamp(dmg * 0.0013, 0.012, 0.07), [sx, sy] = locV(p, dir);
-    const flag = o.energy ? FL_BURNT : 0;
-    carveLine(this, p, a[0], a[1], a[0] + nx / nl * depth, a[1] + ny / nl * depth, 0.0045, 0.012, { flag, bone: dmg > 45 });
-    carveLine(this, p, a[0] - sx * 0.012, a[1] - sy * 0.012, a[0] + sx * 0.012, a[1] + sy * 0.012, 0.004, 0.01, { flag });
+    // a wedge in from the edge toward the middle
+    let vx = -a[0], vy = -a[1]; const vl = Math.hypot(vx, vy) || 1; vx /= vl; vy /= vl;
+    const D = clamp(dmg * 0.0014, 0.014, 0.075), W = clamp(0.01 + dmg * 0.0003, 0.012, 0.03);
+    const flag = o.energy ? 'burnt' : null;
+    addCut(this, p, { gone: cutWedge(a[0], a[1], vx, vy, W * (o.energy ? 0.5 : 1), D, 0.25, S()), flesh: cutWedge(a[0], a[1], vx, vy, W * 2.4, D * 1.25, 0.3, S()), flag, keepBone: dmg < 45 });
     return r;
   };
 
@@ -3819,7 +3923,7 @@ function mirrorGrid(p) {
     const r = stabHit.call(this, p, pt, ax, dmg);
     if (!a || p.body._dead) return r;
     const [ux, uy] = locV(p, ax), L = clamp(dmg * 0.0012, 0.015, 0.045);
-    carveLine(this, p, a[0], a[1], a[0] + ux * L, a[1] + uy * L, 0.0035, 0.01);
+    addCut(this, p, { gone: cutCapsule(a[0], a[1], a[0] + ux * L, a[1] + uy * L, 0.0035, 0.2, S()), flesh: cutCapsule(a[0], a[1], a[0] + ux * L, a[1] + uy * L, 0.009, 0.25, S()), keepBone: true });
     return r;
   };
 
@@ -3827,15 +3931,16 @@ function mirrorGrid(p) {
   P.blastHit = function (p, dmg, k, o) {
     const r = blastHit.call(this, p, dmg, k, o);
     if (p.body._dead || k < 0.15) return r;
-    // chunks torn out of the edges, specks of skin stripped around them
-    const d = p.d, n = Math.round(k * 4 + Math.random());   // (the box edges sit on or near the outline)
+    // chunks torn out of the edges, with the vinyl stripped around them
+    const d = p.d, n = Math.round(k * 3 + Math.random());
     for (let i = 0; i < n; i++) {
       const side = Math.floor(Math.random() * 4), t = rand(-1, 1);
       const x = side < 2 ? (side ? d.hw : -d.hw) : t * d.hw, y = side < 2 ? t * d.hh : (side === 2 ? d.hh : -d.hh);
-      const rh = (0.006 + k * 0.03) * rand(0.6, 1.2);
-      carveCircle(this, p, x, y, rh, rh * 1.9, { bone: k > 0.75 });
+      const rh = (0.008 + k * 0.03) * rand(0.6, 1.2);
+      addCut(this, p, { gone: cutBlob(x, y, rh, 0.5, S(), 14), flesh: cutBlob(x, y, rh * 1.8, 0.4, S(), 16), keepBone: k < 0.75 });
     }
-    for (let i = 0; i < Math.round(k * 6); i++) carveCircle(this, p, rand(-d.hw, d.hw), rand(-d.hh, d.hh), 0, rand(0.004, 0.009));
+    for (let i = 0; i < Math.round(k * 3); i++) addCut(this, p, { flesh: cutBlob(rand(-d.hw, d.hw), rand(-d.hh, d.hh), rand(0.006, 0.014), 0.4, S(), 9) });
+    if (p.n === 'head' && k > 0.85 && !this.brainOut) blowBrain(this, p, [0, 0], [rand(-1, 1) * d.hw, d.hh * 0.6], 2, {});
     return r;
   };
 
@@ -3843,8 +3948,9 @@ function mirrorGrid(p) {
   P.impact = function (p, eff, dv, J, other, pt) {
     const r = impact.call(this, p, eff, dv, J, other, pt);
     if (eff > 17 && pt && !p.body._dead && !(p.detached && p.kind !== 'head')) {
-      const [x, y] = loc(p, pt);
-      carveCircle(this, p, x, y, eff > 26 ? 0.008 : 0, clamp(0.012 + (eff - 17) * 0.002, 0.012, 0.04));
+      // the vinyl splits; a hard enough blow tears a piece out
+      const [x, y] = loc(p, pt), R = clamp(0.012 + (eff - 17) * 0.002, 0.012, 0.04);
+      addCut(this, p, { gone: eff > 26 ? cutBlob(x, y, R * 0.45, 0.5, S(), 10) : null, flesh: cutBlob(x, y, R, 0.45, S(), 12, 1.4, 0.6, rand(0, TAU)), keepBone: true });
     }
     return r;
   };
@@ -3857,7 +3963,7 @@ function mirrorGrid(p) {
     // both torn ends get ragged
     for (const q of [par, p]) {
       if (!q || q.body._dead) continue;
-      for (let i = q.wounds.length - 1; i >= 0; i--) if (q.wounds[i].type === 'stump' && !q.wounds[i].carved) { q.wounds[i].carved = true; carveEnd(this, q, q.wounds[i]); break; }
+      for (let i = q.wounds.length - 1; i >= 0; i--) if (q.wounds[i].type === 'stump' && !q.wounds[i].carved) { q.wounds[i].carved = true; stumpCut(this, q, q.wounds[i]); break; }
     }
     return ok;
   };
@@ -3866,18 +3972,19 @@ function mirrorGrid(p) {
   P.addFracture = function (p, sev) {
     const r = addFracture.call(this, p, sev);
     const fr = p.fracture;
-    if (fr && fr.compound) carveCircle(this, p, fr.side * p.d.hw, fr.ly, 0.006, 0.022, { noSever: true });
+    if (fr && fr.compound) { const x = fr.side * p.d.hw; addCut(this, p, { flesh: cutBlob(x, fr.ly, 0.024, 0.35, S(), 12, 0.8, 1.3), gone: cutBlob(x, fr.ly, 0.007, 0.4, S(), 8) }, { noSever: true }); }
     return r;
   };
 
-  // healing mends the flesh, but a lost limb stays lost
+  // healing closes the wounds, but a lost limb stays lost
   const heal = P.heal;
   P.heal = function (...a) {
     const r = heal.apply(this, a);
+    this.brainOut = false;
     for (const p of this.partList) {
-      if (!p.grid) continue;
-      p.grid = null; p.dmgCache = null;
-      for (const w of p.wounds) if (w.type === 'stump') carveEnd(this, p, w);
+      if (!p.cuts) continue;
+      p.cuts = null; p.holedImg = null; p.cutVer = (p.cutVer || 0) + 1;
+      for (const w of p.wounds) if (w.type === 'stump') stumpCut(this, p, w);
     }
     return r;
   };
@@ -12854,7 +12961,7 @@ Object.assign(Dummy.prototype, {
       for (const s of b.getUserData().stains) s.x = -s.x;
       if (p.med) for (const m of p.med) if (m.x != null) m.x = -m.x;
       p.path = null;
-      mirrorGrid(p);
+      mirrorCuts(p);
     }
     for (const p of P) {
       const j = p.joint;

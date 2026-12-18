@@ -269,7 +269,7 @@ Object.assign(Dummy.prototype, {
   /* the part's cached damage image, redrawn when it changes (or null when there is nothing on it) */
   damageImage(p) {
     const b = p.body, st = b.getUserData().stains, d = p.d;
-    const has = p.grid || p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
+    const has = p.wounds.length || (st && st.length) || (p.bruises && p.bruises.length) || p.fracture ||
       (p.burns && p.burns.length) || (p.soot && p.soot.length) || (p.n === 'head' && p.broken);
     if (has) {
       const S = Math.min(768, Math.max(96, Math.round(Cam.z * (R.dpr || 1) * 1.5 / 48) * 48));
@@ -285,10 +285,9 @@ Object.assign(Dummy.prototype, {
         if (w.trails) for (const tr of w.trails) { mix(tr.len * 160); mix(G.time - tr.t > 20 ? 2 : 1); }
       }
       if (st) for (const q of st) mix(q.r * 300);
-      if (p.grid) mix(p.grid.ver * 13);
       const [hw, hh] = d.r ? [d.r + 0.012, d.r + 0.022] : partExt(d);   // covers the shape past the box
       // new marks redraw at once; marks that only grow (soaking, running trails) at most 5 times a second
-      const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0) + (p.grid ? p.grid.ver * 100000 : 0);
+      const n = p.wounds.length * 1000 + (st ? st.length : 0) * 10 + (p.bruises ? p.bruises.length : 0);
       let c = p.dmgCache;
       if (!c || (c.h !== h && (c.n !== n || c.S !== S || G.time - c.t > 0.2))) {
         const w = Math.ceil(hw * 2 * S), hgt = Math.ceil(hh * 2 * S);
@@ -297,7 +296,6 @@ Object.assign(Dummy.prototype, {
         const g = cv.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hgt);
         g.setTransform(S, 0, 0, S, hw * S, hh * S);
-        drawFleshGrid(g, p, this.f);   // the exposed flesh and bone, under the blood
         this.drawMarks(g, p);
         drawStains(g, b);
         c = p.dmgCache = { cv, h, n, S, t: G.time, hw, hh };
